@@ -28,16 +28,18 @@ export const layout = {
    */
   bowls: {
     // De gamemodes staan als los groepje links van het midden.
-    petryk: { x: -3.44, z: -0.04, turn: 0.54, reach: 0.55 },
-    hide: { x: -0.97, z: -0.98, turn: 0.15, reach: 0.55 },
-    impostor: { x: -1.52, z: 0.24, turn: 0.29, reach: 0.55 },
-    ffa: { x: -3.24, z: -1.22, turn: 0.42, reach: 0.55 },
-    tag: { x: -4.81, z: -0.46, turn: 0.63, reach: 0.55 },
+    petryk: { x: -3.84, z: -0.78, turn: 0.62, reach: 0.55 },
+    hide: { x: -0.58, z: -1.23, turn: 0.1, reach: 0.55 },
+    impostor: { x: -1.21, z: -0.29, turn: 0.25, reach: 0.55 },
+    ffa: { x: -3.68, z: -1.91, turn: 0.51, reach: 0.55 },
+    tag: { x: -3.91, z: 0.34, turn: 0.75, reach: 0.55 },
     // Langs de schutting, tussen het bord met de kamercode en het bankje. Je kunt er aan alle kanten langs.
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
     // In het midden en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
     start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.2, reach: 1 },
     animal: { x: 2.72, z: -0.23, turn: -0.43, reach: 0.65 },
+    // Midden tussen de gamemodes.
+    tournament: { x: -2.23, z: -0.89, turn: 0.39, reach: 0.55 },
   },
   /** Voor de kippen. De open kant wijst naar het kleed; tussen kleed en Dier loop je er vrij langs. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },

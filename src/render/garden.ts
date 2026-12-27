@@ -39,6 +39,7 @@ export interface GardenView {
   sign: TextBoard;
   /** Bij elke gamemode hoort een voerbak. */
   modeBowls: Record<GameMode, TextBoard>;
+  tournamentBowl: TextBoard;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
   /** Laat zien bij welke voerbak je staat. */
@@ -126,11 +127,12 @@ export function buildGardenParts(): GardenView {
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   const modeBowls = Object.fromEntries(MODES.map(({ mode }) => [mode, texts[mode]])) as Record<GameMode, TextBoard>;
   for (const { mode, name } of MODES) modeBowls[mode].write([{ text: name, size: 0.3 }]);
+  texts.tournament.write([{ text: 'Toernooi', size: 0.33 }]);
   texts.animal.write([{ text: 'Dier', size: 0.38 }, { text: 'verander jezelf', size: 0.225 }]);
   texts.settings.write([{ text: 'Instellingen', size: 0.27 }]);
   texts.start.write([{ text: 'Start', size: 0.38 }]);
 
-  return { root, sign, modeBowls, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+  return { root, sign, modeBowls, tournamentBowl: texts.tournament, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }
 
 /** Onkruid in de naad tussen een muur en het gras, waar de maaier niet bij kan. */

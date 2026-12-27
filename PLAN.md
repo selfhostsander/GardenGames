@@ -68,6 +68,7 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | Impostor Finder | Staalblauw | `#4C7A96` |
 | Hide & seek en Dier | Saliegroen | `#5A875E` |
 | Tikkertje | Warm oranje | `#C97A3A` |
+| Toernooi | Bordeauxrood | `#7A2E3E` |
 
 Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
 
@@ -140,10 +141,10 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  S                                   |
  C  rieten                  statafel |
  H  stoel        GRAS       lantaarns| HUIS
- U            o FFA    o Hide        | raam
- T  o Tikkertje         START o  o Dier
- T  BORDJE    o Petryk             pot|
- I  met code     o Impostor  ZANDBAK |
+ U      o FFA            o Hide      | raam
+ T      o Petryk  o Toernooi         |
+ T  o Tikkertje    o Impostor START o  o Dier
+ I  BORDJE met code     ZANDBAK   pot|
  N o Instell.   [ blauw-wit kleed ]  |
  G  bankje                           |
  +-----------------------------------+
@@ -160,7 +161,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje, met Toernooi in het midden. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
 
 Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 
@@ -168,10 +169,10 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
-| **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en bij kort ook welke 3 spellen. Gasten zien de regels en wat er gekozen is |
+| **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en bij kort ook welke 3 spellen. Gasten zien de regels en wat er gekozen is. Daarna moet iedereen opnieuw klaar zijn. Kiest de host een gewone gamemode, dan is het toernooi weer uit |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
-| **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
+| **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje en een toernooi kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
@@ -230,7 +231,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Aanvallen:** met de linkermuisknop of de knop **Pik** op een telefoon, net als gewoon pikken. Je moet dichtbij staan. Elk dier doet het op zijn eigen manier: een duif en een kip pikken, een kikker gebruikt zijn tong, een konijn bijt en een egel stoot met zijn stekels.
 - **Een speler geraakt:** het dier gaat dood en valt natuurlijk neer, bijvoorbeeld op zijn rug. Dat ziet iedereen. Die speler ligt eruit en kijkt daarna mee met de dieren die nog leven.
 - **Een AI-dier geraakt:** het dier wordt boos, krijgt een rood uitroepteken boven zijn kop en achtervolgt je 5 seconden. Haalt het je in, dan pikt het je en ben je 5 seconden een kwart trager.
-- **Einde:** er is geen tijdslimiet. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
+- **Einde:** er is geen tijdslimiet, behalve in een toernooi: daar staat de tijd bovenin. De ronde duurt tot er één speler over is. Daarna zie je wie welk dier was.
 - **Alleen oefenen:** ben je de enige speler, dan loop je tussen 14 AI-dieren. Er is dan geen winnaar; je stopt zelf.
 
 ### Petryk
@@ -313,18 +314,21 @@ Bij een gelijke plaats krijgt iedereen de punten van die plaats, en de volgende 
 |---|---|
 | **Tikkertje** | Wie het kortst tikker was |
 | **Petryk** | Wie de meeste punten heeft |
-| **Hide & seek** | Wie niet gevonden is, en daarna wie het laatst gevonden is. De zoeker staat hier los van: die krijgt 5 punten als alle spelers gevonden zijn, en anders 1 punt per gevonden speler, met een maximum van 3 |
+| **Hide & seek** | Van de verstoppers: wie niet gevonden is, en daarna wie het laatst gevonden is. De zoeker staat hier los van: die krijgt 5 punten als alle spelers gevonden zijn, en anders 1 punt per gevonden speler, met een maximum van 3 |
 | **Free for All** | Wie het langst overblijft. Is de tijd op, dan tellen eerst de harten en dan de rake pikken |
 | **Impostor Finder** | Wie het langst overblijft. Alleen in een toernooi stopt dit spel na 5 minuten; wie dan nog leeft, deelt de 1e plaats |
 
+Eindigt een spel zonder winnaar, of winnen de AI-dieren, dan worden de spelers onderling gewoon gerangschikt. Gaat bij Hide & seek de zoeker weg, dan stopt dat spel: wie nog niet gevonden was, deelt de 1e plaats. Een spel met 5 punten telt als gewonnen, ook voor de zoeker.
+
 **Tussen de spellen**
-- Na elk spel staat ongeveer 12 seconden de tussenstand in beeld: de punten die erbij komen, het totaal, wie er stijgt of daalt en welk spel volgt. Daarna begint dat vanzelf, zonder terug te gaan naar de lobby.
-- Na het laatste spel komt er een erepodium met de top 3, en daarna ga je terug naar de lobby.
+- Eerst zie je 7 seconden de uitslag van het spel zelf, bijvoorbeeld wie welk dier was.
+- Daarna staat 12 seconden de tussenstand in beeld: de punten die erbij komen, het totaal, wie er stijgt of daalt en welk spel volgt. Dat begint dan vanzelf, zonder terug te gaan naar de lobby.
+- Na het laatste spel komt er een erepodium met de top 3 en de hele eindstand. Na 30 seconden gaat iedereen vanzelf terug naar de lobby; de host kan dat na 5 seconden ook zelf doen. Het gekozen toernooi blijft staan.
 - Is de eindstand gelijk, dan wint wie de meeste spellen won. Is dat ook gelijk, dan winnen ze samen.
 
 **Komen en gaan**
-- Wie later binnenkomt, kijkt mee en speelt vanaf het volgende spel mee, met 0 punten.
-- Wie weggaat, verdwijnt uit de stand. Is er nog één speler over, dan stopt het toernooi.
+- Wie later binnenkomt, kijkt mee en speelt vanaf het volgende spel mee, met 0 punten. Wie tijdens het laatste spel binnenkomt, komt niet meer in de stand. Wie wegviel en terugkomt, begint ook weer met 0 punten.
+- Wie weggaat, verdwijnt uit de stand. Op het erepodium verandert er niets meer. Is er nog één speler over, dan stopt het toernooi.
 - De host kan het toernooi tussendoor stoppen. Valt de host weg, dan is het toernooi voorbij.
 
 ## Stamina bij het rennen

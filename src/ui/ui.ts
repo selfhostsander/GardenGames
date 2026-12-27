@@ -10,6 +10,7 @@ import { MAX_NAME_LENGTH, needsPlayers, participants, shouldRush, type LobbyStat
 import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import type { TagInfo } from '../sim/tag';
+import type { TournamentInfo } from '../sim/tournament';
 import { SENSITIVITY, type Settings } from '../settings';
 import { CAMERA_DISTANCE } from '../sim/cameraRig';
 import { CODE_LENGTH } from '../net/code';
@@ -24,7 +25,7 @@ import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { HideHud } from './hideHud';
-import { SEARCHING, problems, tripText } from './messages';
+import { SEARCHING, problems, together, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { qualityField } from './qualityField';
 import { RowList, gardenText, presenceText, type RowButton } from './rows';
@@ -32,10 +33,11 @@ import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
 import { TagHud, tagSeconds } from './tagHud';
+import { ImpostorClock, standingsPanel, tournamentPanel } from './tournament';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'animal' | 'settings' | 'home' | 'nearby' | 'over';
+export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'tournament' | 'animal' | 'settings' | 'home' | 'nearby' | 'over' | 'standings';
 
 export interface UiState {
   lobby: LobbyState;
@@ -43,6 +45,7 @@ export interface UiState {
   /** Je bent de baas over deze tuin. Niet zolang je op weg bent naar een andere. */
   isHost: boolean;
   round: RoundInfo | null;
+  tournament: TournamentInfo | null;
   /** De code van de tuin waar je nu in staat, of null als die er (nog) niet is. */
   code: string | null;
   status: NetworkStatus;
@@ -85,6 +88,7 @@ export interface UiActions {
   closeGarden(): void;
   removePlayer(id: number): void;
   backToGarden(): void;
+  setTournament(games: readonly GameMode[]): void;
   changeSettings(change: Partial<Settings>): void;
   /** Laadt de pagina opnieuw, met de instellingen van nu. */
   reload(): void;
@@ -111,7 +115,7 @@ export interface Label {
   hearts?: string;
 }
 
-interface Panel {
+export interface Panel {
   element: HTMLElement;
   update(state: UiState): void;
   /** Wordt aangeroepen als het paneel weggaat. */
@@ -120,6 +124,7 @@ interface Panel {
 
 const prompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => string> = {
   sign: () => 'Samen spelen',
+  tournament: (state) => `Toernooi: ${state.isHost ? 'kiezen' : 'regels bekijken'}`,
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
   start: (state) => (state.trip ? 'Je bent onderweg' : needsPlayers(state.lobby) ? 'Je hebt nog een speler nodig' : selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
@@ -164,6 +169,7 @@ export class Ui {
   private readonly hide = new HideHud();
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
+  private readonly impostor = new ImpostorClock();
   readonly touch = new TouchHud(() => this.open('menu'));
   readonly emotes: EmoteWheel;
   private usesTouch = false;
@@ -185,13 +191,13 @@ export class Ui {
     root.append(
       this.labelLayer,
       el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
       // Achter het laadscherm zie je het menu nog niet, dus dan sluit je het ook niet.
       const isHidden = document.documentElement.classList.contains('loading');
-      if (this.current?.id !== 'over' && !isHidden) this.close();
+      if (this.current?.id !== 'over' && this.current?.id !== 'standings' && !isHidden) this.close();
     });
     // Met de terugknop van een telefoon gaat een menu ook dicht als dat nog niet mag.
     this.dialog.addEventListener('close', () => {
@@ -289,6 +295,7 @@ export class Ui {
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
     this.ffa.update(round?.mode === 'ffa' ? round : null);
     this.tag.update(round?.mode === 'tag' ? round : null, state.selfId, (id) => nameOf(state, id));
+    this.impostor.update(round?.mode === 'impostor' ? round : null);
     this.countdown.hidden = lobby.phase !== 'countdown';
     setText(this.countdown, String(lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -391,6 +398,8 @@ export class Ui {
       case 'friends': return this.friendsPanel();
       case 'gardens': return this.gardensPanel();
       case 'guests': return this.guestsPanel();
+      case 'tournament': return tournamentPanel(this.state, this.actions, () => this.close());
+      case 'standings': return standingsPanel(this.actions);
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'home': return this.homePanel();
@@ -475,7 +484,7 @@ export class Ui {
         guests.hidden = !state.isHost || !state.round || state.lobby.players.length === 1;
         setText(leave, state.trip || state.searching ? 'Blijf in mijn eigen tuin' : 'Terug naar mijn eigen tuin');
         stop.hidden = !state.isHost || !state.round;
-        setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : 'Stop de ronde voor iedereen');
+        setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : state.tournament ? 'Stop het toernooi voor iedereen' : 'Stop de ronde voor iedereen');
         settings.hidden = !state.round;
         where.hidden = state.round !== null;
       },
@@ -724,7 +733,7 @@ export class Ui {
     const status = el('p', { className: 'note' });
     return {
       element: el('div', {}, el('h2', {}, modeName(mode)), status, el('ul', { className: 'rules' }, ...rules[mode].map((rule) => el('li', {}, rule))), close),
-      update: ({ lobby }) => setText(status, lobby.mode === mode
+      update: ({ lobby }) => setText(status, lobby.tournament ? 'Nu is een toernooi gekozen. Alleen de host kan iets anders kiezen.' : lobby.mode === mode
         ? 'Deze gamemode is gekozen. Beginnen doe je bij de voerbak Start.'
         : `Nu is ${modeName(lobby.mode)} gekozen. Alleen de host kan een andere gamemode kiezen.`),
     };
@@ -828,10 +837,12 @@ export class Ui {
       mayLeave = true;
       showButtons(this.state);
     }, BACK_DELAY * 1000);
-    const showButtons = ({ isHost }: UiState) => {
-      back.hidden = !isHost || !mayLeave;
-      leave.hidden = isHost || !mayLeave;
-      wait.hidden = isHost;
+    const showButtons = ({ isHost, tournament }: UiState) => {
+      // In een toernooi gaat het vanzelf verder.
+      back.hidden = !isHost || !mayLeave || tournament !== null;
+      leave.hidden = isHost || !mayLeave || tournament !== null;
+      wait.hidden = isHost && !tournament;
+      setText(wait, !tournament ? 'De host brengt jullie zo terug naar de tuin.' : tournament.game === tournament.size ? 'Zo komt het erepodium.' : 'Zo komt de tussenstand.');
     };
     return {
       closed: () => clearTimeout(timer),
@@ -899,19 +910,18 @@ interface Result {
   rows: HTMLElement[];
 }
 
-function impostorResult(state: UiState, { winner, reveal, animals }: ImpostorInfo): Result {
+function impostorResult(state: UiState, { winner, reveal, animals, timeLeft, out }: ImpostorInfo): Result {
+  const alive = reveal.filter(({ player }) => !out.includes(player)).map(({ player }) => (player === state.selfId ? 'jij' : nameOf(state, player)));
+  const isTimeUp = timeLeft === 0 && alive.length > 1;
   return {
-    title: winner === null ? 'Niemand wint' : winner === state.selfId ? 'Jij wint!' : `${nameOf(state, winner)} wint!`,
-    intro: 'Dit waren de spelers:',
+    title: isTimeUp ? `Gelijkspel: ${together(alive)} winnen!` : winner === null ? 'Niemand wint' : winner === state.selfId ? 'Jij wint!' : `${nameOf(state, winner)} wint!`,
+    intro: isTimeUp ? 'De tijd is op. Dit waren de spelers:' : 'Dit waren de spelers:',
     rows: reveal.map(({ player, body }) => {
       const kind = animals.find(({ id }) => id === body)?.kind;
-      return playerRow(state, player, kind ? animalName(kind) : '', player === winner ? 'ready' : '');
+      return playerRow(state, player, kind ? animalName(kind) : '', (isTimeUp ? !out.includes(player) : player === winner) ? 'ready' : '');
     }),
   };
 }
-
-/** "jij, Sander en Thomas" */
-const together = (names: string[]) => `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
 
 function freeForAllResult(state: UiState, round: FreeForAllInfo): Result {
   const { winners, fighters, bodyId, timeLeft } = round;
