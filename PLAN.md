@@ -168,6 +168,7 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en bij kort ook welke 3 spellen. Gasten zien de regels en wat er gekozen is |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
@@ -288,6 +289,43 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Woonkamer** | In de open haard, onder de bank, achter het gordijn, achter de grote plant, boven op de boekenkast (via de lage kast) |
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
+
+## Toernooi
+Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de meeste punten heeft, wint. Een toernooi begint via de voerbak Start, met minstens 2 spelers.
+
+**Kort of lang**
+- **Kort:** 3 spellen. De host kiest welke.
+- **Lang:** 5 spellen. Nu zijn dat ze allemaal, dus valt er niets te kiezen. Komen er meer spellen bij, dan blijft een lang toernooi 5 spellen en kiest de host ook daar welke.
+- **Volgorde:** die is altijd willekeurig. Pas bij de tussenstand zie je welk spel er volgt.
+
+**Punten per spel**
+
+| Plaats | Punten |
+|---|---|
+| 1e | 5 |
+| 2e | 3 |
+| 3e | 2 |
+| Overige spelers | 1 |
+
+Bij een gelijke plaats krijgt iedereen de punten van die plaats, en de volgende plaatsen schuiven op: na twee eerste plaatsen komt de 3e. AI-dieren tellen niet mee.
+
+| Spel | Wie bovenaan staat |
+|---|---|
+| **Tikkertje** | Wie het kortst tikker was |
+| **Petryk** | Wie de meeste punten heeft |
+| **Hide & seek** | Wie niet gevonden is, en daarna wie het laatst gevonden is. De zoeker staat hier los van: die krijgt 5 punten als alle spelers gevonden zijn, en anders 1 punt per gevonden speler, met een maximum van 3 |
+| **Free for All** | Wie het langst overblijft. Is de tijd op, dan tellen eerst de harten en dan de rake pikken |
+| **Impostor Finder** | Wie het langst overblijft. Alleen in een toernooi stopt dit spel na 5 minuten; wie dan nog leeft, deelt de 1e plaats |
+
+**Tussen de spellen**
+- Na elk spel staat ongeveer 12 seconden de tussenstand in beeld: de punten die erbij komen, het totaal, wie er stijgt of daalt en welk spel volgt. Daarna begint dat vanzelf, zonder terug te gaan naar de lobby.
+- Na het laatste spel komt er een erepodium met de top 3, en daarna ga je terug naar de lobby.
+- Is de eindstand gelijk, dan wint wie de meeste spellen won. Is dat ook gelijk, dan winnen ze samen.
+
+**Komen en gaan**
+- Wie later binnenkomt, kijkt mee en speelt vanaf het volgende spel mee, met 0 punten.
+- Wie weggaat, verdwijnt uit de stand. Is er nog één speler over, dan stopt het toernooi.
+- De host kan het toernooi tussendoor stoppen. Valt de host weg, dan is het toernooi voorbij.
 
 ## Stamina bij het rennen
 Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All en Tikkertje. Voor de andere gamemodes is het nog een voorstel.
