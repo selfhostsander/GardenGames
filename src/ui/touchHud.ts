@@ -1,15 +1,20 @@
 import type { TouchButton } from '../input/controls';
 import { STICK_RADIUS, type Stick } from '../input/touchPad';
-import { el, setText } from './dom';
+import { browserStore } from '../storage';
+import { ButtonWords } from './buttonWords';
+import { el } from './dom';
+import { icon, type IconName } from './icons';
 
 /** De knoppen en de joystick op een touchscherm. */
 export class TouchHud {
-  readonly menu = el('button', { type: 'button', className: 'touch-menu' }, 'Menu');
+  private readonly words = new ButtonWords(browserStore('localStorage'));
+  readonly menu = this.button('touch-menu', 'menu', 'Menu');
   readonly buttons: ReadonlyMap<TouchButton, HTMLElement>;
   readonly root: HTMLElement;
-  private readonly peck = thumbButton('peck', 'Pik');
-  private readonly jump = thumbButton('jump', 'Spring');
-  private readonly emote = thumbButton('emote', 'Emote');
+  private readonly peck = this.button('thumb peck', 'peck', 'Pik');
+  private readonly jump = this.button('thumb jump', 'jump', 'Spring');
+  private readonly emote = this.button('thumb emote', 'emote', 'Emote');
+  private watches = false;
   private readonly knob = el('i');
   private readonly stick = el('div', { className: 'stick', hidden: true }, this.knob);
 
@@ -24,7 +29,10 @@ export class TouchHud {
   update(steers: boolean, watches: boolean): void {
     this.root.classList.toggle('waiting', !steers);
     this.jump.hidden = this.emote.hidden = watches;
-    setText(this.peck, watches ? 'Volgend dier' : 'Pik');
+    if (watches === this.watches) return;
+    this.watches = watches;
+    if (watches) this.show(this.peck, 'next', 'Volgend dier');
+    else this.show(this.peck, 'peck', 'Pik');
   }
 
   showStick(stick: Stick | null): void {
@@ -34,11 +42,27 @@ export class TouchHud {
     this.stick.classList.toggle('running', stick.running);
     this.knob.style.transform = `translate(${stick.dx}px, ${stick.dy}px)`;
   }
+
+  private button(className: string, sign: IconName, text: string): HTMLButtonElement {
+    const button = el('button', { type: 'button', className });
+    this.show(button, sign, text);
+    button.addEventListener('pointerdown', () => {
+      const { sign: used } = button.dataset;
+      this.words.used(used!);
+      button.classList.toggle('worded', this.words.shows(used!));
+    });
+    return button;
+  }
+
+  /** Een teken, met de eerste keren het woord eronder. De naam voor een schermlezer blijft altijd. */
+  private show(button: HTMLButtonElement, sign: IconName, text: string): void {
+    button.dataset.sign = sign;
+    button.setAttribute('aria-label', text);
+    button.classList.toggle('worded', this.words.shows(sign));
+    button.replaceChildren(icon(sign), el('span', { className: 'word' }, text));
+  }
 }
 
-function thumbButton(kind: TouchButton, text: string): HTMLButtonElement {
-  return el('button', { type: 'button', className: `thumb ${kind}` }, text);
-}
 
 /** In een menu mag je inzoomen om te lezen. Terug in het spel zou je dan vastzitten, dus dat zet dit recht. */
 export function resetZoom(): void {

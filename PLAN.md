@@ -83,6 +83,17 @@ Overal **Fredoka**, op de borden en in beeld. Het lettertype zit in het spel zel
 - Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond
 - Knoppen hebben een dikkere, donkere onderrand en zakken in als je erop drukt
 
+### Op een telefoon
+Op een aanraakscherm staat er zo weinig mogelijk tekst over de tuin heen. Een computer toont alles voluit.
+
+- **Bovenaan op één rij:** links een knopje met het aantal spelers, in de tuin met hoeveel er klaar zijn en in een ronde hoeveel er nog over zijn. Bij Petryk staat daar je plaats, zoals "2e". Tik je erop, dan klapt de lijst uit met de spelers, hun punten of harten en de kamercode met een knop om iemand uit te nodigen. Staat je tuin open voor iedereen, dan staat er een wereldbol bij
+- **Het balkje in het midden** is voor elke gamemode hetzelfde: de tijd, en één teken dat zegt hoe het ervoor staat (wie het blaadje heeft, wie de tikker is, hoeveel er nog verstopt zijn, jouw harten). De renbalk zit erin zolang hij niet vol is. Wat dringend is, staat er in het rood bij. Kijk je mee, dan zie je een oog
+- **Knoppen** hebben een teken: Pik, Spring, Emote en Menu. De eerste drie keer staat het woord eronder. Het menu legt de andere tekens uit
+- **Meldingen:** hooguit één tegelijk, in een paar woorden. Alleen een fout staat er helemaal, en langer
+- **In de tuin:** boven AI-dieren in Free for All staan alleen hartjes. De tekstballon van het kindje komt naast zijn hoofd als er boven geen plek is
+- **Vensters:** de belangrijkste knop staat naast de titel, dus altijd in beeld
+- **Rechtop:** je kijkt eerst iets naar links, zodat er meer voerbakken in beeld staan
+
 ### Laadscherm
 Tijdens het laden zie je een foto van de achtertuin met alle dieren op het kleed, de naam van het spel in crème met een bruine rand, en een bord van perkament met een groen balkje. Erbij staat wat er in de tuin gebeurt, zoals "Het gras wordt gemaaid…". Is de tuin klaar, dan vervaagt de foto en komt het menu. Ga je naar een tuin die nog gemaakt moet worden, dan zie je hetzelfde scherm zonder de naam. De foto komt uit het spel zelf: `npm run foto -- laden`, en `icoon` voor het icoon op je beginscherm.
 
@@ -176,7 +187,7 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
-`Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat, en daar staat ook **Volledig scherm**. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
+`Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat. Daar staan ook **Volledig scherm** en wat de tekens in beeld betekenen, en zit de besturing achter een eigen knop. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
 
 ## Emotes
 Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond menu met vijf even grote taartpunten; op een telefoon doet de knop **Emote** dat.
@@ -335,7 +346,7 @@ Eindigt een spel zonder winnaar, of winnen de AI-dieren, dan worden de spelers o
 Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All en Tikkertje. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
-- Je hebt een balkje onder in beeld. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
+- Je hebt een balkje onder in beeld, en op een telefoon bovenaan zolang het niet vol is. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
 - Een vol balkje is genoeg voor 5 seconden rennen. Een sprong kost evenveel als een halve seconde rennen.
 - Loop je, dan is een leeg balkje na 8 seconden weer vol. Sta je stil, dan na 5 seconden.
 - Is het balkje helemaal leeg, dan kun je pas weer rennen als het voor een derde vol is. Het balkje wordt dan rood, met een streepje op een derde. Lopen en springen kan altijd.

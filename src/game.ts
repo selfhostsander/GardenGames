@@ -144,7 +144,7 @@ export class Game {
     canvas.addEventListener('webglcontextlost', () => this.trial.fail());
     this.view = new SceneView(canvas, garden);
     this.controls = new Controls(canvas);
-    this.controls.look.face(garden.spawn.yaw);
+    this.faceBowls(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
@@ -547,7 +547,13 @@ export class Game {
     this.arriving = this.view.isIn(map) ? null : map;
     this.isWaitShown = false;
     if (this.arriving) this.loading.travel(map);
-    this.controls.look.face(map.spawn.yaw);
+    if (this.room.round) this.controls.look.face(map.spawn.yaw);
+    else this.faceBowls(map);
+  }
+
+  /** Op een telefoon die je rechtop houdt, past de rij voerbakken er anders niet op. Dan kijk je eerst iets naar links. */
+  private faceBowls({ spawn }: GameMap): void {
+    this.controls.look.face(spawn.yaw + (this.controls.usesTouch && innerHeight > innerWidth ? 0.2 : 0));
   }
 
   private selfPose(): Pose | undefined {
