@@ -405,7 +405,9 @@ export class Game {
 
   /** Laat zien en horen wat er bij Petryk veranderd is. */
   private petrykChanged(before: PetrykInfo | null, after: PetrykInfo | null): void {
-    this.view.showPetryk(after?.leaf ?? null, (after?.callLeft ?? 0) > 0);
+    // Het kindje kan verhuisd zijn. Moet de tuin nog gemaakt worden, dan gebeurt dat achter het laadscherm.
+    if (after && !this.arriving) this.view.setMap(this.room.map);
+    this.view.showPetryk(after?.leaf ?? null, (after?.callLeft ?? 0) > 0, after?.leaving);
     if (!after || after.callLeft === 0) this.sounds.stopChildCall();
     if (!after) return;
     const { selfId } = this.room;
@@ -419,7 +421,7 @@ export class Game {
     for (const { player, visits } of after.scores) {
       if (visits <= (before?.scores.find((score) => score.player === player)?.visits ?? 0)) continue;
       this.sounds.reward();
-      this.ui.toast(player === selfId ? `Het kindje is blij: ${CHILD_POINTS} extra punten!` : `${this.nameOf(player)} krijgt ${CHILD_POINTS} punten bij het kindje`);
+      this.ui.toast(player === selfId ? `${CHILD_POINTS} extra punten! Het kindje verhuist.` : `${this.nameOf(player)} krijgt ${CHILD_POINTS} punten. Het kindje verhuist.`);
     }
     if (after.phase === 'over' && before?.phase === 'playing') this.sounds.start();
   }

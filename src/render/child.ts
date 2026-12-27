@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GOODBYE_TIME } from '../sim/petryk';
 import { mix } from './animals/clay';
 import { skeletonOf } from './animals/pelt';
 import { BLINK, EYE, HINGE, SHUT, childEyes, childSkin, handShape, headShape } from './childHead';
@@ -15,11 +16,40 @@ const HEAD = 1.2;
 /** Verder weg dan dit volstaat een eenvoudiger kindje. In meters. */
 const FAR = 6;
 
+/** Zoveel seconden duurt het vervagen, en het verschijnen op een nieuwe plek. */
+const FADE_TIME = 0.7;
+
 export interface ChildView {
   root: THREE.Group;
-  /** `calling` is waar zolang het kindje roept. */
-  update(dt: number, calling: boolean): void;
+  /** `calling` is waar zolang het kindje roept. Met `leaving` zwaait het gedag, en daarna vervaagt het. */
+  update(dt: number, calling: boolean, leaving?: boolean): void;
+  /** Het staat net op een nieuwe plek, en komt daar langzaam tevoorschijn. */
+  arrive(): void;
 }
+
+/** Hoeveel er van het kindje te zien is, van 0 tot 1. Er is er nooit meer dan één. */
+const SOLID = { value: 1 };
+const fading = new WeakSet<THREE.Material>();
+
+/** Laat een materiaal meedoen met het vervagen: er vallen steeds meer beeldpunten uit, net als bij een dier vlak voor de camera. */
+function fades<M extends THREE.Material>(material: M): M {
+  if (fading.has(material)) return material;
+  fading.add(material);
+  const { onBeforeCompile, customProgramCacheKey } = material;
+  material.onBeforeCompile = (shader, renderer) => {
+    onBeforeCompile.call(material, shader, renderer);
+    shader.uniforms.childSolid = SOLID;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float childSolid;')
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if ( childSolid < 1.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= childSolid ) discard;`);
+  };
+  material.customProgramCacheKey = () => `${customProgramCacheKey.call(material)} vervaagt`;
+  return material;
+}
+
+/** Hiermee tekent de zon zijn schaduw, zodat die tegelijk vervaagt. */
+const shade = fades(new THREE.MeshDepthMaterial());
 
 interface Arm {
   shoulder: THREE.Group;
@@ -33,7 +63,8 @@ function hang(parent: THREE.Object3D, make: (isFine: boolean) => readonly Garmen
   const level = (isFine: boolean) => {
     const whole = new THREE.Object3D();
     for (const { shape, material } of make(isFine)) {
-      const mesh = skeleton ? new THREE.SkinnedMesh(shape, material) : new THREE.Mesh(shape, material);
+      const mesh = skeleton ? new THREE.SkinnedMesh(shape, fades(material)) : new THREE.Mesh(shape, fades(material));
+      mesh.customDepthMaterial = shade;
       if (mesh instanceof THREE.SkinnedMesh) mesh.bind(skeleton!, new THREE.Matrix4());
       mesh.name = 'kindje';
       mesh.castShadow = mesh.receiveShadow = true;
@@ -70,7 +101,9 @@ function joint(parent: THREE.Object3D, x: number, y: number, z: number): THREE.G
 export function createChild(): ChildView {
   const root = new THREE.Group();
   root.name = 'kindje';
-  const shadow = groundShadow(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), groundShadowMaterial(0.5));
+  const underneath = groundShadowMaterial(0.5);
+  const { opacity } = underneath;
+  const shadow = groundShadow(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), underneath);
   shadow.position.y = 0.012;
   const body = new THREE.Group();
   root.add(shadow, body);
@@ -104,16 +137,30 @@ export function createChild(): ChildView {
 
   let time = 0;
   let excited = 0;
+  let waving = 0;
+  let solid = 1;
+  /** Hoelang het al gedag zwaait. */
+  let goodbye = 0;
   return {
     root,
-    update(dt, calling) {
+    arrive() {
+      solid = 0;
+    },
+    update(dt, calling, leaving = false) {
       time += dt;
+      goodbye = leaving ? goodbye + dt : 0;
+      const isGoing = goodbye > GOODBYE_TIME - FADE_TIME;
+      solid = Math.min(1, Math.max(0, solid + (isGoing ? -dt : dt) / FADE_TIME));
+      SOLID.value = solid;
+      body.visible = solid > 0;
+      underneath.opacity = opacity * solid;
+      waving += (Number(calling || leaving) - waving) * Math.min(1, dt * 8);
       excited += (Number(calling) - excited) * Math.min(1, dt * 8);
       body.position.y = Math.abs(Math.sin(time * 7)) * 0.045 * excited;
-      right.shoulder.rotation.z = mix(0.17, WAVE + Math.sin(time * 11) * 0.06, excited);
-      right.elbow.rotation.z = (0.3 + Math.sin(time * 11 + 0.4) * 0.38) * excited;
+      right.shoulder.rotation.z = mix(0.17, WAVE + Math.sin(time * 11) * 0.06, waving);
+      right.elbow.rotation.z = (0.3 + Math.sin(time * 11 + 0.4) * 0.38) * waving;
       // Bij het zwaaien draait de handpalm naar voren.
-      right.wrist.rotation.y = mix(0.35, Math.PI / 2, excited);
+      right.wrist.rotation.y = mix(0.35, Math.PI / 2, waving);
       left.shoulder.rotation.z = 0.17 + Math.sin(time * 1.6) * 0.03;
       left.wrist.rotation.y = 0.35;
       head.rotation.z = Math.sin(time * 1.3) * 0.05 + Math.sin(time * 7) * 0.06 * excited;

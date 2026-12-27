@@ -1,3 +1,4 @@
+import { withPetryk } from './petryk';
 import { createTerrain } from './terrain';
 import type { Collider, PetrykMap, RoundMap } from './types';
 
@@ -57,6 +58,8 @@ export const orchardLayout = {
   /** Alleen bij Petryk: het blaadje midden op het gras, en het kindje bij de achterste schutting. */
   leaf: { x: 0, z: 0 },
   child: { x: -1.6, z: 6.3, yaw: 0, r: 0.27, height: 1.1 },
+  /** Waar het later naartoe kan: naast de picknicktafel, voorbij de vijver, bij het hout, bij de schuur en voor de moestuin. */
+  childSpots: [{ x: 8.2, z: 5.2 }, { x: 8.5, z: -1.5 }, { x: 1.9, z: -5.9 }, { x: -3.4, z: -4.7 }, { x: -8.1, z: 1.9 }],
 } as const;
 
 const terrain = createTerrain([
@@ -130,14 +133,5 @@ export const orchard: RoundMap = {
   },
 };
 
-const { leaf, child } = orchardLayout;
-/** Hoog genoeg voor de zwaaiende arm. */
-const childBody: Collider = { kind: 'circle', x: child.x, z: child.z, r: child.r, height: child.height };
-
 /** Dezelfde boomgaard, met het slablaadje en het kindje erbij. */
-export const petrykOrchard: PetrykMap = {
-  ...orchard,
-  colliders: [...orchard.colliders, childBody],
-  start: { ...orchard.start, open: { ...orchard.start.open, colliders: [...colliders, childBody] } },
-  petryk: { leaf, child },
-};
+export const petrykOrchard: PetrykMap = withPetryk(orchard, orchardLayout);
