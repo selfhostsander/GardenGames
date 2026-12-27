@@ -10,7 +10,8 @@ import { bowlBoard } from '../src/maps/gardenThings';
 const { bowls, sign } = layout;
 type Bowl = { x: number; z: number; turn: number; reach: number; size?: number };
 const all = Object.entries<Bowl>(bowls);
-const modes = MODES.map(({ mode }): Bowl => bowls[mode]);
+/** De gamemodes en het toernooi. */
+const modes = [...MODES.map(({ mode }): Bowl => bowls[mode]), bowls.tournament];
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Een plek naast of voor een bak, meegedraaid met die bak. */

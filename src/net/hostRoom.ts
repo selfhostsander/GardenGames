@@ -4,11 +4,12 @@ import type { AnimalKind } from '../sim/animals';
 import { FreeForAllRound } from '../sim/freeForAll';
 import { HideRound } from '../sim/hide';
 import { ImpostorRound } from '../sim/impostor';
-import { Lobby, MAX_PLAYERS, type LobbyState } from '../sim/lobby';
+import { Lobby, MAX_PLAYERS, participants, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
 import { STEP, lookOf, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { TagRound } from '../sim/tag';
+import { IMPOSTOR_LIMIT, Tournament, gamePoints, type TournamentInfo } from '../sim/tournament';
 import { Visitors } from '../sim/visitors';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
@@ -54,8 +55,12 @@ export class HostRoom implements Room {
   readonly selfId = HOST_ID;
   lobby: LobbyState;
   round: RoundInfo | null = null;
+  tournament: TournamentInfo | null = null;
 
   private game: RoundGame | null = null;
+  /** Telt de punten en kiest het volgende spel, zolang er een toernooi bezig is. */
+  private cup: Tournament | null = null;
+  private sentCup = -1;
   /** Wie bij Hide & seek de vorige keer zocht. */
   private lastSeeker: number | null = null;
   private sentVersion = -1;
@@ -101,10 +106,10 @@ export class HostRoom implements Room {
 
   /** Wat iemand hoort die alleen vraagt hoe het gaat. */
   get status(): GardenStatus {
-    const { players, hostId, mode, phase } = this.lobby;
+    const { players, hostId, mode, tournament, phase } = this.lobby;
     return {
       v: PROTOCOL_VERSION, name: players.find(({ id }) => id === hostId)!.name, players: players.length, max: MAX_PLAYERS,
-      mode, playing: phase === 'started', away: false,
+      mode: tournament ? null : mode, playing: phase === 'started', away: false,
     };
   }
 
@@ -169,6 +174,7 @@ export class HostRoom implements Room {
       this.game.tick();
       this.current = this.game.bodyOf(HOST_ID)!.state;
       this.publishRound();
+      this.stepTournament();
     } else {
       this.visitors.tick();
       this.current = this.visitors.get(HOST_ID).state;
@@ -212,8 +218,14 @@ export class HostRoom implements Room {
     this.publishLobby();
   }
 
+  setTournament(games: readonly GameMode[]): void {
+    this.rules.setTournament(games);
+    this.publishLobby();
+  }
+
   backToGarden(): void {
-    this.game = this.round = null;
+    this.game = this.round = this.cup = this.tournament = null;
+    this.sentCup = -1;
     this.visitors.reset();
     this.previous = this.current = this.visitors.get(HOST_ID).state;
     this.buffer.clear();
@@ -247,6 +259,10 @@ export class HostRoom implements Room {
     this.publishLobby();
     // Tijdens een ronde kijkt een nieuwe gast alleen mee.
     if (this.game) send(channel, { type: 'round', round: this.game.info(id) });
+    if (this.cup) {
+      this.cup.join(id);
+      this.publishTournament(true);
+    }
     this.publishPositions();
   }
 
@@ -281,8 +297,12 @@ export class HostRoom implements Room {
     this.game?.leave(id);
     this.visitors.remove(id);
     this.rules.remove(id);
+    this.cup?.leave(id);
+    // Alleen speel je geen toernooi.
+    if (this.cup?.isAbandoned) return this.backToGarden();
     this.publishLobby();
     this.publishRound();
+    this.publishTournament();
     this.publishPositions();
   }
 
@@ -291,19 +311,44 @@ export class HostRoom implements Room {
     for (const { channel } of this.guests.values()) send(channel, { type: 'lobby', lobby: this.lobby });
   }
 
+  /** Na elk spel van een toernooi: de punten, de tussenstand en het volgende spel. */
+  private stepTournament(): void {
+    const { cup, round } = this;
+    if (!cup || !round) return;
+    if (cup.phase === 'playing' && round.phase === 'over') cup.finish(gamePoints(round, participants(this.lobby).map(({ id }) => id)));
+    const news = cup.tick();
+    if (news === 'done') return this.backToGarden();
+    if (news === 'next') {
+      this.rules.letIn();
+      this.publishLobby();
+      this.startRound();
+    }
+    this.publishTournament();
+  }
+
+  private publishTournament(always = false): void {
+    const { cup } = this;
+    if (!cup || (cup.version === this.sentCup && !always)) return;
+    this.sentCup = cup.version;
+    this.tournament = cup.info();
+    for (const { channel } of this.guests.values()) send(channel, { type: 'tournament', tournament: this.tournament });
+  }
+
   private startRound(): void {
-    const { mode, players } = this.lobby;
-    this.game = this.createRound(mode, players);
+    const { mode, tournament, players } = this.lobby;
+    if (tournament) this.cup ??= new Tournament(tournament, players.map(({ id }) => id));
+    this.game = this.createRound(this.cup?.mode ?? mode, players);
     this.sentVersion = -1;
     this.previous = this.current = this.game.bodyOf(HOST_ID)!.state;
     this.buffer.clear();
     this.publishRound();
+    this.publishTournament();
     this.publishPositions();
   }
 
   private createRound(mode: GameMode, players: LobbyState['players']): RoundGame {
     switch (mode) {
-      case 'impostor': return new ImpostorRound(roundMaps.impostor, players.map(({ id }) => id));
+      case 'impostor': return new ImpostorRound(roundMaps.impostor, players.map(({ id }) => id), undefined, this.cup ? IMPOSTOR_LIMIT : null);
       case 'petryk': return new PetrykRound(roundMaps.petryk, players);
       case 'ffa': return new FreeForAllRound(roundMaps.ffa, players);
       case 'tag': return new TagRound(roundMaps.tag, players);

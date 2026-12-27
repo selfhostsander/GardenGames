@@ -135,6 +135,7 @@ type BowlId = keyof typeof layout.bowls;
 
 const COLORS: Record<BowlId, string> = {
   petryk: PALETTE.purple, impostor: PALETTE.steel, animal: PALETTE.sage, settings: PALETTE.mustard, start: PALETTE.terracotta, hide: PALETTE.sage, ffa: PALETTE.pink, tag: PALETTE.orange,
+  tournament: PALETTE.burgundy,
 };
 
 // --- Bakken ---

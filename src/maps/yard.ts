@@ -1,10 +1,11 @@
+import { withPetryk } from './petryk';
 import { createTerrain } from './terrain';
 import { collidersOf } from './thing';
 import type { Collider, PetrykMap, RoundMap } from './types';
 import { yardLayout } from './yardLayout';
 import { yardThings } from './yardThings';
 
-const { bounds, start, outbuilding, smallShed, child, leaf, hills } = yardLayout;
+const { bounds, start, outbuilding, smallShed, hills } = yardLayout;
 const { door, wall } = start;
 /** Hier spring je nooit overheen, en ook de camera kijkt er niet overheen. */
 const TALL = 4;
@@ -50,12 +51,6 @@ export const yard: RoundMap = {
   },
 };
 
-const childBody: Collider = { kind: 'circle', x: child.x, z: child.z, r: child.r, height: child.height };
 
 /** Dezelfde tuin, met het slablaadje en het kindje erbij. */
-export const petrykYard: PetrykMap = {
-  ...yard,
-  colliders: [...yard.colliders, childBody],
-  start: { ...yard.start, open: { ...yard.start.open, colliders: [...colliders, childBody] } },
-  petryk: { leaf, child },
-};
+export const petrykYard: PetrykMap = withPetryk(yard, yardLayout);

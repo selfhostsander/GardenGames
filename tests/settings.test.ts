@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSettings, saveSettings } from '../src/settings';
+import { CAMERA_DISTANCE } from '../src/sim/cameraRig';
 
 let saved: string | null = null;
 beforeEach(() => {
@@ -13,6 +14,19 @@ describe('schouder', () => {
     expect(loadSettings().settings.shoulder).toBe('right');
     saveSettings({ ...loadSettings().settings, shoulder: 'left' });
     expect(loadSettings().settings.shoulder).toBe('left');
+  });
+});
+
+describe('camera-afstand', () => {
+  it('begint gewoon en onthoudt je keuze', () => {
+    expect(loadSettings().settings.distance).toBe(CAMERA_DISTANCE.normal);
+    saveSettings({ ...loadSettings().settings, distance: 1.9 });
+    expect(loadSettings().settings.distance).toBe(1.9);
+  });
+
+  it.each([[0, CAMERA_DISTANCE.min], [50, CAMERA_DISTANCE.max], ['ver', CAMERA_DISTANCE.normal]])('blijft binnen de grenzen: %j', (distance, kept) => {
+    saved = JSON.stringify({ name: 'Player', distance });
+    expect(loadSettings().settings.distance).toBe(kept);
   });
 });
 

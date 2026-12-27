@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Clay, mix, smooth, type Net, type NetOptions, type Point } from './animals/clay';
 import { order } from './baker';
-import { finish, plain, surface } from './surface';
+import { finish, surface } from './surface';
 import { recipes } from './surfaces';
 
 /** Hier zit de arm aan het lijf, rechts. */
@@ -257,6 +257,9 @@ const rubber = () => finish(new THREE.MeshPhysicalMaterial({ color: '#a83226', r
   },
 });
 
+/** Een eigen materiaal, want het vervaagt samen met het kindje. */
+const brass = () => finish(new THREE.MeshStandardMaterial({ color: '#b98f4e', roughness: 0.36, metalness: 1 }));
+
 /** Geen punt onder de grond: een zool is plat. */
 function flatten(net: Net): Net {
   return { ...net, positions: net.positions.map((value, i) => (i % 3 === 1 ? Math.max(0.001, value) : value)) };
@@ -285,8 +288,8 @@ export interface Garment {
   material: THREE.Material;
 }
 
-let fabrics: { body: THREE.Material; sleeve: THREE.Material; boots: THREE.Material } | null = null;
-const materials = () => (fabrics ??= { body: clothes(true), sleeve: clothes(false), boots: rubber() });
+let fabrics: { body: THREE.Material; sleeve: THREE.Material; boots: THREE.Material; buttons: THREE.Material } | null = null;
+const materials = () => (fabrics ??= { body: clothes(true), sleeve: clothes(false), boots: rubber(), buttons: brass() });
 
 /** Wat om het lijf en de benen zit. `isFine` is voor dichtbij. */
 export function bodyClothes(isFine: boolean): Garment[] {
@@ -301,7 +304,7 @@ export function bodyClothes(isFine: boolean): Garment[] {
       wool(net(clay, { cell: cell(0.0095, 0.018), within: collar }, () => 0)),
     ]), material: materials().body },
     { shape: drop(flatten(boots().net({ cell: cell(0.0125, 0.035) }))), material: materials().boots },
-    { shape: buttons(clay, cell(18, 6)), material: plain('#b98f4e', 0.36, 1) },
+    { shape: buttons(clay, cell(18, 6)), material: materials().buttons },
   ];
 }
 

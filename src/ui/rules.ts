@@ -23,7 +23,7 @@ export const rules: Record<GameMode, readonly string[]> = {
     'Midden in de tuin ligt een slablaadje. Loop eroverheen om het te pakken.',
     `Elke seconde dat je het vasthoudt, krijg je ${POINTS_PER_SECOND} punt. Je loopt dan wel iets trager.`,
     'Heeft een ander het? Pik vlak bij die speler om het blaadje af te pakken. Niemand gaat dood.',
-    `Roept het kindje "Petryk, kapustochka!"? Ren er binnen ${CALL_TIME} seconden met het blaadje heen voor ${CHILD_POINTS} extra punten. Je houdt het blaadje.`,
+    `Roept het kindje "Petryk, kapustochka!"? Ren er binnen ${CALL_TIME} seconden met het blaadje heen voor ${CHILD_POINTS} extra punten. Je houdt het blaadje, en het kindje gaat ergens anders staan.`,
     `Rennen kan ${RUN_TIME} seconden achter elkaar; daarna moet je even op adem komen. Alleen jij ziet je balkje. Met het blaadje is het na ${CARRY_RUN_TIME} seconden leeg. Afpakken geeft je een half balkje terug.`,
     'Je bent het dier dat je zelf gekozen hebt. AI-dieren lopen alleen maar rond.',
     `Na ${ROUND_TIME / 60} minuten wint de speler met de meeste punten.`,

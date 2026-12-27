@@ -127,6 +127,7 @@ export class SceneView {
   private hideHouse: THREE.Group | null = null;
   private child: ChildView | null = null;
   private childCalls = false;
+  private childLeaves = false;
   /** Het slablaadje als het los ligt. */
   private leaf: THREE.Mesh | null = null;
   private leafSpot: LeafSpot | null = null;
@@ -209,8 +210,15 @@ export class SceneView {
   }
 
   setMap(map: GameMap): void {
-    if (this.isIn(map)) return;
+    if (map === this.map) return;
+    const isSame = this.isIn(map);
     this.map = map;
+    // Dezelfde tuin, met het kindje op een andere plek.
+    if (isSame) {
+      this.placeChild(map);
+      this.child?.arrive();
+      return;
+    }
     const { id } = map;
     if (isRoundGarden(id) && !this.roundGardens.has(id)) {
       const built = ROUND_GARDENS[id]();
@@ -276,8 +284,9 @@ export class SceneView {
     root.rotation.y = yaw;
   }
 
-  /** Waar het slablaadje los ligt, en of het kindje roept. */
-  showPetryk(leaf: LeafSpot | null, childCalls: boolean): void {
+  /** Waar het slablaadje los ligt, en of het kindje roept of weggaat. */
+  showPetryk(leaf: LeafSpot | null, childCalls: boolean, childLeaves = false): void {
+    this.childLeaves = childLeaves;
     this.leafSpot = leaf;
     this.childCalls = childCalls;
     if (leaf && !this.leaf) {
@@ -457,6 +466,11 @@ export class SceneView {
     this.rig.jump(y);
   }
 
+  /** Hoeveel meter de camera achter je dier staat. */
+  set cameraDistance(distance: number) {
+    this.rig.wanted = distance;
+  }
+
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
   updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
     // Op een smal scherm minder opzij, anders loopt je dier bijna uit beeld.
@@ -597,7 +611,7 @@ export class SceneView {
     this.roundGarden?.update(dt);
     this.time += dt;
     WORLD.time.value = this.time;
-    if (this.child?.root.visible) this.child.update(dt, this.childCalls);
+    if (this.child?.root.visible) this.child.update(dt, this.childCalls, this.childLeaves);
     if (this.leaf && this.leafSpot) {
       // Zweeft net boven het gras en draait rond, zodat het opvalt.
       const { x, y, z } = this.leafSpot;

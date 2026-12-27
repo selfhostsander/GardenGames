@@ -1,3 +1,4 @@
+import { roundMaps } from '../maps/rounds';
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
 import { isEmote } from '../sim/emotes';
 import { HEARTS, type FreeForAllInfo } from '../sim/freeForAll';
@@ -9,10 +10,11 @@ import type { PetrykInfo } from '../sim/petryk';
 import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
+import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, type TournamentInfo, type TournamentPhase } from '../sim/tournament';
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 30;
+export const PROTOCOL_VERSION = 32;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -40,6 +42,8 @@ export type HostMessage =
   | { type: 'lobby'; lobby: LobbyState }
   /** Persoonlijk: elke speler hoort alleen welk dier hij zelf is. */
   | { type: 'round'; round: RoundInfo }
+  /** De stand van het toernooi. Voor iedereen hetzelfde. */
+  | { type: 'tournament'; tournament: TournamentInfo }
   /**
    * `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. `stamina` is alleen
    * die van de ontvanger zelf: hoe moe een ander is, zou verraden wie een speler is.
@@ -116,6 +120,10 @@ export function parseHostMessage(data: unknown): HostMessage | null {
       const round = parseRound(data.round);
       return round && { type: 'round', round };
     }
+    case 'tournament': {
+      const tournament = parseTournament(data.tournament);
+      return tournament && { type: 'tournament', tournament };
+    }
     case 'positions': {
       if (!isCount(data.ack) || !Array.isArray(data.pigeons) || data.pigeons.length > 200) return null;
       const stamina = parseStamina(data.stamina);
@@ -132,6 +140,7 @@ export function parseHostMessage(data: unknown): HostMessage | null {
 function parseLobby(data: unknown): LobbyState | null {
   if (!isObject(data) || !isCount(data.hostId) || !isCount(data.countdown)) return null;
   if (!isOneOf<Phase>(['garden', 'countdown', 'started'], data.phase) || !isGameMode(data.mode)) return null;
+  if (data.tournament !== null && !isSelection(data.tournament)) return null;
   if (!Array.isArray(data.players) || data.players.length > 50) return null;
   const players: LobbyPlayer[] = [];
   for (const player of data.players as unknown[]) {
@@ -139,7 +148,26 @@ function parseLobby(data: unknown): LobbyState | null {
     if (!isAnimalKind(player.animal)) return null;
     players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal, watching: player.watching });
   }
-  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, players };
+  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, tournament: data.tournament, players };
+}
+
+function parseTournament(data: unknown): TournamentInfo | null {
+  if (!isObject(data) || !isOneOf<TournamentPhase>(['playing', 'result', 'standings', 'podium'], data.phase)) return null;
+  const { phase, size, game, left, next, scores } = data;
+  if ((size !== SHORT && size !== LONG) || !isCount(game) || game < 1 || game > size || !isCount(left) || left > PODIUM_TIME) return null;
+  // Alleen bij de tussenstand hoor je wat er volgt, en na het laatste spel volgt er niets.
+  if (phase === 'standings' ? !isGameMode(next) || game === size : next !== null) return null;
+  if (!Array.isArray(scores) || scores.length > 50) return null;
+  const parsed: TournamentInfo = { phase, size, game, left, next: isGameMode(next) ? next : null, scores: [] };
+  for (const score of scores as unknown[]) {
+    if (!isObject(score)) return null;
+    const { player, points, gained, wins, place, moved } = score;
+    if (!isCount(player) || !isCount(points) || points > size * PLACE_POINTS[0] || !isCount(gained) || gained > PLACE_POINTS[0]) return null;
+    if (!isCount(wins) || wins > size || !isCount(place) || place < 1 || place > scores.length) return null;
+    if (!Number.isSafeInteger(moved) || Math.abs(moved as number) > 50) return null;
+    parsed.scores.push({ player, points, gained, wins, place, moved: moved as number });
+  }
+  return parsed;
 }
 
 const isList = (value: unknown): value is unknown[] => Array.isArray(value) && value.length <= 200;
@@ -159,10 +187,11 @@ function parseRound(data: unknown): RoundInfo | null {
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
-function parseImpostor({ out, winner, reveal }: Data, basics: RoundBasics): RoundInfo | null {
+function parseImpostor({ out, winner, timeLeft, reveal }: Data, basics: RoundBasics): RoundInfo | null {
+  if (timeLeft !== null && (!isCount(timeLeft) || timeLeft > IMPOSTOR_LIMIT)) return null;
   if (winner !== null && !isCount(winner)) return null;
   if (!isList(out) || !isList(reveal) || !out.every(isCount)) return null;
-  const parsed: ImpostorInfo = { mode: 'impostor', ...basics, out, winner, reveal: [] };
+  const parsed: ImpostorInfo = { mode: 'impostor', ...basics, out, winner, timeLeft, reveal: [] };
   for (const entry of reveal) {
     if (!isObject(entry) || !isCount(entry.player) || !isCount(entry.body)) return null;
     parsed.reveal.push({ player: entry.player, body: entry.body });
@@ -170,10 +199,12 @@ function parseImpostor({ out, winner, reveal }: Data, basics: RoundBasics): Roun
   return parsed;
 }
 
-function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, winners }: Data, basics: RoundBasics): RoundInfo | null {
+function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, child, leaving, winners }: Data, basics: RoundBasics): RoundInfo | null {
   if (!isCount(timeLeft) || !isCount(callLeft) || (holder !== null && !isCount(holder))) return null;
   if (!isList(scores) || !isList(winners) || !winners.every(isCount)) return null;
-  const parsed: PetrykInfo = { mode: 'petryk', ...basics, timeLeft, scores: [], holder, leaf: null, callLeft, winners };
+  // Een plek die deze tuin niet heeft, zou het spel laten vastlopen.
+  if (!isCount(child) || child >= roundMaps.petryk.petryk.places.length || typeof leaving !== 'boolean') return null;
+  const parsed: PetrykInfo = { mode: 'petryk', ...basics, timeLeft, scores: [], holder, leaf: null, callLeft, child, leaving, winners };
   if (leaf !== null) {
     if (!isObject(leaf) || !isNumber(leaf.x) || !isNumber(leaf.y) || !isNumber(leaf.z)) return null;
     parsed.leaf = { x: leaf.x, y: leaf.y, z: leaf.z };

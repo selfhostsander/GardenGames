@@ -20,6 +20,12 @@ export const CALL_TIME = 10;
 export const SAFE_TIME = 1;
 /** Zo dicht moet je bij een los blaadje komen om het te pakken. */
 export const LEAF_REACH = 0.4;
+/** Zo lang zwaait het kindje nog na een beloning. Daarna staat het ergens anders. */
+export const GOODBYE_TIME = 2;
+/** Zo ver verderop gaat het kindje staan, als dat kan. */
+export const MOVE_FAR = 4;
+/** Zoveel ruimte houdt het daarbij tot de dieren en het losse blaadje, van midden tot midden. */
+export const MOVE_ROOM = 0.9;
 
 /** Zoveel seconden rennen zitten er in een vol balkje als je het blaadje hebt. */
 export const CARRY_RUN_TIME = 4;
@@ -49,6 +55,10 @@ export interface PetrykInfo extends RoundBasics {
   leaf: LeafSpot | null;
   /** Hele seconden dat het kindje nog wacht. Nul als het niet roept. */
   callLeft: number;
+  /** Op welke plek het kindje staat: het nummer in `places` van de tuin. */
+  child: number;
+  /** Of het kindje net een beloning gaf en nu weggaat. */
+  leaving: boolean;
   /** Pas na afloop gevuld. Bij een gelijke stand zijn het er meer. */
   winners: number[];
 }
@@ -76,7 +86,11 @@ export class PetrykRound extends Round {
   private readonly tally = new Map<Actor, { held: number; visits: number }>();
   /** De getallen die de spelers als laatste gehoord hebben. */
   private told = '';
-  private readonly child: Spot;
+  /** De tuin met het kindje op elke plek, en op welke het nu staat. */
+  private readonly places: readonly PetrykMap[];
+  private place = 0;
+  /** Seconden dat het kindje nog zwaait voor het weggaat. */
+  private goodbyeLeft = 0;
   /** De eindstand. Die verandert niet meer als er daarna iemand weggaat. */
   private final: PetrykScore[] | null = null;
 
@@ -84,7 +98,7 @@ export class PetrykRound extends Round {
     super(map, openRoles(players, crowdKinds(random).slice(0, ROUND_ANIMALS - players.length), random), random);
     const { x, z } = map.petryk.leaf;
     this.leaf = { x, z, y: map.terrain(x, z) };
-    this.child = map.petryk.child;
+    this.places = map.petryk.places;
     this.untilCall = this.nextCall();
     for (const { id } of players) this.tally.set(this.actorOf(id)!, { held: 0, visits: 0 });
   }
@@ -100,6 +114,8 @@ export class PetrykRound extends Round {
       holder: this.holder?.player ?? null,
       leaf: this.leaf && { ...this.leaf },
       callLeft: seconds(this.callLeft),
+      child: this.place,
+      leaving: this.goodbyeLeft > 0,
       // Met nul punten heeft niemand gewonnen.
       winners: this.phase === 'over' && best > 0 ? scores.filter(({ points }) => points === best).map((score) => score.player) : [],
     };
@@ -112,10 +128,11 @@ export class PetrykRound extends Round {
     this.safeLeft = Math.max(0, this.safeLeft - STEP);
     this.pickUp();
     this.call();
+    this.moveChild();
     if (this.holder) this.tally.get(this.holder)!.held += STEP;
     this.timeLeft -= STEP;
     if (seconds(this.timeLeft) === 0) {
-      this.timeLeft = this.callLeft = 0;
+      this.timeLeft = this.callLeft = this.goodbyeLeft = 0;
       this.final = this.scores();
       this.enter('over');
     }
@@ -176,9 +193,35 @@ export class PetrykRound extends Round {
     }
     if (this.callLeft === 0 || !this.holder) return;
     const { x, z } = this.holder.body.state;
-    if (Math.hypot(x - this.child.x, z - this.child.z) > CHILD_REACH) return;
+    const { child } = this.places[this.place]!.petryk;
+    if (Math.hypot(x - child.x, z - child.z) > CHILD_REACH) return;
     this.tally.get(this.holder)!.visits++;
     this.callLeft = 0;
+    this.goodbyeLeft = GOODBYE_TIME;
+    this.version++;
+  }
+
+  /** Na een beloning gaat het kindje ergens anders staan. Zijn botsvorm verhuist op hetzelfde moment mee. */
+  private moveChild(): void {
+    if (this.goodbyeLeft === 0) return;
+    this.goodbyeLeft = Math.max(0, this.goodbyeLeft - STEP);
+    if (this.goodbyeLeft > 0) return;
+    this.place = this.nextPlace();
+    this.map = this.places[this.place]!;
+    this.version++;
+  }
+
+  /** Een andere plek dan nu, als het kan een eind verderop en zonder dier dat er al staat. */
+  private nextPlace(): number {
+    const { leaf } = this;
+    const spotOf = (place: number) => this.places[place]!.petryk.child;
+    const gap = (place: number, to: Spot) => Math.hypot(spotOf(place).x - to.x, spotOf(place).z - to.z);
+    // Boven op het losse blaadje mag nooit: dan kan niemand er meer bij.
+    const others = [...this.places.keys()].filter((place) => place !== this.place && !(leaf && gap(place, leaf) < MOVE_ROOM));
+    const free = others.filter((place) => this.actors.every(({ body }) => gap(place, body.state) >= MOVE_ROOM));
+    const far = free.filter((place) => gap(place, spotOf(this.place)) >= MOVE_FAR);
+    const choice = [far, free, others].find(({ length }) => length > 0)!;
+    return choice[Math.floor(this.random() * choice.length)]!;
   }
 
   private nextCall(): number {

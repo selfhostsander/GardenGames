@@ -58,7 +58,7 @@ export function outside(map: GameMap, target: Point, direction: Point, distance:
 /** Zoveel meter mag je lopen voordat er opnieuw gezocht wordt wat er in de buurt staat. */
 const ROAM = 0.4;
 /** Wat zoveel meter boven of onder je dier hangt, komt de camera nooit tegen. */
-const ABOVE = 2.4;
+const ABOVE = 2.9;
 const BELOW = 1.2;
 
 /**

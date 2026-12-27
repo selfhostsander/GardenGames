@@ -1,5 +1,6 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
 import { DEFAULT_MODE, minPlayers, type GameMode } from './modes';
+import { TOURNAMENT_PLAYERS, isSelection } from './tournament';
 
 export const MAX_PLAYERS = 8;
 export const COUNTDOWN_SECONDS = 5;
@@ -23,6 +24,8 @@ export interface LobbyState {
   phase: Phase;
   /** De gamemode die de host gekozen heeft. */
   mode: GameMode;
+  /** De spellen van het toernooi dat de host gekozen heeft, of null zonder toernooi. In vaste volgorde: de geloote volgorde blijft geheim. */
+  tournament: GameMode[] | null;
   /** Hele seconden die nog te gaan zijn tijdens het aftellen. */
   countdown: number;
   players: LobbyPlayer[];
@@ -41,14 +44,15 @@ export const shouldRush = ({ phase, players }: LobbyState, selfId: number): bool
 /** Wie er in deze ronde meedoet, dus niet wie alleen meekijkt. */
 export const participants = ({ players }: LobbyState): LobbyPlayer[] => players.filter(({ watching }) => !watching);
 
-/** Of er nog iemand bij moet voordat de gekozen gamemode kan beginnen. */
-export const needsPlayers = ({ mode, players }: LobbyState): boolean => players.length < minPlayers(mode);
+/** Of er nog iemand bij moet voordat de gekozen gamemode of het toernooi kan beginnen. */
+export const needsPlayers = ({ mode, tournament, players }: LobbyState): boolean => players.length < (tournament ? TOURNAMENT_PLAYERS : minPlayers(mode));
 
 /** De regels van de lobby: wie is er, wie is klaar en wanneer begint het. Alleen de host gebruikt dit. */
 export class Lobby {
   private readonly players: LobbyPlayer[] = [];
   private phase: Phase = 'garden';
   private mode: GameMode = DEFAULT_MODE;
+  private tournament: GameMode[] | null = null;
   private timeLeft = 0;
 
   constructor(private readonly hostId: number, hostName: string, hostAnimal: AnimalKind = DEFAULT_ANIMAL) {
@@ -87,10 +91,18 @@ export class Lobby {
     if (player) player.animal = animal;
   }
 
-  /** Bij een andere gamemode moet iedereen opnieuw klaar zijn. */
+  /** Bij een andere gamemode moet iedereen opnieuw klaar zijn. Een toernooi gaat daarmee uit. */
   setMode(mode: GameMode): void {
-    if (this.phase === 'started' || mode === this.mode) return;
+    if (this.phase === 'started' || (mode === this.mode && !this.tournament)) return;
     this.mode = mode;
+    this.tournament = null;
+    this.reset();
+  }
+
+  /** Kies een toernooi met deze 3 of 5 spellen. Ook dan moet iedereen opnieuw klaar zijn. */
+  setTournament(games: readonly GameMode[]): void {
+    if (this.phase === 'started' || !isSelection(games) || games.join() === this.tournament?.join()) return;
+    this.tournament = [...games];
     this.reset();
   }
 
@@ -107,6 +119,11 @@ export class Lobby {
     for (const player of this.players) player.ready = player.watching = false;
   }
 
+  /** Het volgende spel van een toernooi begint. Wie meekeek, speelt nu mee. */
+  letIn(): void {
+    for (const player of this.players) player.watching = false;
+  }
+
   /** Geeft true terug als er iets veranderd is dat de spelers moeten zien. */
   tick(seconds: number): boolean {
     if (this.phase !== 'countdown') return false;
@@ -121,6 +138,7 @@ export class Lobby {
       hostId: this.hostId,
       phase: this.phase,
       mode: this.mode,
+      tournament: this.tournament && [...this.tournament],
       countdown: this.phase === 'countdown' ? Math.ceil(this.timeLeft) : 0,
       players: this.players.map((p) => ({ ...p })),
     };

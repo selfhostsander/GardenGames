@@ -1,10 +1,11 @@
-import { roundMaps } from '../maps/rounds';
+import { mapOf } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import type { Stamina } from '../sim/stamina';
+import type { TournamentInfo } from '../sim/tournament';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, isSpectator, toPose, type Channel, type Pose, type Room } from './room';
 
@@ -55,6 +56,7 @@ export class GuestRoom implements Room {
     readonly keep: boolean,
     /** De ronde die al bezig was toen je binnenkwam. */
     public round: RoundInfo | null,
+    public tournament: TournamentInfo | null,
     start: PigeonEntry,
   ) {
     this.previous = this.current = toState(start, null);
@@ -63,7 +65,7 @@ export class GuestRoom implements Room {
   }
 
   get map(): GameMap {
-    return this.round ? roundMaps[this.round.mode] : this.garden;
+    return this.round ? mapOf(this.round) : this.garden;
   }
 
   get heading() {
@@ -89,6 +91,7 @@ export class GuestRoom implements Room {
       let keep = false;
       let lobby: LobbyState | null = null;
       let round: RoundInfo | null = null;
+      let tournament: TournamentInfo | null = null;
       const fail = (reason: JoinProblem) => {
         clearTimeout(timer);
         channel.onMessage = channel.onClose = null;
@@ -103,12 +106,13 @@ export class GuestRoom implements Room {
         if (message?.type === 'welcome') ({ id, keep } = message);
         if (message?.type === 'lobby') lobby = message.lobby;
         if (message?.type === 'round') round = message.round;
+        if (message?.type === 'tournament') tournament = message.tournament;
         if (message?.type === 'positions' && id !== null && lobby) {
           // Kijk je alleen mee, dan heb je nog geen eigen plek. Neem die van een ander tot je er een krijgt.
           const self = isSpectator(round) ? message.pigeons[0] : message.pigeons.find((p) => p.id === id);
           if (!self) return;
           clearTimeout(timer);
-          resolve(new GuestRoom(channel, map, id, lobby, keep, round, self));
+          resolve(new GuestRoom(channel, map, id, lobby, keep, round, tournament, self));
         }
       };
       send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key, open });
@@ -166,6 +170,8 @@ export class GuestRoom implements Room {
 
   setMode(): void {}
 
+  setTournament(): void {}
+
   backToGarden(): void {}
 
   leave(): void {
@@ -179,8 +185,12 @@ export class GuestRoom implements Room {
     this.heard = true;
     if (message.type === 'lobby') {
       this.lobby = message.lobby;
-      if (this.round && message.lobby.phase !== 'started') this.changeRound(null);
+      if (message.lobby.phase !== 'started') {
+        this.tournament = null;
+        if (this.round) this.changeRound(null);
+      }
     }
+    if (message.type === 'tournament') this.tournament = message.tournament;
     if (message.type === 'round') this.changeRound(message.round);
     if (message.type === 'positions') this.reconcile(message.ack, message.stamina, message.pigeons);
     if (message.type === 'error') {
@@ -192,8 +202,10 @@ export class GuestRoom implements Room {
   private changeRound(round: RoundInfo | null): void {
     const before = this.round;
     this.round = round;
-    if (!before !== !round) this.buffer.clear();
-    if (!before !== !round || (!isControlling(before, this.selfId) && isControlling(round, this.selfId))) this.placed = false;
+    // In een toernooi volgt er meteen een ander spel, op een andere map en met een ander dier.
+    const isOther = before?.mode !== round?.mode;
+    if (isOther) this.buffer.clear();
+    if (isOther || (!isControlling(before, this.selfId) && isControlling(round, this.selfId))) this.placed = false;
   }
 
   private reconcile(ack: number, stamina: Stamina | null, pigeons: PigeonEntry[]): void {

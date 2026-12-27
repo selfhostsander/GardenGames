@@ -1,4 +1,4 @@
-import type { GameMode } from '../sim/modes';
+import type { GameMode, RoundInfo } from '../sim/modes';
 import { falcon } from './falcon';
 import { hideHouse } from './hideHouse';
 import { orchard, petrykOrchard } from './orchard';
@@ -13,3 +13,7 @@ export const roundMaps = {
   ffa: yard,
   tag: falcon,
 } satisfies Record<GameMode, GameMap>;
+
+/** De tuin van een ronde zoals hij nu is. Bij Petryk hoort daar ook bij waar het kindje staat. */
+export const mapOf = (round: RoundInfo): GameMap =>
+  (round.mode === 'petryk' ? roundMaps.petryk.petryk.places[round.child]! : roundMaps[round.mode]);

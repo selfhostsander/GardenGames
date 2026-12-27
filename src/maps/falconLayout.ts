@@ -65,4 +65,6 @@ export const falconLayout = {
   /** Alleen bij Petryk. */
   leaf: { x: 1.6, z: 4.7 },
   child: { x: -1.6, z: 6.6, yaw: 0, r: 0.27, height: 1.1 },
+  /** Waar het kindje later naartoe kan: op het grasveld voor de garage, op het terras, en vooraan en halverwege de strook. */
+  childSpots: [{ x: 6.9, z: 5.6 }, { x: 0, z: -3 }, { x: -7.3, z: 3.5 }, { x: -7.2, z: -1.1 }],
 } as const;

@@ -14,7 +14,7 @@ export type Collider = {
 } & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
 /** Elke gamemode heeft een eigen voerbak met dezelfde naam. */
-export type InteractableId = 'sign' | GameMode | 'animal' | 'settings' | 'start';
+export type InteractableId = 'sign' | GameMode | 'tournament' | 'animal' | 'settings' | 'start';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */
 export interface Interactable {
@@ -40,8 +40,13 @@ export interface GameMap {
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
-  /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje staat. */
-  petryk?: { leaf: { x: number; z: number }; child: { x: number; z: number; yaw: number } };
+  /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje nu staat. */
+  petryk?: {
+    leaf: { x: number; z: number };
+    child: { x: number; z: number; yaw: number };
+    /** Deze tuin met het kindje op elke plek waar het kan staan. De eerste is waar het begint. */
+    places: readonly PetrykMap[];
+  };
   /** Alleen als er Hide & seek gespeeld wordt. */
   hide?: {
     /** Wie binnen dit vlak staat, is in het huis. */

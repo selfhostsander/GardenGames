@@ -14,8 +14,12 @@ export interface ImpostorInfo extends RoundBasics {
   /** Spelers die eruit liggen, met hun nummer uit de lobby. */
   out: number[];
   winner: number | null;
+  /** Hele seconden die de ronde nog duurt. Alleen in een toernooi is er een limiet, anders is dit null. */
+  timeLeft: number | null;
   reveal: { player: number; body: number }[];
 }
+
+const seconds = (time: number) => Math.max(0, Math.ceil(time - 1e-6));
 
 interface Rage {
   target: Actor;
@@ -38,7 +42,8 @@ export class ImpostorRound extends Round {
   private readonly out: number[] = [];
   private readonly rages = new Map<Actor, Rage>();
 
-  constructor(map: RoundMap, players: readonly number[], random: () => number = Math.random) {
+  /** Met een `timeLeft` stopt de ronde na zoveel seconden. */
+  constructor(map: RoundMap, players: readonly number[], random: () => number = Math.random, private timeLeft: number | null = null) {
     super(map, secretRoles(players, random), random);
     this.everyone = [...players];
   }
@@ -49,10 +54,22 @@ export class ImpostorRound extends Round {
       ...this.basics(player),
       out: [...this.out],
       winner: this.winner,
+      timeLeft: this.timeLeft === null ? null : seconds(this.timeLeft),
       reveal: this.phase === 'over'
         ? this.actors.flatMap(({ player: owner, body }) => (owner === null ? [] : [{ player: owner, body: body.id }]))
         : [],
     };
+  }
+
+  /** Is de tijd op, dan stopt de ronde zonder winnaar: wie nog leeft, heeft het even goed gedaan. */
+  override tick(): void {
+    super.tick();
+    if (this.phase !== 'playing' || this.timeLeft === null) return;
+    const before = seconds(this.timeLeft);
+    this.timeLeft -= STEP;
+    const now = seconds(this.timeLeft);
+    if (now !== before) this.version++;
+    if (now === 0) this.enter('over');
   }
 
   /** Het dier loopt door als AI-dier, anders weet iedereen wie het was. */
