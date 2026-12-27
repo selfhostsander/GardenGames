@@ -6,6 +6,7 @@ const ON_THE_WAY: Record<string, string> = {
   orchard: 'Op weg naar de boomgaard…',
   yard: 'Op weg naar de schuurtjestuin…',
   falcon: 'Op weg naar de Valkentuin…',
+  wheat: 'Op weg naar de Tarwetuin…',
 };
 const HIDE_HOUSE = 'De deur van het huis gaat open…';
 

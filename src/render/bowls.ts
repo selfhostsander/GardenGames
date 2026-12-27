@@ -135,7 +135,7 @@ type BowlId = keyof typeof layout.bowls;
 
 const COLORS: Record<BowlId, string> = {
   petryk: PALETTE.purple, impostor: PALETTE.steel, animal: PALETTE.sage, settings: PALETTE.mustard, start: PALETTE.terracotta, hide: PALETTE.sage, ffa: PALETTE.pink, tag: PALETTE.orange,
-  tournament: PALETTE.burgundy,
+  tournament: PALETTE.burgundy, light: PALETTE.teal,
 };
 
 // --- Bakken ---
@@ -251,7 +251,8 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
   const timber = surface('hout', { tint: '#a89a86', grime: 0.6 });
   const texts: Partial<Record<BowlId, TextBoard>> = {};
   const dishes = (Object.keys(layout.bowls) as BowlId[]).map((id, i): Dish => {
-    const at: { x: number; z: number; turn: number; size?: number } = layout.bowls[id];
+    const at: { x: number; z: number; turn: number; size?: number; lift?: number } = layout.bowls[id];
+    const { lift = 0 } = at;
     const glaze = toned(COLORS[id]);
     const place = (object: THREE.Object3D) => root.add(stand(object, at, garden.terrain(at.x, at.z)));
 
@@ -264,7 +265,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
     const { front, depth } = bowlBoard;
     const posts = craft(SIGN);
     for (const side of [-1, 1]) {
-      posts.add(slab(0.04, 0.79, 0.04, 'long', 0.007), timber, side * 0.24, 0.345, front - depth - 0.02).rotation.set((random() - 0.5) * 0.012, (random() - 0.5) * 0.12, 0);
+      posts.add(slab(0.04, 0.79 + lift, 0.04, 'long', 0.007), timber, side * 0.24, 0.345 + lift / 2, front - depth - 0.02).rotation.set((random() - 0.5) * 0.012, (random() - 0.5) * 0.12, 0);
     }
     place(posts.root);
 
@@ -275,7 +276,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
       screws: [-0.24, 0.24].flatMap((x) => [[x, -0.145], [x, 0.145]] as const),
       frame: glow.paint(id, 'geverfdHout', { tint: glaze, vertexColors: true }), glaze,
     });
-    sign.position.set(0, 0.5, front);
+    sign.position.set(0, 0.5 + lift, front);
     sign.rotation.z = (random() - 0.5) * 0.016;
     const lifted = new THREE.Group().add(sign);
     place(lifted);

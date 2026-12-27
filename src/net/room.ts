@@ -94,6 +94,7 @@ export function isControlling(round: RoundInfo | null, selfId: number): boolean 
   if (round.mode === 'hide' && round.phase === 'hiding') return round.seeker !== selfId;
   if (round.phase !== 'playing') return false;
   if (round.mode === 'petryk') return true;
+  if (round.mode === 'light') return round.runners.some(({ player, state }) => player === selfId && state !== 'out');
   if (round.mode === 'tag') return !isWaiting(round, selfId);
   if (round.mode === 'ffa') return round.fighters.some(({ body, hearts }) => body === round.bodyId && hearts > 0);
   return !(round.mode === 'hide' ? round.found : round.out).includes(selfId);

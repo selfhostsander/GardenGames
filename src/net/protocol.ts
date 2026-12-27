@@ -4,6 +4,7 @@ import { isEmote } from '../sim/emotes';
 import { HEARTS, type FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo, HideResult } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
+import { COUNT_TIME, LIGHT_TIME, TRACK, type Light, type LightInfo, type RunnerState } from '../sim/light';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import { isGameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
@@ -14,7 +15,7 @@ import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, ty
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 32;
+export const PROTOCOL_VERSION = 33;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -89,12 +90,13 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
     case 'input': {
       const { seq, input } = data;
       if (!isCount(seq) || !isObject(input)) return null;
-      const { moveX, moveZ, yaw, peck, jump, sprint, emote } = input;
+      const { moveX, moveZ, yaw, peck, jump, sprint, emote, light } = input;
       if (!isNumber(moveX) || !isNumber(moveZ) || !isNumber(yaw)) return null;
       if (typeof peck !== 'boolean' || typeof jump !== 'boolean' || typeof sprint !== 'boolean') return null;
       if (Math.abs(moveX) > 1 || Math.abs(moveZ) > 1) return null;
       if (emote !== undefined && !isEmote(emote)) return null;
-      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint, ...(emote && { emote }) } };
+      if (light !== undefined && !isCount(light)) return null;
+      return { type: 'input', seq, input: { moveX, moveZ, yaw, peck, jump, sprint, ...(emote && { emote }), ...(light !== undefined && { light }) } };
     }
     case 'ready':
       return typeof data.ready === 'boolean' ? { type: 'ready', ready: data.ready } : null;
@@ -174,7 +176,7 @@ const isList = (value: unknown): value is unknown[] => Array.isArray(value) && v
 
 function parseRound(data: unknown): RoundInfo | null {
   if (!isObject(data) || !isCount(data.bodyId) || !isList(data.animals)) return null;
-  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'hiding', 'playing', 'over'], data.phase)) return null;
+  if (!isOneOf<RoundPhase>(['shed', 'leaving', 'hiding', 'counting', 'playing', 'over'], data.phase)) return null;
   const basics: RoundBasics = { phase: data.phase, bodyId: data.bodyId, animals: [] };
   for (const animal of data.animals) {
     if (!isObject(animal) || !isCount(animal.id) || !isAnimalKind(animal.kind)) return null;
@@ -184,6 +186,7 @@ function parseRound(data: unknown): RoundInfo | null {
   if (data.mode === 'petryk') return parsePetryk(data, basics);
   if (data.mode === 'ffa') return parseFreeForAll(data, basics);
   if (data.mode === 'tag') return parseTag(data, basics);
+  if (data.mode === 'light') return parseLight(data, basics);
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
@@ -236,6 +239,19 @@ function parseTag({ timeLeft, tagger, headStart, wait, safe, scores, winners }: 
   for (const score of scores) {
     if (!isObject(score) || !isCount(score.player) || !isCount(score.body) || !isCount(score.seconds) || score.seconds > TAG_TIME) return null;
     parsed.scores.push({ player: score.player, body: score.body, seconds: score.seconds });
+  }
+  return parsed;
+}
+
+function parseLight({ countdown, timeLeft, light, changes, runners, winner }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isOneOf<RoundPhase>(['counting', 'playing', 'over'], basics.phase)) return null;
+  if (!isCount(countdown) || countdown > COUNT_TIME || !isCount(timeLeft) || timeLeft > LIGHT_TIME || !isCount(changes)) return null;
+  if (!isOneOf<Light>(['green', 'red'], light) || (winner !== null && !isCount(winner)) || !isList(runners)) return null;
+  const parsed: LightInfo = { mode: 'light', ...basics, countdown, timeLeft, light, changes, runners: [], winner };
+  for (const runner of runners) {
+    if (!isObject(runner) || !isCount(runner.body) || (runner.player !== null && !isCount(runner.player))) return null;
+    if (!isOneOf<RunnerState>(['running', 'safe', 'out'], runner.state) || !isNumber(runner.left) || runner.left < 0 || runner.left > TRACK) return null;
+    parsed.runners.push({ body: runner.body, player: runner.player, state: runner.state, left: runner.left });
   }
   return parsed;
 }

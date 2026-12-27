@@ -4,7 +4,7 @@ import { block, bush, round, shell, type Part, type Thing } from './thing';
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
 export type GardenLook =
   | 'wood' | 'darkWood' | 'signWood' | 'metal' | 'frame' | 'glass' | 'glow' | 'leaf' | 'terracotta'
-  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'steel' | 'sage' | 'mustard' | 'red' | 'purple' | 'pink' | 'orange' | 'burgundy' | 'roof' | 'sand';
+  | 'planter' | 'wicker' | 'cushion' | 'seeds' | 'steel' | 'sage' | 'mustard' | 'red' | 'purple' | 'pink' | 'orange' | 'burgundy' | 'teal' | 'roof' | 'sand';
 
 type GardenPart = Part<GardenLook>;
 
@@ -156,19 +156,19 @@ const bowl = (at: Spot, color: GardenLook): Thing<GardenLook> => ({
   ],
 });
 
-const bowlSign = (at: Spot, color: GardenLook): Thing<GardenLook> => ({
+const bowlSign = (at: Spot, color: GardenLook, lift = 0): Thing<GardenLook> => ({
   name: 'bordje achter een voerbak',
   ...at,
   whole: true,
   parts: [
-    block(color, [0.68, 0.4, bowlBoard.depth], [0, 0.3, bowlBoard.front - bowlBoard.depth / 2]),
-    ...twice.map((side) => block('wood', [0.04, 0.74, 0.04], [side * 0.24, 0, bowlBoard.front - bowlBoard.depth - 0.02])),
+    block(color, [0.68, 0.4, bowlBoard.depth], [0, 0.3 + lift, bowlBoard.front - bowlBoard.depth / 2]),
+    ...twice.map((side) => block('wood', [0.04, 0.74 + lift, 0.04], [side * 0.24, 0, bowlBoard.front - bowlBoard.depth - 0.02])),
   ],
 });
 
-const bowls = ([['petryk', 'purple'], ['impostor', 'steel'], ['animal', 'sage'], ['settings', 'mustard'], ['start', 'red'], ['hide', 'sage'], ['ffa', 'pink'], ['tag', 'orange'], ['tournament', 'burgundy']] as const).flatMap(([id, color]) => {
-  const { reach: _reach, ...at }: Spot & { reach: number } = layout.bowls[id];
-  return [bowl(at, color), bowlSign(at, color)];
+const bowls = ([['petryk', 'purple'], ['impostor', 'steel'], ['animal', 'sage'], ['settings', 'mustard'], ['start', 'red'], ['hide', 'sage'], ['ffa', 'pink'], ['tag', 'orange'], ['light', 'teal'], ['tournament', 'burgundy']] as const).flatMap(([id, color]) => {
+  const { reach: _reach, lift, ...at }: Spot & { reach: number; lift?: number } = layout.bowls[id];
+  return [bowl(at, color), bowlSign(at, color, lift)];
 });
 
 /** Een paal van de schutting staat op elke vijfde van de lengte. */

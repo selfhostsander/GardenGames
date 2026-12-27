@@ -163,6 +163,15 @@ kbd {
 .players .holder { font-weight: bold; }
 .players .holder small { color: var(--green); }
 
+/* --- Red light, green light: het teken, het woord en de kleur zeggen alle drie hetzelfde --- */
+.light .lamp { padding: 6px 20px; font-size: 26px; line-height: 1.15; color: #fff; background: var(--green); border-radius: 12px; }
+.light .lamp.stop { background: var(--red-ink); }
+.light .lamp[hidden] { display: none; }
+.light .lamp .icon { width: 30px; height: 30px; stroke-width: 2.6; }
+.red-edge { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 10px rgb(200 40 25 / 0.85), inset 0 0 90px rgb(200 40 25 / 0.45); }
+.red-edge[hidden] { display: none; }
+.touch .red-edge { position: fixed; box-shadow: inset 0 0 0 6px rgb(200 40 25 / 0.85), inset 0 0 50px rgb(200 40 25 / 0.4); }
+
 /* --- Tikkertje: rood zolang jij de tikker bent --- */
 .petryk.it { border-color: var(--red); color: var(--red-ink); }
 .tag-shout {
@@ -386,7 +395,7 @@ input[type="range"] { width: 100%; height: 28px; margin: 0; accent-color: var(--
 .panel .field { font-weight: bold; margin-bottom: -6px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .panel .choices label {
-  position: relative; display: grid; place-items: center; min-height: 46px; margin: 0; cursor: pointer;
+  position: relative; display: grid; place-items: center; min-height: 46px; margin: 0; text-align: center; cursor: pointer;
   background: var(--paper-dark); border: 3px solid transparent; border-radius: var(--round);
 }
 .panel .choices label:hover { background: var(--paper-hover); }

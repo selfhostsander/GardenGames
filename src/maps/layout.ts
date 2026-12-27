@@ -23,7 +23,7 @@ export const layout = {
   sign: { x: -5.92, z: 1 },
   /**
    * `reach` is hoe dichtbij je moet staan. Die cirkels overlappen niet, dus je pikt altijd in de goede bak.
-   * `turn` draait een bak met zijn bordje, zodat je het vanaf het kleed goed leest.
+   * `lift` is hoeveel hoger een bordje staat dan de rest. `turn` draait een bak met zijn bordje, zodat je het vanaf het kleed goed leest.
    * Vanaf het kleed staat geen bordje voor een ander; de tests controleren dat.
    */
   bowls: {
@@ -33,6 +33,8 @@ export const layout = {
     impostor: { x: -1.21, z: -0.29, turn: 0.25, reach: 0.55 },
     ffa: { x: -3.68, z: -1.91, turn: 0.51, reach: 0.55 },
     tag: { x: -3.91, z: 0.34, turn: 0.75, reach: 0.55 },
+    // Achteraan, met een bordje op hoge palen: zo lees je het over de andere heen.
+    light: { x: -4.14, z: -3.04, turn: 0.51, reach: 0.55, lift: 0.5 },
     // Langs de schutting, tussen het bord met de kamercode en het bankje. Je kunt er aan alle kanten langs.
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
     // In het midden en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.

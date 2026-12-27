@@ -88,6 +88,15 @@ export function gamePoints(round: RoundInfo, players: readonly number[]): Map<nu
       };
       return pointsFor(byScore(players, scoreOf));
     }
+    case 'light': {
+      // Eerst de volgorde over de finish, daarna wie het verst kwam.
+      const scoreOf = (player: number) => {
+        const at = round.runners.findIndex((runner) => runner.player === player);
+        const runner = round.runners[at];
+        return !runner ? -Infinity : runner.state === 'safe' ? round.runners.length - at : -runner.left;
+      };
+      return pointsFor(byScore(players, scoreOf));
+    }
     case 'impostor':
       return pointsFor(bySurvival(players, round.out));
     case 'hide': {

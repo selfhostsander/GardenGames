@@ -1,6 +1,7 @@
 import { mapOf } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
+import { holdStamina } from '../sim/light';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
@@ -130,11 +131,13 @@ export class GuestRoom implements Room {
       return this.end('lost');
     }
 
+    // Zo weet de host welk licht je zag toen je dit deed.
+    if (this.round?.mode === 'light') input = { ...input, light: this.round.changes };
     const entry = { seq: ++this.seq, input };
     this.pending.push(entry);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
     this.previous = this.current;
-    if (this.predicts) this.current = stepPigeon(this.current, input, this.map);
+    if (this.predicts) this.current = this.advance(this.current, input);
     this.offsetX *= 0.8;
     this.offsetZ *= 0.8;
     this.offsetY *= 0.8;
@@ -154,6 +157,12 @@ export class GuestRoom implements Room {
     self.emotes = this.current.emotes;
     self.emote = self.dead ? 0 : this.current.emote;
     return [self, ...others.filter((pose) => pose.id !== bodyId)];
+  }
+
+  /** Eén stap van je eigen dier, zoals de host die straks ook zet. */
+  private advance(state: PigeonState, input: PigeonInput): PigeonState {
+    const next = stepPigeon(state, input, this.map);
+    return this.round?.mode === 'light' && this.round.light === 'red' ? holdStamina(state, next) : next;
   }
 
   setReady(ready: boolean): void {
@@ -228,7 +237,7 @@ export class GuestRoom implements Room {
       this.offsetY = seen.y - state.y;
       return;
     }
-    for (const { input } of this.pending) state = stepPigeon(state, input, this.map);
+    for (const { input } of this.pending) state = this.advance(state, input);
     if (state.life !== this.current.life) {
       // Geraakt: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
       this.previous = this.current = state;

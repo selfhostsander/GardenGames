@@ -37,6 +37,8 @@ export interface GameMap {
   /** Hoogte van het gras. Nergens lager dan nul, anders komt er een kier onder de muren. */
   terrain: Terrain;
   colliders: readonly Collider[];
+  /** Hoe dik de nevel is: 1 is gewoon, 0 is geen. */
+  haze?: number;
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
@@ -89,6 +91,11 @@ export interface RoundMap extends GameMap {
     /** Dezelfde map, maar met de schuurdeur open. */
     open: GameMap;
   };
+}
+
+/** Een baan met een finish. `home` is dezelfde tuin voor wie al binnen is: die kan de baan niet meer op. */
+export interface LightMap extends RoundMap {
+  race: { finish: number; home: GameMap };
 }
 
 export type HideMap = GameMap & Required<Pick<GameMap, 'hide' | 'podium'>>;
