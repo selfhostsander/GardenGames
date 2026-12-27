@@ -127,7 +127,8 @@ export abstract class Round {
   protected readonly gone = new Set<number>();
   private time = 0;
 
-  constructor(readonly map: RoundMap, roles: readonly Role[], protected readonly random: () => number) {
+  /** `map` is de tuin zoals hij nu is. Verhuist er iets solides, dan komt er een andere voor in de plaats. */
+  constructor(public map: RoundMap, roles: readonly Role[], protected readonly random: () => number) {
     const slots = shuffled(map.start.slots, random);
     const spots = this.scatter();
     this.actors = roles.map(({ kind, player, runTime, refillPace }, i) => {

@@ -5,9 +5,11 @@ import { cloth } from '../src/maps/gardenThings';
 import { hideHouse } from '../src/maps/hideHouse';
 import { hideHouseThings } from '../src/maps/hideHouseThings';
 import { LOOSE } from '../src/maps/loose';
+import { petrykFalcon } from '../src/maps/falcon';
 import { orchard, orchardLayout, petrykOrchard } from '../src/maps/orchard';
+import { petrykYard } from '../src/maps/yard';
 import { block, collidersOf } from '../src/maps/thing';
-import type { Collider } from '../src/maps/types';
+import type { Collider, GameMap } from '../src/maps/types';
 import { cameraDistance } from '../src/sim/camera';
 import { nearestInteractable } from '../src/sim/interact';
 import {
@@ -85,10 +87,15 @@ describe('alles is solide', () => {
     for (const name of names) expect(missing.includes(`${name} is niet solide`), name).toBe(true);
   }, 60000);
 
-  it('ook door het kindje kun je niet heen, of het nu stilstaat of zwaait', async () => {
+  it('ook door het kindje kun je niet heen, waar het ook staat, roept of gedag zwaait', async () => {
     const { createChild } = await import('../src/render/child');
     const child = createChild();
-    child.root.position.set(orchardLayout.child.x, 0, orchardLayout.child.z);
+    const stand = (map: GameMap) => {
+      const { x, z, yaw } = map.petryk!.child;
+      child.root.position.set(x, map.terrain(x, z), z);
+      child.root.rotation.y = yaw;
+    };
+    stand(petrykOrchard);
     for (const calling of [false, true]) {
       for (let i = 0; i < 40; i++) {
         child.update(0.1, calling);
@@ -96,6 +103,13 @@ describe('alles is solide', () => {
         if (i > 5) expect(findGaps(child.root, petrykOrchard).join('\n')).toBe('');
       }
     }
+    for (const map of [petrykOrchard, petrykYard, petrykFalcon].flatMap(({ petryk }) => petryk.places)) {
+      stand(map);
+      child.arrive();
+      for (let i = 0; i < 12; i++) child.update(0.1, false, true);
+      expect(findGaps(child.root, map).join('\n')).toBe('');
+    }
+    stand(petrykOrchard);
     expect(findGaps(child.root, orchard).join()).toContain('kindje is niet solide');
   });
 

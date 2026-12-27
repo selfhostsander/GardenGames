@@ -1,10 +1,11 @@
 import { falconLayout } from './falconLayout';
 import { falconThings } from './falconThings';
+import { withPetryk } from './petryk';
 import { createTerrain } from './terrain';
 import { collidersOf } from './thing';
 import type { Collider, PetrykMap, RoundMap } from './types';
 
-const { bounds, house, start, passage, child, leaf, hills } = falconLayout;
+const { bounds, house, start, passage, hills } = falconLayout;
 const { left, back, right, overhang } = house;
 const { door, wall } = start;
 /** Hier spring je nooit overheen, en ook de camera kijkt er niet overheen. */
@@ -62,12 +63,6 @@ export const falcon: RoundMap = {
   },
 };
 
-const childBody: Collider = { kind: 'circle', x: child.x, z: child.z, r: child.r, height: child.height };
 
 /** Dezelfde tuin, met het slablaadje en het kindje erbij. */
-export const petrykFalcon: PetrykMap = {
-  ...falcon,
-  colliders: [...falcon.colliders, childBody],
-  start: { ...falcon.start, open: { ...falcon.start.open, colliders: [...colliders, childBody] } },
-  petryk: { leaf, child },
-};
+export const petrykFalcon: PetrykMap = withPetryk(falcon, falconLayout);

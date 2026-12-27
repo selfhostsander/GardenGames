@@ -43,4 +43,6 @@ export const yardLayout = {
   /** Alleen bij Petryk. */
   leaf: { x: 0.4, z: 0.4 },
   child: { x: 2.3, z: 6.3, yaw: 0, r: 0.27, height: 1.1 },
+  /** Waar het kindje later naartoe kan: voor de heg, achter op het gras, tussen de heg en de vijver, en achter de overkapping. */
+  childSpots: [{ x: -2.6, z: 0.5 }, { x: 1, z: -4.1 }, { x: -2.6, z: 4.6 }, { x: -7.7, z: -4.3 }],
 } as const;

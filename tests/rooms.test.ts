@@ -7,7 +7,7 @@ import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { SILENCE_LIMIT, type Channel } from '../src/net/room';
 import { hideHouse } from '../src/maps/hideHouse';
-import { orchardLayout } from '../src/maps/orchard';
+import { orchardLayout, petrykOrchard } from '../src/maps/orchard';
 import { HEARTS, SAFE_TIME, START_SAFE_TIME, type FreeForAllInfo, type FreeForAllRound } from '../src/sim/freeForAll';
 import type { TagInfo, TagRound } from '../src/sim/tag';
 import { HIDER_RUN_TIME, HIDE_TIME, SEEKER_RUN_TIME, SEEK_TIME, type HideInfo, type HideRound } from '../src/sim/hide';
@@ -824,6 +824,28 @@ describe('ronde Petryk', () => {
     expect({ ...info(guest), bodyId: 0 }).toEqual({ ...info(host), bodyId: 0 });
   });
 
+  it('verhuist het kindje na een beloning bij host en gast, met botsvorm en al', async () => {
+    const { host, guest } = await started();
+    FakeChannel.delay = 0.1;
+    run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const first = host.map.petryk!.child;
+    runTo(guest, host, () => leaf, () => info(guest).holder === 1);
+    // Vlak bij het kindje wachten tot het roept.
+    runTo(guest, host, () => first, () => Math.hypot(own(guest).x - first.x, own(guest).z - first.z) < 0.8);
+    for (let i = 0; i < 40 / STEP && info(guest).child === 0; i++) run(STEP, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    run(0.3, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    expect(info(guest).child).toBeGreaterThan(0);
+    expect(info(guest)).toMatchObject({ child: info(host).child, leaving: false });
+    expect(guest.map).toBe(host.map);
+    expect(guest.map.petryk!.child).not.toEqual(first);
+    // Waar het stond, loop je nu gewoon door, en de gast voorspelt dat precies zo.
+    runTo(guest, host, () => first, () => Math.hypot(own(guest).x - first.x, own(guest).z - first.z) < 0.1);
+    run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+    const onHost = host.poses(FakeChannel.time, 1).find((p) => p.id === guest.bodyId)!;
+    expect(Math.hypot(onHost.x - own(guest).x, onHost.z - own(guest).z)).toBeLessThan(0.01);
+    expect(Math.hypot(onHost.x - first.x, onHost.z - first.z)).toBeLessThan(0.3);
+  });
+
   it('laat het blaadje liggen als de gast weggaat, en daarna start Impostor Finder zonder resten', async () => {
     const { host, guest } = await started();
     run(17, [[host, NO_INPUT], [guest, NO_INPUT]]);
@@ -1035,7 +1057,7 @@ describe('toelaten', () => {
 
 const petrykRound: PetrykInfo = {
   mode: 'petryk', phase: 'playing', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }], timeLeft: 12,
-  scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, winners: [],
+  scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, child: 2, leaving: false, winners: [],
 };
 
 const ffaRound: FreeForAllInfo = {
@@ -1154,6 +1176,10 @@ describe('berichten controleren', () => {
     { type: 'round', round: { ...petrykRound, mode: 'schaken' } },
     { type: 'round', round: { ...petrykRound, timeLeft: -1 } },
     { type: 'round', round: { ...petrykRound, callLeft: 1.5 } },
+    { type: 'round', round: { ...petrykRound, child: undefined } },
+    { type: 'round', round: { ...petrykRound, child: -1 } },
+    { type: 'round', round: { ...petrykRound, child: petrykOrchard.petryk.places.length } },
+    { type: 'round', round: { ...petrykRound, leaving: 1 } },
     { type: 'round', round: { ...petrykRound, holder: 'ik' } },
     { type: 'round', round: { ...petrykRound, leaf: { x: 0, z: 0 } } },
     { type: 'round', round: { ...petrykRound, scores: [{ player: 0, body: 1000, points: NaN, visits: 0 }] } },

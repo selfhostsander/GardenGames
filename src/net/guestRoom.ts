@@ -1,4 +1,4 @@
-import { roundMaps } from '../maps/rounds';
+import { mapOf } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import type { LobbyState } from '../sim/lobby';
@@ -63,7 +63,7 @@ export class GuestRoom implements Room {
   }
 
   get map(): GameMap {
-    return this.round ? roundMaps[this.round.mode] : this.garden;
+    return this.round ? mapOf(this.round) : this.garden;
   }
 
   get heading() {
