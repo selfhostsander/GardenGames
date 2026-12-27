@@ -15,6 +15,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+/** Dezelfde tekst in twee lengtes: voor een computer, en kort voor een aanraakscherm. */
+export const byScreen = (long: string, short: string) => [el('span', { className: 'for-mouse' }, long), el('span', { className: 'for-touch' }, short)];
+
 /** Past tekst alleen aan als die echt anders is. */
 export function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;

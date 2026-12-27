@@ -18,15 +18,18 @@ import type { FriendRow } from '../net/friends';
 import type { GardensFound } from '../net/gardenWatch';
 import { inviteLink } from '../net/invite';
 import type { Trip } from '../net/travel';
-import { isBlind, isControlling, isSpectator, isWaiting } from '../net/room';
+import { isBlind, isControlling, isSpectator } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
-import { el, setText } from './dom';
+import { byScreen, el, setText } from './dom';
 import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
+import { icon, type IconName } from './icons';
 import { HideHud } from './hideHud';
-import { SEARCHING, problems, together, tripText } from './messages';
+import { SEARCHING, problems, readingTime, shortMessage, together, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
+import { PhoneHud } from './phoneHud';
+import { isWatching } from './phoneRound';
 import { qualityField } from './qualityField';
 import { RowList, gardenText, presenceText, type RowButton } from './rows';
 import { rules } from './rules';
@@ -38,7 +41,7 @@ import { ImpostorClock, standingsPanel, tournamentPanel } from './tournament';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
-export type PanelId = 'welcome' | 'menu' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'tournament' | 'animal' | 'settings' | 'home' | 'nearby' | 'over' | 'standings';
+export type PanelId = 'welcome' | 'menu' | 'controls' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'tournament' | 'animal' | 'settings' | 'home' | 'nearby' | 'over' | 'standings';
 
 export interface UiState {
   lobby: LobbyState;
@@ -104,6 +107,9 @@ export interface UiActions {
 /** Zoveel seconden na het einde komt, behalve bij Impostor Finder, de knop terug naar de tuin pas in beeld. */
 const BACK_DELAY = 5;
 
+/** Zoveel ruimte is er tussen het midden van het kindje en een ballon ernaast. */
+const BUBBLE_GAP = 46;
+
 const version = pageVersion();
 
 /** Een tekst die boven iets in de tuin hangt. */
@@ -133,6 +139,17 @@ const prompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => str
 const promptFor = (id: InteractableId, state: UiState) =>
   isGameMode(id) ? `${modeName(id)}: ${state.isHost && state.lobby.mode !== id ? 'kiezen' : 'regels bekijken'}` : prompts[id](state);
 
+/** Op een telefoon staat er op de knop alleen wat er gebeurt. */
+const shortPrompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => string> = {
+  sign: prompts.sign,
+  tournament: (state) => (state.isHost ? 'Toernooi kiezen' : 'Uitleg Toernooi'),
+  animal: () => 'Kies je dier',
+  settings: () => 'Instellingen',
+  start: (state) => (!state.trip && needsPlayers(state.lobby) ? 'Vanaf 2 spelers' : prompts.start(state)),
+};
+const shortPromptFor = (id: InteractableId, state: UiState) =>
+  isGameMode(id) ? (state.isHost && (state.lobby.mode !== id || state.lobby.tournament) ? `${modeName(id)} kiezen` : `Uitleg ${modeName(id)}`) : shortPrompts[id](state);
+
 const selfOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.selfId);
 export const hostName = ({ trip, lobby }: UiState): string =>
   (trip ? trip.host : lobby.players.find((p) => p.id === lobby.hostId)?.name) ?? 'je vriend';
@@ -144,7 +161,12 @@ export class Ui {
   /** Blijft altijd in beeld zolang onbekenden kunnen binnenkomen. Alleen tekst, want tijdens het spelen heb je geen cursor. Sluiten doe je bij het bord. */
   private readonly openBadge = el('p', { className: 'open-badge', hidden: true }, 'Open voor iedereen');
   private readonly players = el('ul', { className: 'players' });
-  private readonly codeLine = el('p', { className: 'code-line' });
+  private readonly codeText = el('span');
+  private readonly codeValue = el('span', { className: 'code-value' });
+  private readonly codeLine = el('p', { className: 'code-line' }, this.codeText, this.codeValue);
+  /** Alleen op een telefoon, want daar is het bord ver weg. */
+  private readonly inviteButton = el('button', { type: 'button', className: 'main invite for-touch', onclick: () => void this.share() }, icon('share'));
+  private readonly corner = el('section', { className: 'corner' });
   private readonly ownerLine = el('p', { className: 'note' });
   /** Klein onder de spelers: hoe vloeiend het spel loopt en welke versie je hebt. */
   private readonly status = el('p', { className: 'status' }, version.text);
@@ -171,9 +193,11 @@ export class Ui {
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
   private readonly impostor = new ImpostorClock();
+  private readonly phone = new PhoneHud(this.corner);
   readonly touch = new TouchHud(() => this.open('menu'));
   readonly emotes: EmoteWheel;
   private usesTouch = false;
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly labels = new Map<string, HTMLElement>();
   private readonly labelLayer = el('div', { className: 'labels' });
   private current: { id: PanelId; panel: Panel } | null = null;
@@ -188,10 +212,12 @@ export class Ui {
     this.spectator.setAttribute('role', 'status');
     this.trip.setAttribute('role', 'status');
     this.players.setAttribute('aria-label', 'Spelers in deze tuin');
-    this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), el('kbd', { className: 'for-touch' }, 'Pik'), this.promptText);
+    this.inviteButton.setAttribute('aria-label', 'Stuur een uitnodiging');
+    this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), icon('peck', 'for-touch'), this.promptText);
+    this.corner.append(this.codeLine, this.inviteButton, this.ownerLine, this.openBadge, this.players, this.status);
     root.append(
       this.labelLayer,
-      el('section', { className: 'corner' }, this.codeLine, this.ownerLine, this.openBadge, this.players, this.status),
+      this.phone.chip, this.corner, this.phone.top,
       this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
@@ -243,8 +269,10 @@ export class Ui {
 
   private show(id: PanelId, panel: Panel): void {
     this.emotes.close();
+    this.phone.unfold(false);
     this.current?.panel.closed?.();
     this.current = { id, panel };
+    this.dialog.dataset.panel = id;
     this.dialog.replaceChildren(panel.element);
     this.dialog.setAttribute('aria-label', panel.element.querySelector('h2')?.textContent ?? 'Menu');
     panel.update(this.state);
@@ -276,13 +304,15 @@ export class Ui {
     this.state = state;
     const { lobby, round } = state;
     this.root.classList.toggle('party', state.tournament?.phase === 'podium');
+    setText(this.codeValue, state.code ?? '');
     setText(
-      this.codeLine,
-      state.code ? `Kamercode ${state.code}`
+      this.codeText,
+      state.code ? 'Kamercode '
         : state.status === 'connecting' ? 'Kamercode aanvragen…'
         : state.status === 'occupied' ? 'Kamercode nog even bezet…'
         : 'Offline: geen kamercode',
     );
+    this.inviteButton.hidden = round !== null || state.code === null;
     this.ownerLine.hidden = state.isHost;
     setText(this.ownerLine, `${state.trip ? 'Op weg naar de tuin' : 'Tuin'} van ${hostName(state)}`);
     this.openBadge.hidden = state.open === 'closed';
@@ -290,9 +320,10 @@ export class Ui {
     if (state.trip || state.searching) {
       const { title, note } = state.trip ? tripText(state.trip) : SEARCHING;
       setText(this.tripTitle, title);
-      setText(this.tripNote, `${note} Toch niet? Kies dan ${this.usesTouch ? 'Menu' : 'Esc'}.`);
+      setText(this.tripNote, this.usesTouch ? 'Stoppen kan in het menu' : `${note} Toch niet? Kies dan Esc.`);
     }
     this.players.replaceChildren(...playerRows(state));
+    this.phone.update(lobby, round, state.selfId, state.open !== 'closed', (id) => nameOf(state, id));
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
     this.ffa.update(round?.mode === 'ffa' ? round : null);
@@ -304,8 +335,12 @@ export class Ui {
     if (waiting && this.rush.hidden) this.rush.replaceChildren(el('strong', {}, 'Ren naar Start!'), el('span', {}, 'Pik daar in de voerbak als je klaar bent'));
     this.rush.hidden = !waiting;
     const spectates = isSpectator(round);
-    setText(this.spectatorTip, `${this.usesTouch ? 'Tik rechts' : 'Klik'} om een ander dier te volgen`);
-    this.spectator.hidden = !spectates || round?.phase === 'over';
+    // Op een telefoon zeggen het oog en de knop Volgend dier genoeg.
+    this.spectatorTip.hidden = this.usesTouch;
+    setText(this.spectatorTip, 'Klik om een ander dier te volgen');
+    const isLate = spectates && round?.phase !== 'over';
+    if (isLate && this.spectator.hidden && this.usesTouch) this.toast('Je speelt de volgende ronde mee');
+    this.spectator.hidden = !isLate;
     const inShed = round?.phase === 'shed' && !spectates;
     if (inShed && this.shed.hidden) {
       const kind = round.animals.find(({ id }) => id === round.bodyId)?.kind;
@@ -327,7 +362,7 @@ export class Ui {
     }
     this.shed.hidden = !inShed && !blind;
     const steers = isControlling(round, state.selfId);
-    this.touch.update(round === null || steers || spectates || round.phase === 'playing', spectates || (round?.phase === 'playing' && !steers && !isWaiting(round, state.selfId)));
+    this.touch.update(round === null || steers || spectates || round.phase === 'playing', isWatching(round, state.selfId));
     this.current?.panel.update(state);
   }
 
@@ -342,7 +377,7 @@ export class Ui {
 
   setPrompt(id: InteractableId | null): void {
     this.prompt.hidden = id === null || this.current !== null;
-    if (id) setText(this.promptText, promptFor(id, this.state));
+    if (id) setText(this.promptText, (this.usesTouch ? shortPromptFor : promptFor)(id, this.state));
   }
 
   setHint(visible: boolean): void {
@@ -351,6 +386,7 @@ export class Ui {
 
   setStamina(stamina: Stamina | null): void {
     this.stamina.update(stamina);
+    this.phone.setStamina(stamina);
   }
 
   setFrameRate(fps: number): void {
@@ -362,20 +398,32 @@ export class Ui {
   }
 
   toast(text: string, isProblem = false): void {
+    if (this.usesTouch) return this.toastShort(text, isProblem);
     const toast = el('p', { className: isProblem ? 'toast problem' : 'toast' }, text);
     this.toasts.append(toast);
     while (this.toasts.childElementCount > 4) this.toasts.firstElementChild!.remove();
     setTimeout(() => toast.remove(), isProblem ? 9000 : 4500);
   }
 
+  /** Op een telefoon staat er één korte melding tegelijk. Een fout blijft helemaal staan, ook als er iets anders gebeurt. */
+  private toastShort(text: string, isProblem: boolean): void {
+    const short = isProblem ? text : shortMessage(text);
+    if (!short || (!isProblem && this.toasts.querySelector('.problem'))) return;
+    this.toasts.replaceChildren(el('p', { className: isProblem ? 'toast problem' : 'toast' }, short));
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toasts.replaceChildren(), isProblem ? 9000 : readingTime(short));
+  }
+
   /** Pijlen naar het slablaadje en het kindje. */
   pointPetryk(directions: Directions): void {
     this.petryk.point(directions);
+    this.phone.pointPetryk(directions);
   }
 
   /** Pijl naar de dichtstbijzijnde tegenstander. */
   pointEnemy(enemy: { name: string; angle: number } | null): void {
     this.ffa.point(enemy);
+    this.phone.pointEnemy(enemy);
   }
 
   /** Teksten boven dieren en andere dingen. Dezelfde sleutel is steeds hetzelfde label. */
@@ -392,19 +440,39 @@ export class Ui {
         this.labels.set(key, label);
         this.labelLayer.append(label);
       }
-      setText(label, text);
+      // Op een klein scherm zeggen de hartjes van een AI-dier en het pijltje boven het blaadje genoeg.
+      setText(label, this.usesTouch && (look === 'ai' || look === 'leaf') ? '' : text);
       const className = look ? `label ${look}` : 'label';
-      if (label.className !== className) label.className = className;
+      if (label.dataset.look !== className) {
+        label.dataset.look = label.className = className;
+      }
       if (label.dataset.hearts !== hearts) label.dataset.hearts = hearts;
+      if (look === 'bubble' && this.usesTouch) {
+        this.placeBubble(label, x, y);
+        continue;
+      }
       const down = `${y.toFixed(1)}px`;
       label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${look === 'bubble' ? `max(var(--bubble-top), ${down})` : down})`;
     }
+  }
+
+  /** Op een telefoon is er boven het kindje niet altijd plek. Dan staat zijn ballon naast zijn hoofd, en nooit eroverheen. */
+  private placeBubble(bubble: HTMLElement, x: number, y: number): void {
+    const free = this.phone.top.getBoundingClientRect().bottom + 6;
+    const { offsetWidth: width, offsetHeight: height } = bubble;
+    const isBeside = y - height - 12 < free;
+    const isLeft = isBeside && x + BUBBLE_GAP + width > innerWidth - 8;
+    bubble.classList.toggle('beside', isBeside);
+    bubble.classList.toggle('left', isLeft);
+    const left = !isBeside ? x - width / 2 : isLeft ? x - BUBBLE_GAP - width : x + BUBBLE_GAP;
+    bubble.style.transform = `translate(${left.toFixed(1)}px, ${(isBeside ? Math.max(free, y) : y - height - 12).toFixed(1)}px)`;
   }
 
   private build(id: Exclude<PanelId, 'rules'>): Panel {
     switch (id) {
       case 'welcome': return this.welcomePanel();
       case 'menu': return this.menuPanel();
+      case 'controls': return this.controlsPanel();
       case 'sign': return this.signPanel();
       case 'friends': return this.friendsPanel();
       case 'gardens': return this.gardensPanel();
@@ -420,7 +488,7 @@ export class Ui {
   }
 
   private closeButton(text = 'Terug naar de tuin'): HTMLButtonElement {
-    return el('button', { type: 'button', className: 'quiet', onclick: () => this.close() }, text);
+    return el('button', { type: 'button', className: 'quiet beside', onclick: () => this.close() }, text);
   }
 
   private nameField(): HTMLInputElement {
@@ -463,13 +531,16 @@ export class Ui {
   }
 
   private menuPanel(): Panel {
-    const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
-    const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, 'Stop de ronde voor iedereen');
+    const leaveText = el('span');
+    const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, icon('home', 'for-touch'), leaveText);
+    const stopText = el('span');
+    const stop = el('button', { type: 'button', onclick: () => { this.close(); this.actions.backToGarden(); } }, icon('stop', 'for-touch'), stopText);
     // In de tuin staat hier een voerbak voor, maar tijdens een ronde kun je daar niet bij.
-    const settings = el('button', { type: 'button', onclick: () => this.open('settings') }, 'Instellingen');
-    const guests = el('button', { type: 'button', onclick: () => this.open('guests') }, 'Spelers in je tuin');
-    const shut = el('button', { type: 'button', onclick: () => this.actions.closeGarden() }, 'Sluit mijn tuin voor onbekenden');
-    const where = el('p', { className: 'note' }, 'Samen spelen, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
+    const settings = el('button', { type: 'button', onclick: () => this.open('settings') }, icon('gear', 'for-touch'), 'Instellingen');
+    const controls = el('button', { type: 'button', className: 'for-touch', onclick: () => this.open('controls') }, icon('help'), 'Besturing');
+    const guests = el('button', { type: 'button', onclick: () => this.open('guests') }, icon('people', 'for-touch'), 'Spelers in je tuin');
+    const shut = el('button', { type: 'button', onclick: () => this.actions.closeGarden() }, icon('lock', 'for-touch'), 'Sluit mijn tuin voor onbekenden');
+    const where = el('p', { className: 'note for-mouse' }, 'Samen spelen, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
     const { screen } = this;
     const fullScreen = el('button', {
       type: 'button', className: 'for-touch', hidden: !screen.isPossible && !screen.needsHomeScreen,
@@ -479,12 +550,15 @@ export class Ui {
         void screen.toggle();
         this.close();
       },
-    }, screen.isOn ? 'Volledig scherm uit' : 'Volledig scherm');
-    const resume = el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Verder spelen');
+    }, icon('full'), screen.isOn ? 'Volledig scherm uit' : 'Volledig scherm');
+    const keys = controlsList();
+    keys.classList.add('for-mouse');
+    const signs = el('ul', { className: 'signs for-touch' });
+    const resume = el('button', { type: 'button', className: 'main beside', onclick: () => this.close() }, 'Verder spelen');
     resume.dataset.focus = '';
     const element = el('div', { className: 'menu' },
       el('h2', {}, 'Menu'),
-      resume, settings, guests, shut, stop, leave, fullScreen, where, controlsList(),
+      resume, settings, controls, guests, shut, stop, leave, fullScreen, where, keys, signs,
       el('p', { className: 'note' }, `Garden Games ${version.text}${version.commit && `, commit ${version.commit}`}`),
     );
     return {
@@ -493,13 +567,18 @@ export class Ui {
         leave.hidden = state.isHost && !state.searching;
         shut.hidden = state.open === 'closed';
         guests.hidden = !state.isHost || !state.round || state.lobby.players.length === 1;
-        setText(leave, state.trip || state.searching ? 'Blijf in mijn eigen tuin' : 'Terug naar mijn eigen tuin');
+        setText(leaveText, state.trip || state.searching ? 'Blijf in mijn eigen tuin' : 'Terug naar mijn eigen tuin');
         stop.hidden = !state.isHost || !state.round;
-        setText(stop, state.lobby.players.length === 1 ? 'Terug naar de tuin' : state.tournament ? 'Stop het toernooi voor iedereen' : 'Stop de ronde voor iedereen');
+        setText(stopText, state.lobby.players.length === 1 ? 'Terug naar de tuin' : state.tournament ? 'Stop het toernooi voor iedereen' : 'Stop de ronde voor iedereen');
         settings.hidden = !state.round;
         where.hidden = state.round !== null;
+        signs.replaceChildren(...signsOf(state).map(([name, text]) => el('li', {}, icon(name), text)));
       },
     };
+  }
+
+  private controlsPanel(): Panel {
+    return { element: el('div', {}, el('h2', {}, 'Besturing'), controlsList(), this.backButton('menu')), update: () => {} };
   }
 
   /** Een iPhone of iPad laat de balken van de browser alleen weg als je het spel vanaf je beginscherm opent. */
@@ -515,7 +594,7 @@ export class Ui {
           el('li', {}, 'Tik op ', b('Voeg toe'), ' en open het spel voortaan vanaf je beginscherm.'),
         ),
         el('p', { className: 'note' }, 'Je vindt deze uitleg terug in het menu, bij Volledig scherm.'),
-        el('button', { type: 'button', className: 'main', onclick: () => this.close() }, 'Nu eerst spelen'),
+        el('button', { type: 'button', className: 'main beside', onclick: () => this.close() }, 'Nu eerst spelen'),
       ),
       update: () => {},
     };
@@ -553,25 +632,30 @@ export class Ui {
     };
   }
 
+  private get inviteLink(): string {
+    return inviteLink(location.href, this.state.code ?? '');
+  }
+
+  /** Stuurt je uitnodiging naar een andere app. Kan dat niet, dan helpt het bord je verder. */
+  private async share(): Promise<void> {
+    if (!('share' in navigator)) return this.open('sign');
+    try {
+      await navigator.share({ text: 'Kom in mijn tuin in Garden Games!', url: this.inviteLink });
+    } catch {
+      // Toch niet gestuurd: op het bord staat de code, en kopiëren kan ook.
+    }
+  }
+
   /** Het bord met je kamercode: hier regel je alles om samen te spelen. */
   private signPanel(): Panel {
     const code = el('output', { className: 'code' });
     const status = el('p', { className: 'note' });
-    const link = () => inviteLink(location.href, this.state.code ?? '');
     const copyCode = copyButton('Kopieer code', () => this.state.code ?? '', () => getSelection()?.selectAllChildren(code));
-    const copyLink = copyButton('Kopieer link', link, () => {});
+    const copyLink = copyButton('Kopieer link', () => this.inviteLink, () => {});
     // Een telefoon stuurt de link zo meteen door naar een chat.
-    const share = el('button', { type: 'button', className: 'main for-touch', onclick: () => void shareLink() }, 'Stuur een uitnodiging');
+    const share = el('button', { type: 'button', className: 'main for-touch', onclick: () => void this.share() }, 'Stuur een uitnodiging');
     const title = el('h3');
     const invite = el('section', {}, title, code, share, el('div', { className: 'pair' }, copyLink, copyCode), status);
-
-    const shareLink = async () => {
-      try {
-        await navigator.share({ text: 'Kom in mijn tuin in Garden Games!', url: link() });
-      } catch {
-        // Toch niet gestuurd: de code staat er nog en kopiëren kan ook.
-      }
-    };
 
     const input = el('input', {
       id: 'code', type: 'text', autocomplete: 'off', spellcheck: false, maxLength: CODE_LENGTH + 4,
@@ -615,6 +699,8 @@ export class Ui {
     return {
       element: el('div', {}, el('h2', {}, 'Samen spelen'), together, form, visiting, invite, guests, open.root, shut, renew.root, this.closeButton('Sluiten')),
       update: (state) => {
+        // Is er niets bijzonders met je code, dan hoeft dat er op een telefoon niet bij.
+        status.classList.toggle('for-mouse', state.isHost && state.status === 'online' && !state.temporary);
         form.hidden = together.hidden = renew.root.hidden = !state.isHost;
         open.root.hidden = !state.isHost || state.open !== 'closed';
         shut.hidden = !state.isHost || state.open === 'closed';
@@ -733,7 +819,7 @@ export class Ui {
   }
 
   private backButton(id: Exclude<PanelId, 'rules'>): HTMLButtonElement {
-    const back = el('button', { type: 'button', className: 'quiet', onclick: () => this.open(id) }, 'Terug');
+    const back = el('button', { type: 'button', className: 'quiet beside', onclick: () => this.open(id) }, 'Terug');
     back.dataset.focus = '';
     return back;
   }
@@ -780,7 +866,7 @@ export class Ui {
       el('h2', {}, 'Kies je dier'),
       el('p', {}, 'Je verandert meteen, en iedereen in de tuin ziet dat. Dit dier ben je straks ook in het spel.'),
       group, choice,
-      el('button', { type: 'submit', className: 'main' }, 'Verander'),
+      el('button', { type: 'submit', className: 'main beside' }, 'Verander'),
       el('button', { type: 'button', className: 'quiet for-touch', onclick: () => this.close() }, 'Toch niet'),
     );
     // Onder de muis draait een dier rond, en het gekozen dier blijft lopen.
@@ -819,18 +905,19 @@ export class Ui {
     const picture = qualityField(this.actions, settings.quality);
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
-      el('label', { htmlFor: 'name' }, 'Naam'), name,
-      el('label', { htmlFor: 'volume' }, 'Geluid'),
-      slider('volume', 0, 1, settings.volume, (volume) => this.actions.changeSettings({ volume })),
-      el('label', { htmlFor: 'sensitivity' }, el('span', { className: 'for-mouse' }, 'Muisgevoeligheid'), el('span', { className: 'for-touch' }, 'Hoe snel je draait')),
-      slider('sensitivity', SENSITIVITY.min, SENSITIVITY.max, settings.sensitivity,
-        (sensitivity) => this.actions.changeSettings({ sensitivity })),
-      el('label', { htmlFor: 'distance' }, 'Camera-afstand'),
-      slider('distance', CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, settings.distance, (distance) => this.actions.changeSettings({ distance })),
-      el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
-      shoulder,
-      ...picture.elements,
-      el('button', { type: 'submit', className: 'main' }, 'Klaar'),
+      el('div', { className: 'settings' },
+        settingRow('name', el('label', { htmlFor: 'name' }, 'Naam'), name),
+        settingRow('sound', el('label', { htmlFor: 'volume' }, 'Geluid'),
+          slider('volume', 0, 1, settings.volume, (volume) => this.actions.changeSettings({ volume }))),
+        settingRow('turn', el('label', { htmlFor: 'sensitivity' }, ...byScreen('Muisgevoeligheid', 'Hoe snel je draait')),
+          slider('sensitivity', SENSITIVITY.min, SENSITIVITY.max, settings.sensitivity, (sensitivity) => this.actions.changeSettings({ sensitivity }))),
+        settingRow('camera', el('label', { htmlFor: 'distance' }, 'Camera-afstand'),
+          slider('distance', CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, settings.distance, (distance) => this.actions.changeSettings({ distance }))),
+        settingRow('shoulder', el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'), shoulder),
+        settingRow('picture', picture.title, picture.choices),
+        ...picture.notes,
+      ),
+      el('button', { type: 'submit', className: 'main beside' }, 'Klaar'),
     );
     return { element: form, update: (state) => picture.update(state, hostName(state)) };
   }
@@ -838,8 +925,8 @@ export class Ui {
   private overPanel(): Panel {
     const title = el('h2');
     const list = el('ul', { className: 'players' });
-    const back = el('button', { type: 'button', className: 'main', onclick: () => this.actions.backToGarden() }, 'Iedereen terug naar de tuin');
-    const leave = el('button', { type: 'button', onclick: () => this.actions.leaveGarden() }, 'Terug naar mijn eigen tuin');
+    const back = el('button', { type: 'button', className: 'main beside', onclick: () => this.actions.backToGarden() }, ...byScreen('Iedereen terug naar de tuin', 'Naar de tuin'));
+    const leave = el('button', { type: 'button', className: 'beside', onclick: () => this.actions.leaveGarden() }, ...byScreen('Terug naar mijn eigen tuin', 'Naar mijn tuin'));
     const wait = el('p', { className: 'note' }, 'De host brengt jullie zo terug naar de tuin.');
     const intro = el('p');
     // Behalve bij Impostor Finder even wachten, zodat iedereen de eindstand ziet en niemand per ongeluk doorklikt.
@@ -998,22 +1085,20 @@ function hideResult(state: UiState, { seeker, found, caught, hidden, result }: H
   };
 }
 
-/** De knoppen van Safari, zodat je ze herkent. */
-const ICONS = {
-  lines: 'M3 6h18M3 12h18M3 18h12',
-  share: 'M12 15V2M7 7l5-5 5 5M8 10H5v12h14V10h-3',
-  down: 'M4 8l8 8 8-8',
-};
+/** Een regel bij Instellingen. Op een telefoon staat er een teken voor. */
+const settingRow = (name: IconName, ...children: HTMLElement[]) => el('div', { className: 'setting' }, icon(name, 'for-touch'), ...children);
 
-function icon(name: keyof typeof ICONS): SVGElement {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', 'icon');
-  svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name]);
-  svg.append(path);
-  return svg;
+/** Wat de tekens in beeld betekenen, voor waar je nu bent. */
+function signsOf({ round, open }: UiState): (readonly [IconName, string])[] {
+  if (!round) return [['people', 'spelers in de tuin'], ['check', 'klaar om te beginnen'], ...(open === 'closed' ? [] : [['globe', 'open voor iedereen']] as const)];
+  const own: Record<GameMode, (readonly [IconName, string])[]> = {
+    impostor: [['people', 'nog in het spel']],
+    petryk: [['cup', 'jouw plaats'], ['leaf', 'het slablaadje'], ['child', 'het kindje roept']],
+    hide: [['hidden', 'nog verstopt']],
+    ffa: [['people', 'nog in het spel']],
+    tag: [['tag', 'de tikker'], ['wait', 'even wachten']],
+  };
+  return [...own[round.mode], ['run', 'zo lang kun je rennen'], ['eye', 'je kijkt mee']];
 }
 
 function controlsList(): HTMLElement {

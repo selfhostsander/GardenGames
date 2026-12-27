@@ -1,6 +1,6 @@
 import { quality, tierOf, type Tier } from '../render/quality';
 import { QUALITY_CHOICES, type QualityChoice } from '../settings';
-import { el, setText } from './dom';
+import { byScreen, el, setText } from './dom';
 import type { UiActions, UiState } from './ui';
 
 const NAMES: Record<QualityChoice, string> = { auto: 'Automatisch', laag: 'Laag', middel: 'Middel', hoog: 'Hoog' };
@@ -28,7 +28,8 @@ export function qualityField({ changeSettings, reload }: Pick<UiActions, 'change
     ...QUALITY_CHOICES.map((choice) =>
       el('label', {},
         el('input', { type: 'radio', name: 'quality', value: choice, checked: choice === chosen, onchange: () => changeSettings({ quality: choice }) }),
-        NAMES[choice],
+        // Vier keuzes naast elkaar: dan past het hele woord niet op een telefoon.
+        ...(choice === 'auto' ? byScreen(NAMES.auto, 'Auto') : [NAMES[choice]]),
       ),
     ),
   );
@@ -38,13 +39,17 @@ export function qualityField({ changeSettings, reload }: Pick<UiActions, 'change
   note.setAttribute('aria-live', 'polite');
   const again = el('button', { type: 'button', onclick: reload }, 'Nu opnieuw laden');
   return {
-    elements: [el('p', { id: 'quality', className: 'field' }, 'Beeldkwaliteit'), choices, note, again],
+    title: el('p', { id: 'quality', className: 'field' }, ...byScreen('Beeldkwaliteit', 'Beeld')),
+    choices,
+    notes: [note, again],
     update(state: UiState, host: string): void {
       const choice = state.settings.quality;
       const next = tierOf(choice);
       const needsReload = next !== quality().tier;
       const about = choice === 'auto' ? `Het spel kiest op dit apparaat ${NAMES[next]}.` : ABOUT[next];
       setText(note, needsReload ? `${about} Je ziet dit pas als het spel opnieuw laadt. ${reloadCost(state, host)}`.trim() : about);
+      // Op een telefoon staat er alleen uitleg als je nog iets moet doen.
+      note.classList.toggle('for-mouse', !needsReload);
       again.hidden = !needsReload;
     },
   };

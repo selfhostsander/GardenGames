@@ -36,7 +36,7 @@ export const tournamentPanel = (state: UiState, actions: UiActions, close: () =>
 
 function guestPanel(close: () => void): Panel {
   const status = el('p', { className: 'note' });
-  const button = el('button', { type: 'button', className: 'quiet', onclick: close }, 'Sluiten');
+  const button = el('button', { type: 'button', className: 'quiet beside', onclick: close }, 'Sluiten');
   button.dataset.focus = '';
   return {
     element: el('div', {}, el('h2', {}, 'Toernooi'), status, ruleList(), button),
@@ -68,7 +68,7 @@ function choosePanel({ lobby }: UiState, actions: UiActions, close: () => void, 
   games.setAttribute('aria-label', 'Spellen');
   const status = el('p', { className: 'note' });
   status.setAttribute('role', 'status');
-  const submit = el('button', { type: 'submit', className: 'main' }, 'Kies dit toernooi');
+  const submit = el('button', { type: 'submit', className: 'main beside' }, 'Kies dit toernooi');
 
   const show = () => {
     const picks = mustChoose(size, all);
@@ -83,6 +83,7 @@ function choosePanel({ lobby }: UiState, actions: UiActions, close: () => void, 
   };
   show();
   const form = el('form', {
+    className: 'cup',
     onsubmit: (event) => {
       event.preventDefault();
       const selection = pickGames(size, chosen, all);
@@ -93,7 +94,7 @@ function choosePanel({ lobby }: UiState, actions: UiActions, close: () => void, 
   },
     el('h2', {}, 'Toernooi'), sizes, games, status, submit,
     el('details', {}, el('summary', {}, 'Zo werkt het'), ruleList()),
-    el('button', { type: 'button', className: 'quiet', onclick: close }, 'Toch niet'),
+    el('button', { type: 'button', className: 'quiet cancel', onclick: close }, 'Toch niet'),
   );
   return { element: form, update: () => {} };
 }

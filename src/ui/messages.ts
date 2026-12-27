@@ -42,3 +42,49 @@ export function tripText({ kind, host }: Trip): { title: string; note: string } 
   if (kind === 'return') return { title: `Terug naar de tuin van ${host ?? 'je vriend'}…`, note: 'Je vliegt er zo vanzelf heen.' };
   return { title: 'De host is even weg', note: `Is ${host ?? 'de host'} terug, dan vlieg je er vanzelf weer heen.` };
 }
+
+/** Op een telefoon: hoe een melding korter kan. Leeg betekent dat je het al ergens anders in beeld ziet. */
+const SHORTER: readonly (readonly [RegExp, string])[] = [
+  [/^Au! Je hebt nog .*/, ''],
+  [/^Tip: draai je telefoon.*/, 'Draai je telefoon'],
+  [/^Gamemode: (.+)\. Iedereen moet .*/, '$1 gekozen'],
+  [/^(Kort|Lang) toernooi met .*/, '$1 toernooi gekozen'],
+  [/^(?:Oefenronde: jij|Jij) bestuurt nu je dier\. (.+)/, '$1'],
+  [/^(.+) landt in de tuin$/, '$1 is er'],
+  [/^(.+) is weggevlogen$/, '$1 is weg'],
+  [/^(.+) kijkt mee en speelt .*/, '$1 kijkt mee'],
+  [/^(.+) kijkt mee\. Stop je oefenronde .*/, '$1 is er: stop je oefenronde'],
+  [/^(?:Een toernooi|Tikkertje) speel je met minstens .*/, 'Je hebt 2 spelers nodig'],
+  [/^Je ligt eruit\. .*/, 'Je ligt eruit'],
+  // Petryk
+  [/^Jij hebt het slablaadje! .*/, 'Houd het vast!'],
+  [/^(.+) pikte het slablaadje van je af!$/, '$1 heeft je blaadje!'],
+  [/^(\d+) extra punten! .*/, '+$1 punten!'],
+  [/^(.+) krijgt (\d+) punten\. Het kindje verhuist\.$/, '$1 krijgt $2 punten'],
+  // Hide & seek
+  [/^(.+) is de zoeker\. Ren het huis in .*/, '$1 zoekt: verstop je!'],
+  [/^Zoeken maar! .*/, 'Zoeken maar!'],
+  [/^Je was nog buiten\. .*/, 'Je bent op een plek gezet'],
+  [/^.+ komt eraan\. Blijf stil zitten!$/, 'Blijf stil zitten!'],
+  [/^Je bent gevonden\. .*/, 'Je bent gevonden'],
+  [/^(.+ (?:is|zijn) gevonden)\..*/, '$1'],
+  [/^Gevonden! .*/, 'Gevonden!'],
+  // Free for All en Tikkertje
+  [/^Verstoppen helpt niet meer: .*/, 'Volg de pijl!'],
+  [/^Je hebt .+ getikt\. Ren weg!$/, 'Raak! Ren weg!'],
+  [/^Sta even stil voor een emote\.$/, 'Sta even stil'],
+  // Samen spelen
+  [/^Je bent onderweg naar .*/, 'Je bent nog onderweg'],
+  [/^Je bent nog alleen, dus het toernooi .*/, 'Het toernooi is gestopt'],
+  [/^Je hebt een nieuwe kamercode\. .*/, 'Nieuwe kamercode'],
+  [/^Je tuin is weer dicht\. .*/, 'Je tuin is weer dicht'],
+];
+
+/** Een melding in hooguit een paar woorden. Wat hier niet staat, blijft zoals het is. */
+export function shortMessage(text: string): string {
+  const found = SHORTER.find(([pattern]) => pattern.test(text));
+  return found ? text.replace(found[0], found[1]) : text;
+}
+
+/** Zo lang blijft een korte melding staan. Een lange zin kost meer tijd om te lezen. */
+export const readingTime = (text: string) => Math.max(2500, text.length * 70);

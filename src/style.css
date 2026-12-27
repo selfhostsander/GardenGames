@@ -211,7 +211,6 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
   }
 }
 
-.touch-menu { position: absolute; top: var(--edge); right: var(--edge); pointer-events: auto; touch-action: manipulation; background: var(--paper); }
 .stick { top: 0; left: 0; }
 .stick::before, .stick i {
   content: ""; position: absolute; border-radius: 50%; translate: -50% -50%; border: 3px solid var(--paper);
@@ -221,71 +220,134 @@ html:not(.touch) :is(.for-touch, .touch-hud), .touch .for-mouse { display: none 
 .stick.running::before { border-color: #ffd84a; }
 .stick.running i { background: #ffd84a; }
 
-.thumb-buttons { position: absolute; right: var(--edge); bottom: var(--edge); width: 180px; height: 96px; }
+/* In een boog om Pik heen, onder je rechterduim. */
+.thumb-buttons { position: absolute; right: var(--edge); bottom: var(--edge); width: 0; height: 0; }
 .waiting :is(.thumb-buttons, .stick) { display: none; }
 .thumb {
-  position: absolute; display: grid; place-items: center; padding: 0; border-width: 4px 4px 7px; border-radius: 50%; pointer-events: auto; touch-action: none;
-  line-height: 1.1; text-align: center; background: rgb(245 239 230 / 0.9);
+  position: absolute; display: grid; place-content: center; justify-items: center; padding: 0; border-width: 4px 4px 7px; border-radius: 50%; pointer-events: auto; touch-action: none;
+  line-height: 1; text-align: center; background: rgb(245 239 230 / 0.9);
 }
+.thumb .icon { width: calc(var(--size) * 0.5); height: calc(var(--size) * 0.5); stroke-width: 2.5; }
+.icon.solid { fill: currentColor; fill-rule: evenodd; stroke: none; }
+/* Het woord staat er alleen de eerste keren bij. */
+.word { font-size: 13px; line-height: 1.05; }
+button:not(.worded) > .word { display: none; }
+.worded.thumb .icon { width: calc(var(--size) * 0.38); height: calc(var(--size) * 0.38); }
 /* Na een tik denkt de telefoon dat er nog een muis boven hangt. Dan niet verkleuren. */
 .touch .thumb:hover:not(:disabled) { background: rgb(245 239 230 / 0.9); }
 .touch .thumb:active:not(:disabled) { background: #ffd84a; }
-.thumb.peck { right: 0; bottom: 0; width: 96px; height: 96px; font-size: 20px; }
-.thumb.jump { right: 104px; bottom: 6px; width: 76px; height: 76px; }
-.thumb.emote { right: 14px; bottom: 106px; width: 68px; height: 68px; font-size: 15px; }
+.thumb { width: var(--size); height: var(--size); }
+.thumb.peck { --size: 88px; right: 0; bottom: 0; }
+.thumb.jump { --size: 66px; right: 100px; bottom: 4px; }
+.thumb.emote { --size: 58px; right: 52px; bottom: 100px; }
+.thumb.jump .word, .thumb.emote .word { font-size: 12px; }
+.thumb .word { max-width: 60px; }
 
-.touch .corner { top: var(--edge); left: var(--edge); min-width: 0; max-width: min(230px, 44vw); padding: 6px 10px; font-size: 14px; }
-/* Met veel spelers past de lijst anders niet boven de balk van een ronde. */
-.touch .players:has(li:nth-child(6)) li { padding-top: 1px; font-size: 12px; line-height: 1.2; }
-.touch .toasts { top: calc(var(--edge) + 54px); right: var(--edge); width: min(290px, 48vw); font-size: 14px; }
-.touch .toast { padding: 7px 10px; }
-.touch .petryk { top: var(--edge); padding: 5px 12px 6px; font-size: 14px; max-width: calc(100vw - 500px); }
-.touch .petryk .time { font-size: 24px; }
-/* Van de AI-dieren zie je de harten al boven hun kop. Zo blijft de lijst kort. */
-.touch .players .ai { display: none; }
-.touch .petryk .hearts { font-size: 24px; }
-.touch .prompt { pointer-events: auto; touch-action: none; bottom: var(--edge); min-height: 46px; }
-/* Tussen de duimen in, en staand boven de knoppen. */
-.touch .stamina { bottom: var(--edge); width: min(300px, calc(100vw - 420px)); }
-.touch .slow { bottom: 74px; }
-.touch .countdown { font-size: 100px; }
-.touch .rush strong { font-size: min(44px, 10vw); }
-.touch .rush span { font-size: 14px; }
+/* --- Telefoon: bovenaan op één rij de spelers, de ronde en het menu --- */
+html:not(.touch) :is(.crowd, .phone-top) { display: none !important; }
+.crowd, .touch-menu {
+  position: absolute; top: var(--edge); display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; min-width: 46px; padding: 0 12px;
+  pointer-events: auto; touch-action: manipulation; font-size: 19px; line-height: 1; background: rgb(245 239 230 / 0.94); border-width: 3px 3px 5px; border-radius: 23px;
+}
+.crowd { left: var(--edge); }
+.crowd[data-look="good"] { color: #fff; background: var(--green); border-color: #2b5030; }
+.crowd .door { display: grid; padding: 3px; color: #fff; background: var(--green); border-radius: 50%; }
+.crowd .door .icon { width: 16px; height: 16px; }
+.touch-menu { right: var(--edge); padding: 0 9px; }
+.touch-menu .word { font-size: 15px; }
+.touch :is(.crowd, .touch-menu):hover:not(:disabled) { background: rgb(245 239 230 / 0.94); }
+.touch .crowd[data-look="good"]:hover { background: var(--green); }
+.touch :is(.crowd, .touch-menu, .phone-top, .prompt, .invite) .icon { flex: none; width: 22px; height: 22px; stroke-width: 2.4; vertical-align: middle; }
+
+.phone-top { position: absolute; top: var(--edge); left: 0; right: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
+.phone-bar {
+  display: grid; align-content: center; gap: 4px; min-width: 0; min-height: 46px; padding: 4px 14px;
+  background: rgb(245 239 230 / 0.94); border: 3px solid var(--wood); border-radius: 23px;
+}
+.phone-bar > p { display: flex; align-items: center; justify-content: center; gap: 11px; line-height: 1; }
+.phone-bar strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.phone-bar .hurry { color: var(--red-ink); }
+.phone-bar .hearts { font-size: 24px; letter-spacing: 2px; color: var(--red); }
+.phone-bar .arrow { width: 15px; height: 17px; }
+.phone-bar .sign { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; color: var(--green); }
+.phone-bar .sign b { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
+.phone-bar .sign b:empty, .phone-call b:empty { display: none; }
+.phone-bar .sign[data-look] { margin-block: -3px; }
+.phone-bar .sign:is([data-look="good"], [data-look="bad"]) { padding: 4px 10px; color: #fff; background: var(--green); border-radius: 15px; }
+.phone-bar .sign[data-look="bad"] { background: var(--red); }
+.phone-bar .hunt { display: grid; place-items: center; width: 28px; height: 28px; margin-block: -3px; color: #fff; background: var(--red); border-radius: 50%; }
+.phone-call { display: flex; align-items: center; gap: 8px; padding: 5px 14px; font-size: 18px; line-height: 1; color: #fff; background: var(--red); border: 3px solid var(--paper); border-radius: 20px; font-variant-numeric: tabular-nums; }
+
+/* Je renbalk staat in hetzelfde balkje, en alleen zolang hij niet vol is. */
+.touch #ui > .stamina, .touch .stamina.full { display: none; }
+.phone-bar .stamina { position: static; transform: none; width: 100%; min-width: 130px; display: flex; align-items: center; gap: 6px; }
+.phone-bar .stamina > span { display: none; }
+.touch .phone-bar .stamina .icon { width: 15px; height: 15px; stroke-width: 3; }
+.phone-bar .stamina .bar { flex: 1; height: 8px; border: 0; border-radius: 4px; outline: 0; }
+.phone-bar .stamina .mark { width: 2px; }
+.phone-bar .stamina:not(.tired) .mark { display: none; }
+.phone-bar .stamina.tired { color: var(--red-ink); }
+
+/* De spelerslijst klapt uit onder het knopje. */
+.touch .corner:not(.unfolded) { display: none; }
+.touch .corner { z-index: 1; top: calc(var(--edge) + 54px); left: var(--edge); width: 250px; max-width: none; max-height: calc(100% - var(--edge) * 2 - 54px); overflow: auto; overscroll-behavior: contain; padding: 10px 14px; pointer-events: auto; touch-action: pan-y; }
+.touch .corner:has(.invite:not([hidden])) .code-line { min-height: 46px; padding-right: 54px; font-size: 14px; line-height: 1.2; color: var(--ink-soft); }
+.touch .code-value:not(:empty) { display: block; font-size: 25px; line-height: 1.1; letter-spacing: 0.1em; color: var(--ink); }
+.invite { position: absolute; top: 10px; right: 12px; width: 46px; padding: 0; }
+.touch .corner .players li { padding-top: 3px; font-size: 16px; line-height: 1.25; }
+.touch .corner .status { position: static; padding-top: 8px; color: var(--ink-soft); text-shadow: none; }
+
+/* Eén balkje voor elke gamemode, dus niet ook nog die van de computer. */
+.touch :is(.petryk:not(.trip), .spectator) { display: none; }
+.touch .trip { top: calc(var(--edge) + 54px); gap: 0; width: max-content; max-width: calc(100% - 2 * var(--edge)); padding: 5px 16px; font-size: 15px; }
+.touch .trip span { font-size: 13px; color: var(--ink-soft); }
+
+/* Eén korte melding tegelijk, onder het balkje. */
+.touch .toasts, .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 60px); left: 0; right: 0; width: auto; justify-items: center; }
+.touch .toast { max-width: min(440px, calc(100% - 2 * var(--edge))); padding: 5px 14px; font-size: 16px; font-weight: bold; line-height: 1.25; text-align: center; color: var(--paper); background: rgb(46 34 24 / 0.85); border: 0; border-radius: 16px; }
+.touch .toast.problem { color: #fff; background: var(--red); }
+.touch .trip:not([hidden]) ~ .toasts { top: calc(var(--edge) + 112px); }
+
+.touch .prompt {
+  bottom: var(--edge); gap: 8px; min-height: 46px; padding: 6px 16px; pointer-events: auto; touch-action: none;
+  color: #fff; background: var(--green); border-width: 3px 3px 5px; border-color: #2b5030; border-radius: 23px; box-shadow: none;
+}
+.touch .slow { bottom: calc(var(--edge) + 56px); padding: 4px 12px; font-size: 15px; }
+.touch .countdown { top: calc(var(--edge) + 58px); font-size: 84px; }
+.touch .rush { top: calc(var(--edge) + 54px); }
+.touch .rush strong { font-size: 30px; -webkit-text-stroke-width: 9px; }
+.touch .rush span { display: none; }
+.touch .tag-shout { top: calc(var(--edge) + 58px); }
+.touch .tag-shout strong { font-size: 36px; -webkit-text-stroke-width: 10px; }
+.touch .tag-shout span { display: none; }
+/* De grote tekst staat op de plek van de meldingen, en is even belangrijker. */
+.touch :is(.rush, .tag-shout, .countdown):not([hidden]) ~ .toasts:not(:has(.problem)) { visibility: hidden; }
+
+.touch .label { padding: 1px 7px; font-size: 13px; }
+.touch .label:empty { padding-block: 0; }
+.touch .label.ai { padding: 0 6px; background: rgb(46 34 24 / 0.6); }
+.touch .label.ai::after { content: attr(data-hearts); font-size: 12px; }
+.touch .label.bubble { margin: 0; padding: 5px 11px; font-size: 15px; border-radius: 13px; }
+/* Naast het kindje wijst het puntje opzij. */
+.touch .label.beside::after { width: 10px; height: 16px; margin: 0; top: 7px; left: auto; right: 100%; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+.touch .label.beside.left::after { right: auto; left: 100%; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
 @media (orientation: portrait) {
-  .touch .corner { max-width: min(230px, calc(100vw - 110px)); }
   .touch .emotes { width: min(320px, 84vw); }
-  .touch .prompt { bottom: 208px; max-width: calc(100vw - 2 * var(--edge)); }
-  .touch .stamina { bottom: 208px; width: min(300px, 60vw); }
-  .touch .slow { bottom: 270px; }
-  /* Naast elkaar past het niet, dus de balk van Petryk komt onder de stand. */
-  .touch .petryk { top: 190px; width: max-content; max-width: calc(100vw - 2 * var(--edge)); }
-  .touch .corner:has(li:nth-child(6)) ~ .petryk { top: 212px; }
-  /* Nog lager, want hier staan meer meldingen boven. */
-  .touch .corner:has(li:nth-child(1)) ~ .petryk.fight { top: 250px; }
-  .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 54px); }
-  .touch .label.bubble { --bubble-top: 350px; }
-  .touch .tag-shout { top: 305px; }
+  /* Boven de knoppen, en niet over je eigen dier heen. */
+  .touch .prompt { bottom: 172px; max-width: calc(100% - 2 * var(--edge)); }
+  .touch .slow { bottom: 228px; }
+  /* Tussen de knoppen links en rechts. Wat dringend is, komt eronder. */
+  .phone-top { flex-flow: column; }
+  .phone-bar { max-width: calc(100% - 148px); padding-inline: 11px; }
+  .phone-bar .sign b { max-width: 5.5em; }
+  .touch .phone-top:has(.phone-call:not([hidden])) ~ :is(.toasts, .tag-shout) { top: calc(var(--edge) + 102px); }
 }
-/* Liggend staan meldingen naast de knoppen, anders vallen ze eroverheen. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch .toasts { top: var(--edge); right: calc(var(--edge) + 90px); }
-  .touch .petryk:not([hidden]) ~ .toasts { top: calc(var(--edge) + 72px); right: calc(var(--edge) + 194px); }
-  .touch .label.bubble { --bubble-top: 160px; font-size: 16px; }
-  .touch .tag-shout { top: 108px; gap: 6px; font-size: 14px; }
-  .touch .tag:not([hidden]) ~ .toasts { top: calc(var(--edge) + 90px); }
-  /* De grote tekst staat hier op de plek van de meldingen, en is even belangrijker. */
-  .touch .tag-shout:not([hidden]) ~ .toasts { visibility: hidden; }
-  /* Boven het balkje voor rennen. */
-  .touch .emotes { top: 44%; width: min(300px, 76vh); }
-  /* Weinig hoogte: bij Free for All komt de pijl in plaats van het aantal vechters. */
-  .touch .fight:has(.call:not([hidden])) .count { display: none; }
-  .touch .fight:not([hidden]) ~ .toasts { top: calc(var(--edge) + 86px); }
-}
-@media (orientation: landscape) and (max-width: 700px) {
-  .touch .corner { max-width: 165px; }
-  .touch .petryk { max-width: calc(100vw - 350px); font-size: 13px; }
-  .touch .toasts { width: min(290px, calc(100vw - 290px)); }
-  .touch .petryk:not([hidden]) ~ .toasts { width: min(290px, calc(100vw - 390px)); }
+  /* In een ronde is het onderaan leeg. Daar valt een melding over niemand heen. */
+  .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts { top: auto; bottom: var(--edge); }
+  .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts .toast { max-width: calc(100% - 420px); }
+  .touch .emotes { top: 54%; width: min(300px, 76vh); }
 }
 
 /* --- Menu's --- */
@@ -386,15 +448,44 @@ button.danger:hover:not(:disabled) { background: #ad3e30; }
 .fatal { position: absolute; inset: 0; margin: auto; width: min(420px, 90vw); height: fit-content; padding: 24px; background: var(--paper); border: 4px solid var(--wood); border-radius: var(--round); }
 
 /* Een liggende telefoon is breed en laag: dan liever twee kolommen. */
-.touch .panel { padding: 16px; outline: none; touch-action: manipulation; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); inset-block: var(--top) env(safe-area-inset-bottom); max-height: calc(100dvh - 20px - var(--top) - env(safe-area-inset-bottom)); }
+.setting, .settings { display: contents; }
+.signs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: 15px; line-height: 1.2; color: var(--ink-soft); }
+.signs li { display: flex; align-items: center; gap: 8px; }
+.touch .panel button > .icon, .signs .icon, .setting .icon { flex: none; width: 22px; height: 22px; stroke-width: 2.2; }
+/* De belangrijkste knop staat naast de titel, dus altijd in beeld. */
+.touch .panel :has(> .beside) { grid-template-columns: 1fr auto; align-items: center; gap: 10px 12px; }
+.touch .panel :has(> .beside) > * { grid-column: 1 / -1; }
+.touch .panel :has(> .beside) > h2 { grid-area: 1 / 1; }
+.touch .panel :has(> .beside) > .beside { grid-area: 1 / 2; }
+.touch .panel h2 { font-size: 23px; }
+.touch .settings { display: grid; gap: 6px 24px; }
+.touch .setting { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 2px 9px; }
+.touch .setting > :is(label, .field) { margin: 0; line-height: 1.2; }
+.touch .setting > :last-child { grid-column: 1 / -1; }
+.touch .setting input[type="range"] { height: 44px; margin-top: -5px; }
+.touch .setting .choices { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; gap: 5px; }
+.touch .setting .choices label { min-height: 44px; font-size: 15px; }
+.touch .settings > :not(.setting) { grid-column: 1 / -1; }
+.touch .panel .menu:has(> .beside) { grid-template-columns: 1fr 1fr; }
+.touch .panel[data-panel="sign"] :is(section, form) { gap: 8px; margin: 0; }
+.touch .panel[data-panel="sign"] form { grid-template-columns: 1fr auto; }
+.touch .panel[data-panel="sign"] form > :is(label, .problem) { grid-column: 1 / -1; margin: 0; }
+.touch .menu > button:not(.beside) { grid-column: auto; display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 6px 12px; font-size: 15px; line-height: 1.15; text-align: left; }
+.touch .panel { padding: 12px 16px; outline: none; touch-action: manipulation; max-width: calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right)); inset-block: var(--top) env(safe-area-inset-bottom); max-height: calc(100dvh - 20px - var(--top) - env(safe-area-inset-bottom)); }
 @media (orientation: landscape) and (max-height: 500px) {
-  .touch .panel { width: 640px; }
-  .touch .menu { grid-template-columns: 1fr 1fr; }
-  .touch .menu > :is(h2, div) { grid-column: 1 / -1; }
-  /* Naast de titel blijft de knop in beeld, ook als de uitleg niet helemaal past. */
-  .touch .home { grid-template-columns: 1fr auto; }
-  .touch .home > .main { grid-area: 1 / 2; }
-  .touch .home > :not(h2, .main) { grid-column: 1 / -1; }
+  .touch .panel { width: 680px; }
+  .touch .settings { grid-template-columns: 1fr 1fr; }
+  .touch .panel .menu:has(> .beside) { grid-template-columns: 1fr 1fr 1fr; }
+  .touch .panel .menu:has(> .beside) > h2 { grid-area: 1 / 1 / auto / span 2; }
+  .touch .panel .menu:has(> .beside) > .beside { grid-area: 1 / 3; }
+  /* Links ga je ergens heen, rechts haal je iemand hierheen. */
+  .touch .panel[data-panel="sign"] > div { grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+  .touch .panel[data-panel="sign"] > div > * { grid-column: auto; align-self: start; }
+  .touch .panel[data-panel="sign"] section:has(.code) { grid-area: 2 / 2 / span 2; }
+  .touch .panel[data-panel="sign"] > div > .beside { justify-self: end; }
+  .touch .panel[data-panel="sign"] .code { font-size: 40px; }
+  .touch .signs { grid-template-columns: 1fr 1fr 1fr; }
+  .touch .panel[data-panel="over"] .players { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
 }
 .touch .panel.typing {
   top: calc(var(--typing-top) + var(--top)); bottom: auto; margin-block: 4px;

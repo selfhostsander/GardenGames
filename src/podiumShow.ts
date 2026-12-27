@@ -15,6 +15,7 @@ export class PodiumShow {
   /** Waar deze eindstand bij hoort. Verandert die toch nog, dan wordt het podium opnieuw gemaakt. */
   private key = '';
   private time: number | null = null;
+  private free: Frame['free'] | null = null;
   /** Wie er in de tuin was. Zo houdt iemand die weggaat zijn plaats, naam en dier. */
   private readonly guests = new Map<number, Guest>();
 
@@ -59,7 +60,12 @@ export class PodiumShow {
     // Wie later binnenkomt, valt midden in hetzelfde feest.
     const before = this.time ?? Math.max(0, PODIUM_TIME - left);
     const now = (this.time = before + dt);
-    this.view.showPodium(now, free, dt);
+    // Wordt het paneel groter of draait de telefoon, dan schuift de camera rustig mee.
+    const share = this.view.isCalm ? 1 : 1 - Math.exp(-5 * dt);
+    const old = this.free ?? free;
+    const slide = (side: keyof Frame['free']) => old[side] + (free[side] - old[side]) * share;
+    this.free = { left: slide('left'), top: slide('top'), right: slide('right'), bottom: slide('bottom') };
+    this.view.showPodium(now, this.free, dt);
     this.hear(before, now);
     return this.labels(this.ceremony);
   }
@@ -80,7 +86,7 @@ export class PodiumShow {
 
   private stop(): void {
     if (this.ceremony) this.view.endPodium();
-    this.ceremony = this.time = null;
+    this.ceremony = this.time = this.free = null;
   }
 
   get isOpen(): boolean {

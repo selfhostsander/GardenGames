@@ -32,7 +32,9 @@ export function podiumPanel(actions: UiActions): Panel {
     const { tournament, isHost, selfId, lobby } = state;
     if (tournament?.phase !== 'podium') return;
     for (const { id, name } of lobby.players) names.set(id, name);
-    back.hidden = !isHost || !mayLeave;
+    // De plek van de knop blijft vrij, zodat het paneel niet verspringt.
+    back.hidden = !isHost;
+    back.style.visibility = mayLeave ? '' : 'hidden';
     leave.root.hidden = isHost;
     setText(title, winnerText(tournament, selfId, nameOf));
     setText(left, `Terug naar de tuin over ${tournament.left} s`);
@@ -53,6 +55,8 @@ export function podiumPanel(actions: UiActions): Panel {
 
 function winnerText({ scores }: TournamentInfo, selfId: number, nameOf: (player: number) => string): string {
   const winners = scores.filter(({ place }) => place === 1).map(({ player }) => player);
+  // Meer namen passen niet op een telefoon. Ze staan ook al in de lijst en boven het podium.
+  if (winners.length > 3) return `Gelijkspel met ${winners.length} winnaars!`;
   if (winners.length > 1) return `Gelijkspel: ${together(winners.map((player) => (player === selfId ? 'jij' : nameOf(player))))} winnen samen!`;
   if (winners[0] === undefined) return 'Het toernooi is klaar!';
   return winners[0] === selfId ? 'Jij wint het toernooi!' : `${nameOf(winners[0])} wint het toernooi!`;
