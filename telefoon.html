@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="nl">
+  <!-- PROEF, geen deel van het spel: ontwerpvoorstel voor telefoons. Zie src/preview/telefoon.ts. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Proef telefoon - Garden Games</title>
+    <link rel="icon" href="data:," />
+    <style>
+      #loading { position: fixed; inset: 0; background: #b7daf0; }
+      #loading[hidden] { display: none; }
+    </style>
+    <script>document.documentElement.classList.add('loading');</script>
+  </head>
+  <body>
+    <canvas id="game" class="veiled" aria-label="De tuin"></canvas>
+    <div id="loading"><p></p><div role="progressbar"><i></i></div></div>
+    <div id="ui"></div>
+    <script type="module" src="/src/preview/telefoon.ts"></script>
+  </body>
+</html>

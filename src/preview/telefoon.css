@@ -1,0 +1,116 @@
+/* PROEF, geen deel van het spel: het voorstel voor telefoons. Zie telefoon.ts. */
+.voorstel [hidden] { display: none !important; }
+.voorstel :is(.corner, .petryk, .toasts, .stamina, .prompt, .hint) { display: none !important; }
+.voorstel .icon { width: 22px; height: 22px; flex: none; stroke-width: 2.4; vertical-align: middle; }
+.voorstel .touch-hud { --edge: 8px; }
+
+/* Bovenaan staat alles op één lijn: stand, ronde, menu. */
+.v-chip, .voorstel .touch-menu {
+  position: absolute; top: 8px; height: 46px; min-height: 0; min-width: 46px; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  pointer-events: auto; border-width: 3px 3px 5px; border-radius: 23px; background: rgb(245 239 230 / 0.94); font-size: 19px; line-height: 1;
+}
+.v-chip { left: 8px; }
+.v-chip.ready { color: #fff; background: var(--green); border-color: #2b5030; }
+.voorstel .touch-menu { right: 8px; width: 46px; padding: 0; font-size: 0; }
+.voorstel .touch-menu::before { content: ""; width: 22px; height: 22px; background: linear-gradient(var(--ink) 0 0) 0 2px / 100% 3px, linear-gradient(var(--ink) 0 0) 0 50% / 100% 3px, linear-gradient(var(--ink) 0 0) 0 calc(100% - 2px) / 100% 3px; background-repeat: no-repeat; }
+
+.v-middle { position: absolute; top: 8px; left: 0; right: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 8px; }
+/* De melding staat altijd op een eigen regel. */
+.v-middle::before { content: ""; order: 1; flex-basis: 100%; height: 0; }
+.v-news { order: 2; }
+.v-top { width: max-content; min-height: 46px; padding: 4px 14px; display: grid; align-content: center; gap: 4px; background: rgb(245 239 230 / 0.94); border: 3px solid var(--wood); border-radius: 23px; }
+.v-top p { display: flex; align-items: center; justify-content: center; gap: 12px; line-height: 1; }
+.v-top strong { font-size: 23px; font-variant-numeric: tabular-nums; }
+.v-top .hurry { color: var(--red-ink); }
+.v-top .hearts { font-size: 24px; letter-spacing: 2px; color: var(--red); }
+.v-top .arrow { width: 15px; height: 17px; }
+.v-hunt { display: grid; place-items: center; width: 28px; height: 28px; color: #fff; background: var(--red); border-radius: 50%; }
+.v-leaf { display: flex; align-items: center; gap: 7px; color: var(--green); font-size: 17px; }
+.v-leaf.mine { padding: 3px 10px; color: #fff; background: var(--green); border-radius: 14px; }
+.voorstel .v-run.stamina { position: static; transform: none; width: 100%; min-width: 130px; display: flex; gap: 6px; align-items: center; }
+.voorstel .v-run.stamina { display: flex !important; }
+.voorstel .v-run .icon { width: 15px; height: 15px; stroke-width: 3; }
+.v-run div { flex: 1; height: 8px; overflow: hidden; background: rgb(35 24 15 / 0.85); border-radius: 4px; }
+.v-run div { position: relative; }
+/* Buiten adem: rennen kan weer vanaf dit streepje. */
+.v-run.tired div::after { content: ""; position: absolute; top: 0; bottom: 0; left: 33%; width: 2px; background: var(--paper); }
+.v-run i { display: block; height: 100%; background: #8fce3f; border-radius: 4px; }
+.v-run.low i { background: #f0b429; }
+.v-run.tired i { background: #e2553d; }
+.v-run.tired { color: var(--red-ink); }
+.v-call { display: flex; align-items: center; gap: 9px; padding: 5px 14px; font-size: 20px; line-height: 1; color: #fff; background: var(--red); border: 3px solid var(--paper); border-radius: 20px; }
+.v-news { display: flex; align-items: center; gap: 7px; max-width: min(420px, 90%); padding: 5px 14px; font-size: 16px; font-weight: bold; line-height: 1.25; color: var(--paper); background: rgb(46 34 24 / 0.85); border-radius: 16px; }
+.v-news.problem { color: #fff !important; background: var(--red); }
+
+/* Uitgeklapt. */
+.v-list { position: absolute; top: 62px; left: 8px; width: 232px; max-height: calc(100% - 70px); overflow: auto; padding: 10px 14px; pointer-events: auto; background: var(--paper); border: 3px solid var(--wood); border-radius: var(--round); box-shadow: var(--shadow); }
+.v-list header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.v-list header span { display: grid; line-height: 1.15; }
+.v-list header small { color: var(--ink-soft); }
+.v-list header b { font-size: 25px; letter-spacing: 0.1em; }
+.v-list header button { width: 46px; height: 46px; padding: 0; color: #fff; background: var(--green); border-color: #2b5030; }
+.v-list .players li { align-items: center; padding-top: 0; min-height: 25px; font-size: 16px; }
+.v-list .ready .icon { color: var(--green); }
+
+/* Duimknoppen in een boog om Pik heen. */
+.voorstel .thumb-buttons { right: 8px; bottom: 8px; width: 0; height: 0; }
+.voorstel .thumb { font-size: 0; line-height: 0; align-content: center; }
+.voorstel .thumb.peck { width: 88px; height: 88px; right: 0; bottom: 0; }
+.voorstel .thumb.jump { width: 66px; height: 66px; right: 100px; bottom: 4px; }
+.voorstel .thumb.emote { width: 54px; height: 54px; right: 54px; bottom: 102px; }
+.voorstel .thumb::before, .v-peck { content: ""; width: 58%; aspect-ratio: 1; background: var(--ink); -webkit-mask: var(--sign) center / contain no-repeat; mask: var(--sign) center / contain no-repeat; }
+/* Een vogelkop met een snavel naar de grond, en een kruimel. */
+.voorstel .thumb.peck, .v-peck { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M22 22V10.500A7.500 7.500 0 0 0 7.600 7.600L1.500 15l7.700-.4c.9 2.400 2.600 3.400 2.800 7.400zM14 7.700a1.600 1.600 0 1 0 0 3.200 1.600 1.600 0 0 0 0-3.200z'/%3E%3Ccircle cx='3.500' cy='20.500' r='1.500'/%3E%3Ccircle cx='7.700' cy='21' r='1'/%3E%3C/svg%3E"); }
+.voorstel .thumb.jump { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.600' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V3M6 9l6-6 6 6M5 21h14'/%3E%3C/svg%3E"); }
+.voorstel .thumb.emote { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.400' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M8 9v.01M16 9v.01M7.500 14c2 3.500 7 3.500 9 0'/%3E%3C/svg%3E"); }
+
+.v-prompt { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; pointer-events: auto; white-space: nowrap; color: #fff; background: var(--green); border-color: #2b5030; border-radius: 23px; }
+.v-peck { width: 24px; background: #fff; }
+
+/* In de tuin zelf. */
+.voorstel .label { font-size: 13px; padding: 1px 7px; }
+.voorstel .label.ai { padding: 0 6px; background: rgb(46 34 24 / 0.6); }
+.voorstel .label.ai::after { content: attr(data-hearts) !important; font-size: 11px; }
+.voorstel .label.leaf { padding: 0; }
+.voorstel .label.bubble { --bubble-top: calc(118px + env(safe-area-inset-top)) !important; padding: 5px 11px; font-size: 15px; border-radius: 13px; }
+.voorstel .rush { top: 62px; }
+.voorstel .rush strong { font-size: 30px; -webkit-text-stroke-width: 9px; }
+.voorstel .rush span { display: none; }
+.voorstel .slow { bottom: 74px; }
+
+/* Vensters: titel en knop bovenaan, een teken voor elke regel. */
+.voorstel .panel { padding: 8px 16px 12px; border-width: 3px; }
+.voorstel .v-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
+.voorstel .v-head h2 { font-size: 23px; }
+.v-rows { display: grid; gap: 5px 22px; }
+.voorstel .v-row { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 2px 9px; margin: 0; font-weight: bold; line-height: 1.2; }
+.voorstel .v-row > :last-child { grid-column: 1 / -1; }
+.voorstel .v-row input[type="range"] { height: 44px; margin-top: -5px; }
+.voorstel .v-row .choices { grid-template-columns: repeat(var(--n), 1fr); gap: 5px; }
+.voorstel .v-row .choices label { min-height: 44px; font-size: 15px; }
+.v-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.v-tiles button { display: flex; align-items: center; gap: 9px; padding: 8px 12px; text-align: left; font-size: 15px; line-height: 1.15; }
+.v-signs { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 14px; color: var(--ink-soft); font-size: 15px; line-height: 1.2; }
+.v-signs li { display: flex; align-items: center; gap: 8px; }
+.voorstel .panel[data-panel="over"] > div { grid-template-columns: 1fr auto; align-items: center; gap: 8px 14px; }
+.voorstel .panel[data-panel="over"] > div > * { grid-column: 1 / -1; }
+.voorstel .panel[data-panel="over"] h2 { grid-area: 1 / 1; font-size: 23px; }
+.voorstel .panel[data-panel="over"] button { grid-area: 1 / 2; }
+.voorstel .panel[data-panel="over"] p { display: none; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  /* In een ronde is het onderaan leeg. Daar valt een melding over niemand heen. */
+  .v-round .v-middle { bottom: 8px; align-content: flex-start; }
+  .v-round .v-news { position: absolute; bottom: 0; }
+  .voorstel .v-rows { grid-template-columns: 1fr 1fr; }
+  .voorstel .menu { grid-template-columns: 1fr !important; }
+  .voorstel .v-tiles { grid-template-columns: 1fr 1fr 1fr; }
+  .voorstel .v-signs { grid-template-columns: 1fr 1fr 1fr; }
+}
+@media (orientation: portrait) {
+  .v-prompt { bottom: 160px; }
+  /* Naast elkaar past het niet: het kindje komt onder de tijd. */
+  .v-call { order: 0; margin: 0 60px; }
+  .voorstel .label.bubble { --bubble-top: calc(163px + env(safe-area-inset-top)) !important; }
+  .voorstel #ui:has(.v-news:not([hidden])) .label.bubble { --bubble-top: calc(197px + env(safe-area-inset-top)) !important; }
+}
