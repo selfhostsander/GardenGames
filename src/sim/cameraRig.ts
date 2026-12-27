@@ -1,7 +1,8 @@
 import type { GameMap } from '../maps/types';
 import { besideSmall, cameraDistance, Nearby, outside, type Point } from './camera';
 
-const CAMERA_DISTANCE = 1.55;
+/** Zoveel meter staat de camera achter het dier. De speler kiest zelf, maar houdt altijd zijn dier én de tuin in beeld. */
+export const CAMERA_DISTANCE = { min: 1.1, normal: 1.55, max: 2.2 };
 const CAMERA_TARGET_HEIGHT = 0.4;
 /** Zoveel meter staat de camera naast het dier, zodat je over zijn schouder kijkt. */
 const SHOULDER_OFFSET = 0.36;
@@ -76,7 +77,7 @@ function openShoulder(roomBehind: (offset: number) => number, widest: number): n
  */
 const AHEAD = [0.05, 0.1, 0.16, 0.23, 0.31, 0.4];
 /** En zoveel meter ver kan dat zijn, met de camera erbij. */
-const REACH = 4;
+const REACH = CAMERA_DISTANCE.max + 2.45;
 /** Zo snel gaat de camera hoogstens dichterbij en weer verder weg, in meters per seconde. */
 const COMES = 3.6;
 const GOES = 2.2;
@@ -156,8 +157,10 @@ export class CameraRig {
   readonly position: Point = { x: 0, y: 0, z: 0 };
   yaw = 0;
   pitch = 0;
+  /** Zo ver staat de camera als er niets in de weg zit. Verandert dit, dan schuift hij er rustig heen. */
+  wanted = CAMERA_DISTANCE.normal;
   private readonly nearby = new Nearby(REACH);
-  private readonly distance = new Glide(CAMERA_DISTANCE, COMES, GOES, 15, 5);
+  private readonly distance = new Glide(CAMERA_DISTANCE.normal, COMES, GOES, 15, 5);
   private lift = 0;
   /** Hoe ver het punt waar de camera naar kijkt boven het midden van het dier zit. */
   private readonly rise = new Glide(CAMERA_TARGET_HEIGHT - BODY_HEIGHT, SLIDES, SLIDES, 18, 12);
@@ -173,13 +176,14 @@ export class CameraRig {
   /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */
   jump(y: number): void {
     this.lift = y;
-    this.distance.jump(CAMERA_DISTANCE);
+    this.distance.jump(this.wanted);
     this.aside.hurry();
     this.last = null;
   }
 
   /** `side` is de schouder waar je overheen kijkt, van -1 voor links tot 1 voor rechts. 0 is recht erachter. */
   update(garden: GameMap, { x, y, z }: Point, yaw: number, pitch: number, side: number, dt: number): void {
+    const { wanted } = this;
     const map = this.nearby.around(garden, { x, y, z });
     this.follow(x, z, yaw, dt);
     // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
@@ -207,7 +211,7 @@ export class CameraRig {
       return { x: from.x + out.x * offset, y: target.y, z: from.z + out.z * offset };
     };
     const openAt = (from: Point, heading: number, room: number) =>
-      openShoulder((offset) => cameraDistance(map, besideAt(from, heading, offset), facing(heading, pitch), CAMERA_DISTANCE), Math.min(width, Math.max(0, room)));
+      openShoulder((offset) => cameraDistance(map, besideAt(from, heading, offset), facing(heading, pitch), wanted), Math.min(width, Math.max(0, room)));
     const besideWall = (from: Point, heading: number) => cameraDistance(map, { ...from, y: target.y }, facing(heading + this.sign * Math.PI / 2, 0), SHOULDER_OFFSET + SHOULDER_ROOM) - SHOULDER_ROOM;
     const across = facing(yaw + this.sign * Math.PI / 2, 0);
     const room = calmDistance(map, target, yaw + this.sign * Math.PI / 2, 0, SHOULDER_OFFSET + SHOULDER_ROOM) - SHOULDER_ROOM;
@@ -220,9 +224,9 @@ export class CameraRig {
 
     const start = besideAt(body, yaw, offset);
     // Rustig dichterbij als er een muur aankomt, en meteen als hij er al is. Daarna rustig terug.
-    const free = cameraDistance(map, start, back, CAMERA_DISTANCE);
-    const calm = besideSmall(map, start, back, calmDistance(map, start, yaw, pitch, CAMERA_DISTANCE));
-    this.distance.toward(soon(calm, COMES * 0.8, (then) => cameraDistance(map, besideAt(then.body, then.yaw, offset), facing(then.yaw, pitch), CAMERA_DISTANCE)), dt);
+    const free = cameraDistance(map, start, back, wanted);
+    const calm = besideSmall(map, start, back, calmDistance(map, start, yaw, pitch, wanted));
+    this.distance.toward(soon(calm, COMES * 0.8, (then) => cameraDistance(map, besideAt(then.body, then.yaw, offset), facing(then.yaw, pitch), wanted)), dt);
     const distance = this.distance.rush(free, dt, RUSH * (1 + Math.abs(this.spin)), (at) => outside(map, start, back, at));
     this.position.x = start.x + back.x * distance;
     this.position.y = start.y + back.y * distance;

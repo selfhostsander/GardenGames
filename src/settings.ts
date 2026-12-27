@@ -1,5 +1,6 @@
 import type { Tier } from './render/quality';
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from './sim/animals';
+import { CAMERA_DISTANCE } from './sim/cameraRig';
 import { DEFAULT_NAME, cleanName } from './sim/lobby';
 
 export type Shoulder = 'left' | 'right';
@@ -13,6 +14,8 @@ export interface Settings {
   volume: number;
   /** 1 is normaal. */
   sensitivity: number;
+  /** Hoeveel meter de camera achter je dier staat. */
+  distance: number;
   /** Over welke schouder je kijkt. */
   shoulder: Shoulder;
   /** Het dier dat je bent. */
@@ -43,6 +46,7 @@ export function loadSettings(): { settings: Settings; isNew: boolean } {
       name: hasName ? cleanName(saved.name as string) : DEFAULT_NAME,
       volume: clamp(saved.volume, 0, 1, 0.6),
       sensitivity: clamp(saved.sensitivity, SENSITIVITY.min, SENSITIVITY.max, 1),
+      distance: clamp(saved.distance, CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, CAMERA_DISTANCE.normal),
       shoulder: saved.shoulder === 'left' ? 'left' : 'right',
       animal: isAnimalKind(saved.animal) ? saved.animal : DEFAULT_ANIMAL,
       quality: QUALITY_CHOICES.find((choice) => choice === saved.quality) ?? 'auto',

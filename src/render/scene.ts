@@ -457,6 +457,11 @@ export class SceneView {
     this.rig.jump(y);
   }
 
+  /** Hoeveel meter de camera achter je dier staat. */
+  set cameraDistance(distance: number) {
+    this.rig.wanted = distance;
+  }
+
   /** `side` is de schouder waar je overheen kijkt: -1 is links, 1 is rechts en 0 is recht erachter. */
   updateCamera(x: number, y: number, z: number, yaw: number, pitch: number, side: -1 | 0 | 1, dt: number): void {
     // Op een smal scherm minder opzij, anders loopt je dier bijna uit beeld.

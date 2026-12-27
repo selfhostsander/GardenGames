@@ -22,7 +22,7 @@ De tuinen heten:
 
 De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
-Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is.
+Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is, en hoe ver de camera van je dier staat: van 1,1 tot 2,2 meter.
 
 Je dier kijkt mee met de camera. Sta je stil, dan draait eerst alleen zijn kop, tot zestig graden opzij. Kijk je verder, dan draait zijn lijf mee. Zodra je loopt, staat het lijf weer recht onder de kop. In de lucht werkt dat hetzelfde. Pikken, aanvallen en voerbakken gebruiken de richting van de kop: het dier valt uit waar je kijkt. Los rondkijken met een aparte knop is er daarom niet.
 
@@ -169,7 +169,7 @@ Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
 | **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All** en **voerbak Tikkertje** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
-| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, over welke schouder je kijkt en hoe mooi het beeld is |
+| **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |

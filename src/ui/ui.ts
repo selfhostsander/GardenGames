@@ -11,6 +11,7 @@ import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/mode
 import type { PetrykInfo } from '../sim/petryk';
 import type { TagInfo } from '../sim/tag';
 import { SENSITIVITY, type Settings } from '../settings';
+import { CAMERA_DISTANCE } from '../sim/cameraRig';
 import { CODE_LENGTH } from '../net/code';
 import type { FriendRow } from '../net/friends';
 import type { GardensFound } from '../net/gardenWatch';
@@ -804,6 +805,8 @@ export class Ui {
       el('label', { htmlFor: 'sensitivity' }, el('span', { className: 'for-mouse' }, 'Muisgevoeligheid'), el('span', { className: 'for-touch' }, 'Hoe snel je draait')),
       slider('sensitivity', SENSITIVITY.min, SENSITIVITY.max, settings.sensitivity,
         (sensitivity) => this.actions.changeSettings({ sensitivity })),
+      el('label', { htmlFor: 'distance' }, 'Camera-afstand'),
+      slider('distance', CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, settings.distance, (distance) => this.actions.changeSettings({ distance })),
       el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'),
       shoulder,
       ...picture.elements,

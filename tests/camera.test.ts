@@ -6,7 +6,7 @@ import { orchard } from '../src/maps/orchard';
 import { yard } from '../src/maps/yard';
 import type { Collider, GameMap } from '../src/maps/types';
 import { cameraDistance, Nearby, type Point } from '../src/sim/camera';
-import { CameraRig } from '../src/sim/cameraRig';
+import { CAMERA_DISTANCE, CameraRig } from '../src/sim/cameraRig';
 import { NO_INPUT, STEP, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
 import { isOver } from '../src/sim/shape';
 import { seeded } from './seeded';
@@ -15,8 +15,9 @@ interface Plan { yaw: number; pitch?: number; forward?: number; jump?: boolean; 
 interface Frame { self: Point; camera: Point; /** De camera vanaf het dier gezien, los van lopen en draaien. */ aside: number; back: number }
 
 /** Speelt een stukje lopen en kijken na zoals het spel het doet: vaste stappen, met beelden ertussen. */
-function film(map: GameMap, [x, z]: readonly [number, number], seconds: number, fps: number, plan: (time: number) => Plan): Frame[] {
+function film(map: GameMap, [x, z]: readonly [number, number], seconds: number, fps: number, plan: (time: number) => Plan, wanted = CAMERA_DISTANCE.normal): Frame[] {
   const rig = new CameraRig();
+  rig.wanted = wanted;
   let current = { ...spawnPigeon(map, 0), x, z, y: map.terrain(x, z) };
   let previous = current;
   let simulated = 0;
@@ -127,11 +128,15 @@ describe('de camera zit nergens in een muur en kijkt er niet doorheen', () => {
   const isBig = (c: Collider) => (c.kind === 'circle' ? Math.PI * c.r ** 2 : c.halfW * c.halfD * 4) > 0.06;
 
   it.each([
-    ['de tuin', garden, [0, 3]],
-    ['de keuken', garden, [7.2, 2.2]],
-    ['de boomgaard', orchard, [0, 0]],
-    ['de schuur', orchard, [-1, -9.6]],
-  ] as const)('in %s', (_name, map, start) => {
+    ['de tuin', garden, [0, 3], CAMERA_DISTANCE.normal],
+    ['de keuken', garden, [7.2, 2.2], CAMERA_DISTANCE.normal],
+    ['de boomgaard', orchard, [0, 0], CAMERA_DISTANCE.normal],
+    ['de schuur', orchard, [-1, -9.6], CAMERA_DISTANCE.normal],
+    ['de keuken, van dichtbij', garden, [7.2, 2.2], CAMERA_DISTANCE.min],
+    ['de tuin, van ver', garden, [0, 3], CAMERA_DISTANCE.max],
+    ['de keuken, van ver', garden, [7.2, 2.2], CAMERA_DISTANCE.max],
+    ['de schuur, van ver', orchard, [-1, -9.6], CAMERA_DISTANCE.max],
+  ] as const)('in %s', (_name, map, start, wanted) => {
     const big = map.colliders.filter(isBig);
     // Over lage voorwerpen kijk je heen, langs een muur of heg niet.
     const walls = big.filter((c) => c.height > 0.8 && c.base === undefined);
@@ -146,7 +151,7 @@ describe('de camera zit nergens in een muur en kijkt er niet doorheen', () => {
         const yaw = legs.slice(0, leg).reduce((sum, { turn }) => sum + turn, 0) + legs[leg]!.turn * share;
         const pitch = legs[leg]!.pitch + (legs[leg + 1]!.pitch - legs[leg]!.pitch) * share;
         return { ...legs[leg]!, yaw, pitch, jump: legs[leg]!.jump && share > 0.5 && share < 0.6 };
-      });
+      }, wanted);
       let hidden = 0;
       for (const { self, camera } of frames) {
         const { x, y, z } = camera;
@@ -188,11 +193,23 @@ describe('de camera springt en trilt nergens als je rondloopt', () => {
   });
 });
 
+describe('de gekozen afstand', () => {
+  it.each([CAMERA_DISTANCE.min, CAMERA_DISTANCE.normal, CAMERA_DISTANCE.max])('is op open gras precies %d meter', (wanted) => {
+    const { self, camera } = film(orchard, [0, 0], 2, 60, () => ({ yaw: 0, pitch: 0 }), wanted).at(-1)!;
+    expect(camera.z - self.z).toBeCloseTo(wanted, 2);
+  });
+
+  it.each([['de tuin', garden], ['de valk', falcon], ['het huis', hideHouse]] as const)('springt ook van ver niet, in %s', (_name, map) => {
+    const frames = film(map, [map.spawn.x, map.spawn.z], 12, 120, (time) => ({ yaw: time * 0.7, forward: 1 }), CAMERA_DISTANCE.max);
+    expect(biggest(frames)).toBeLessThan(0.55);
+  });
+});
+
 describe('voorwerpen in de buurt', () => {
   it('geven dezelfde afstand als de hele tuin', () => {
     const random = seeded(7);
     for (const map of [garden, orchard, hideHouse]) {
-      const nearby = new Nearby(4);
+      const nearby = new Nearby(CAMERA_DISTANCE.max + 2.45);
       let [x, z] = [map.spawn.x, map.spawn.z];
       for (let i = 0; i < 400; i++) {
         x = Math.min(map.bounds.maxX - 0.3, Math.max(map.bounds.minX + 0.3, x + (random() - 0.5) * 0.6));
@@ -201,7 +218,7 @@ describe('voorwerpen in de buurt', () => {
         const [yaw, pitch] = [random() * Math.PI * 2, random() * 1.5 - 0.4];
         const direction = { x: Math.sin(yaw) * Math.cos(pitch), y: Math.sin(pitch), z: Math.cos(yaw) * Math.cos(pitch) };
         const from = { x, y: y + 0.4, z };
-        expect(cameraDistance(nearby.around(map, { x, y, z }), from, direction, 1.55)).toBe(cameraDistance(map, from, direction, 1.55));
+        expect(cameraDistance(nearby.around(map, { x, y, z }), from, direction, CAMERA_DISTANCE.max)).toBe(cameraDistance(map, from, direction, CAMERA_DISTANCE.max));
       }
     }
   });

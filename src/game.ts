@@ -947,6 +947,7 @@ export class Game {
   private applySettings(): void {
     this.sounds.setVolume(this.settings.volume);
     this.controls.sensitivity = this.settings.sensitivity;
+    this.view.cameraDistance = this.settings.distance;
   }
 
   // --- Teksten bijwerken ---
