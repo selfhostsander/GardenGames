@@ -10,10 +10,7 @@ import { together } from './messages';
 import { arrow, clock } from './petrykHud';
 import type { Panel, UiActions, UiState } from './ui';
 
-/** Alles wat je van een toernooi ziet: het menu bij de voerbak, de tussenstand en het erepodium. */
-
-/** De host kan pas na zoveel seconden weg van het erepodium. Zo klikt niemand het per ongeluk weg. */
-const BACK_DELAY = 5;
+/** Het menu bij de voerbak en de tussenstand. De eindstand staat in src/ui/podium.ts. */
 
 const [FIRST, SECOND, THIRD] = PLACE_POINTS;
 
@@ -101,39 +98,30 @@ function choosePanel({ lobby }: UiState, actions: UiActions, close: () => void, 
   return { element: form, update: () => {} };
 }
 
-// --- Tussenstand en erepodium ---
+// --- Tussenstand ---
 
 const nameIn = ({ lobby }: UiState, player: number) => lobby.players.find(({ id }) => id === player)?.name ?? 'Vertrokken speler';
-const points = (count: number) => (count === 1 ? '1 punt' : `${count} punten`);
 
-/** Tussen twee spellen de stand, en na het laatste spel het erepodium. */
+/** Tussen twee spellen de stand. */
 export function standingsPanel(actions: UiActions): Panel {
-  const title = el('h2', { tabIndex: -1 });
+  const title = el('h2', { tabIndex: -1 }, 'Tussenstand');
   // Zo drukt niemand die nog aan het spelen was per ongeluk op een knop.
   title.dataset.focus = '';
   const progress = el('p', { className: 'note' });
   const scores = el('div', { className: 'scores' });
-  const label = el('span');
   const next = el('strong');
   const left = el('span', { className: 'left' });
-  const coming = el('div', { className: 'coming' }, label, next, left);
-  const back = el('button', { type: 'button', className: 'main', hidden: true, onclick: () => actions.backToGarden() }, 'Iedereen terug naar de tuin');
+  const coming = el('div', { className: 'coming' }, el('span', {}, 'Volgend spel'), next, left);
   const stop = confirmButton('Stop het toernooi', 'Het toernooi stopt dan voor iedereen, en de punten zijn weg.', 'Ja, stop', () => actions.backToGarden());
   const leave = confirmButton('Terug naar mijn eigen tuin', 'Je doet dan niet meer mee aan dit toernooi.', 'Ja, ga weg', () => actions.leaveGarden());
   let shown = '';
-  let mayLeave = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const update = (state: UiState) => {
     const { tournament, isHost } = state;
-    if (!tournament) return;
-    const isDone = tournament.phase === 'podium';
-    if (isDone) timer ??= setTimeout(() => { mayLeave = true; back.hidden = !isHost; }, BACK_DELAY * 1000);
-    back.hidden = !isHost || !isDone || !mayLeave;
-    stop.root.hidden = !isHost || isDone;
+    // Na het laatste spel komt het podium. Dan is dit paneel zo weg.
+    if (!tournament || tournament.phase === 'podium') return;
+    stop.root.hidden = !isHost;
     leave.root.hidden = isHost;
-    setText(title, isDone ? winnerText(state, tournament) : 'Tussenstand');
-    setText(progress, isDone ? 'De eindstand van het toernooi:' : `Spel ${tournament.game} van ${tournament.size} is gespeeld`);
-    setText(label, isDone ? 'Terug naar de tuin' : 'Volgend spel');
+    setText(progress, `Spel ${tournament.game} van ${tournament.size} is gespeeld`);
     next.hidden = !tournament.next;
     setText(next, tournament.next ? modeName(tournament.next) : '');
     setText(left, `over ${tournament.left} s`);
@@ -141,32 +129,12 @@ export function standingsPanel(actions: UiActions): Panel {
     const news = JSON.stringify([tournament.phase, tournament.scores, tournament.scores.map(({ player }) => nameIn(state, player))]);
     if (news === shown) return;
     shown = news;
-    scores.replaceChildren(...(isDone ? [podium(state, tournament)] : []), table(state, tournament));
+    scores.replaceChildren(table(state, tournament));
   };
   return {
-    element: el('div', { className: 'standings' }, el('div', { className: 'heading' }, title, progress), scores, el('div', { className: 'after' }, coming, back, stop.root, leave.root)),
-    closed: () => clearTimeout(timer),
+    element: el('div', { className: 'standings' }, el('div', { className: 'heading' }, title, progress), scores, el('div', { className: 'after' }, coming, stop.root, leave.root)),
     update,
   };
-}
-
-function winnerText(state: UiState, { scores }: TournamentInfo): string {
-  const winners = scores.filter(({ place }) => place === 1).map(({ player }) => player);
-  if (winners.length > 1) return `Gelijkspel: ${together(winners.map((player) => (player === state.selfId ? 'jij' : nameIn(state, player))))} winnen samen!`;
-  return winners[0] === state.selfId ? 'Jij wint het toernooi!' : `${nameIn(state, winners[0]!)} wint het toernooi!`;
-}
-
-/** De top 3 op een trap: de winnaar staat in het midden. Wie gelijk staat, deelt een tree. */
-function podium(state: UiState, { scores }: TournamentInfo): HTMLElement {
-  const steps = [2, 1, 3].flatMap((place) => {
-    const here = scores.filter((score) => score.place === place);
-    if (!here.length) return [];
-    return [el('div', { className: `step place-${place}` },
-      ...here.map(({ player }) => el('b', { className: player === state.selfId ? 'self' : '' }, nameIn(state, player))),
-      el('div', { className: 'block' }, el('strong', {}, String(place)), el('small', {}, points(here[0]!.points))),
-    )];
-  });
-  return el('div', { className: 'podium' }, ...steps);
 }
 
 function table(state: UiState, { scores }: TournamentInfo): HTMLElement {

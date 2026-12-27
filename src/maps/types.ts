@@ -40,6 +40,8 @@ export interface GameMap {
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
+  /** Waar na een toernooi het erepodium staat. Elke tuin waar je een ronde speelt heeft er een, zie src/maps/rounds.ts. */
+  podium?: PodiumSpot;
   /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje nu staat. */
   petryk?: {
     leaf: { x: number; z: number };
@@ -55,6 +57,16 @@ export interface GameMap {
   };
 }
 
+/**
+ * Een vlakke, vrije plek in de open lucht. `yaw` is waar het podium naartoe kijkt, net als bij een dier. Aan die kant staat
+ * de camera, tot 5,5 meter ver. Eromheen past publiek. De tests controleren dat allemaal.
+ */
+export interface PodiumSpot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
 /** Een plek waar een dier zich helemaal kan verstoppen. */
 export interface HidingSpot {
   name: string;
@@ -67,6 +79,7 @@ export interface HidingSpot {
 
 /** Een map waarop een ronde gespeeld kan worden. Iedereen begint in een dichte schuur. */
 export interface RoundMap extends GameMap {
+  podium: PodiumSpot;
   start: {
     /** Eén plek in de schuur voor elk dier. */
     slots: readonly { x: number; z: number }[];
@@ -78,5 +91,5 @@ export interface RoundMap extends GameMap {
   };
 }
 
-export type HideMap = GameMap & Required<Pick<GameMap, 'hide'>>;
+export type HideMap = GameMap & Required<Pick<GameMap, 'hide' | 'podium'>>;
 export type PetrykMap = RoundMap & Required<Pick<GameMap, 'petryk'>>;

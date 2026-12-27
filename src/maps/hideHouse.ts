@@ -39,6 +39,8 @@ export const hideHouse: HideMap = {
   interactables: [],
   // Op het kleed, met de kop naar de keukendeur.
   spawn: { ...garden.spawn, yaw: -Math.PI / 2 },
+  // Buiten op het gras bij het kleed, met uitzicht op de lucht boven de schutting.
+  podium: { x: -1, z: 2.25, yaw: (-7 * Math.PI) / 12 },
   hide: {
     inside: { minX: front, maxX: rooms.hal.maxX, minZ: house.minZ, maxZ: kitchen.maxZ },
     spots,

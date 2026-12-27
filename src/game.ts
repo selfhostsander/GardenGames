@@ -46,6 +46,7 @@ import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
 import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
+import { PodiumShow } from './podiumShow';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { tournamentName } from './ui/tournament';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
@@ -71,6 +72,7 @@ export class Game {
   private readonly view: SceneView;
   private readonly sounds = new Sounds();
   private readonly gardenSounds = new GardenSounds(this.sounds);
+  private readonly podium: PodiumShow;
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
   private readonly trial = new QualityTrial(this.tab);
@@ -143,6 +145,7 @@ export class Game {
     if (isDaring(settings.quality)) this.trial.start();
     canvas.addEventListener('webglcontextlost', () => this.trial.fail());
     this.view = new SceneView(canvas, garden);
+    this.podium = new PodiumShow(this.view, this.sounds);
     this.controls = new Controls(canvas);
     this.controls.look.face(garden.spawn.yaw);
     this.room = new HostRoom(garden, settings.name, settings.animal);
@@ -377,10 +380,13 @@ export class Game {
     const { openPanel } = this.ui;
     const shows = after?.phase === 'standings' || after?.phase === 'podium';
     this.refresh();
-    if (shows && openPanel !== 'standings') this.ui.open('standings');
+    if (shows && (openPanel !== 'standings' || after.phase !== before?.phase)) this.ui.open('standings');
     if (!shows && openPanel === 'standings') this.ui.close();
     if (after && after.phase !== before?.phase) {
-      if (after.phase === 'podium') this.sounds.reward();
+      if (after.phase === 'podium') {
+        this.gardenSounds.clear();
+        this.sounds.reward();
+      }
       if (after.phase === 'playing' && this.room.round) this.ui.toast(`Spel ${after.game} van ${after.size}: ${modeName(this.room.round.mode)}`);
     }
     if (after?.phase === 'standings' && after.left <= 3 && after.left !== before?.left) this.sounds.tick();
@@ -432,6 +438,8 @@ export class Game {
 
   /** Laat zien en horen wat er bij Petryk veranderd is. */
   private petrykChanged(before: PetrykInfo | null, after: PetrykInfo | null): void {
+    // Bij het podium staat het kindje er niet.
+    if (this.podium.isOpen) return;
     // Het kindje kan verhuisd zijn. Moet de tuin nog gemaakt worden, dan gebeurt dat achter het laadscherm.
     if (after && !this.arriving) this.view.setMap(this.room.map);
     this.view.showPetryk(after?.leaf ?? null, (after?.callLeft ?? 0) > 0, after?.leaving);
@@ -542,6 +550,7 @@ export class Game {
   private enterMap(): void {
     const { map } = this.room;
     this.watching = null;
+    this.podium.end();
     this.gardenSounds.clear();
     this.view.clearAnimals();
     this.arriving = this.view.isIn(map) ? null : map;
@@ -574,6 +583,11 @@ export class Game {
     if (now - this.simulated >= STEP_MS) this.tick(now);
     if (this.arriving) return this.buildNext(this.arriving);
     const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
+    const names = this.podium.frame(this.room, this.ui.freeSpace, dt);
+    if (names) {
+      this.drawFrame(now, dt);
+      return this.ui.updateLabels(names);
+    }
     const poses = this.room.poses(now / 1000, alpha);
     const self = this.viewed(poses);
     if (!self) return;
@@ -589,10 +603,7 @@ export class Game {
     this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(self.speed, dt);
     this.view.showNearBowl(round ? null : this.nearby(self), dt);
-    this.view.render(dt);
-    if (this.loading.isOpen && this.loading.update(this.view.ready) && this.ui.openPanel) this.ui.focusPanel();
-    const fps = this.frameRate.frame(now);
-    if (fps !== null) this.ui.setFrameRate(fps);
+    this.drawFrame(now, dt);
 
     this.ui.updateLabels(this.labels(self));
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
@@ -606,6 +617,13 @@ export class Game {
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.gardenSounds.update(animals, self.id, ear, map, dt);
+  }
+
+  private drawFrame(now: number, dt: number): void {
+    this.view.render(dt);
+    if (this.loading.isOpen && this.loading.update(this.view.ready) && this.ui.openPanel) this.ui.focusPanel();
+    const fps = this.frameRate.frame(now);
+    if (fps !== null) this.ui.setFrameRate(fps);
   }
 
   private labels(self: Pose): Map<string, Label> {

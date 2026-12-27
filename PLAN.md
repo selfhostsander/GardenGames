@@ -323,12 +323,20 @@ Eindigt een spel zonder winnaar, of winnen de AI-dieren, dan worden de spelers o
 **Tussen de spellen**
 - Eerst zie je 7 seconden de uitslag van het spel zelf, bijvoorbeeld wie welk dier was.
 - Daarna staat 12 seconden de tussenstand in beeld: de punten die erbij komen, het totaal, wie er stijgt of daalt en welk spel volgt. Dat begint dan vanzelf, zonder terug te gaan naar de lobby.
-- Na het laatste spel komt er een erepodium met de top 3 en de hele eindstand. Na 30 seconden gaat iedereen vanzelf terug naar de lobby; de host kan dat na 5 seconden ook zelf doen. Het gekozen toernooi blijft staan.
+- Na het laatste spel is er feest in de tuin waar je net speelde. Bij Hide & seek is dat buiten, achter het huis.
+  - Er staat een houten podium met drie treden: goud, zilver en brons. De top 3 staat erop met hun eigen dier en hun naam. Ze dansen, doen hun kunstje en draaien rondjes. Wie een plaats deelt, staat samen op een trede. Met 2 spelers blijft trede 3 leeg.
+  - De andere spelers springen en draaien eromheen, elk in hun eigen tempo. AI-dieren vullen het publiek aan tot 12, dus ook met 2 spelers is het gezellig.
+  - Aan het podium hangen trossen ballonnen en er stijgen er steeds een paar op. Het regent confetti, en achter het podium spat gekleurd vuurwerk open met een zachte plof en geknetter. Er zit altijd minstens 0,7 seconde tussen twee vuurpijlen, zodat het nooit snel flitst.
+  - De camera zwaait heel langzaam heen en weer. Je bestuurt je dier dan niet. Het paneel met de eindstand staat aan de rand: rechts, of onderaan op een staande telefoon.
+  - Wie in zijn systeem heeft ingesteld dat hij weinig beweging wil, krijgt een stilstaande camera, rustige dieren en maar af en toe een vuurpijl.
+  - Iedereen ziet hetzelfde feest. Wie tijdens het feest weggaat, blijft met naam en dier op zijn plaats staan.
+  - Elke tuin heeft een vaste, vlakke en vrije plek voor het podium. Een nieuwe tuin hoeft alleen die plek op te geven.
+- Na 30 seconden gaat iedereen vanzelf terug naar de lobby; de host kan dat na 5 seconden ook zelf doen. Het gekozen toernooi blijft staan.
 - Is de eindstand gelijk, dan wint wie de meeste spellen won. Is dat ook gelijk, dan winnen ze samen.
 
 **Komen en gaan**
 - Wie later binnenkomt, kijkt mee en speelt vanaf het volgende spel mee, met 0 punten. Wie tijdens het laatste spel binnenkomt, komt niet meer in de stand. Wie wegviel en terugkomt, begint ook weer met 0 punten.
-- Wie weggaat, verdwijnt uit de stand. Op het erepodium verandert er niets meer. Is er nog één speler over, dan stopt het toernooi.
+- Wie weggaat, verdwijnt uit de stand. Op het podium verandert er niets meer. Is er nog één speler over, dan stopt het toernooi.
 - De host kan het toernooi tussendoor stoppen. Valt de host weg, dan is het toernooi voorbij.
 
 ## Stamina bij het rennen

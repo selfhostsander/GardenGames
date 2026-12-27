@@ -5,6 +5,7 @@ import { falcon } from '../maps/falcon';
 import { garden, layout } from '../maps/garden';
 import { hideHouse } from '../maps/hideHouse';
 import { orchard, petrykOrchard } from '../maps/orchard';
+import { roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
@@ -18,6 +19,7 @@ import { recipes, type SurfaceName } from '../render/surfaces';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import type { Emote } from '../sim/emotes';
 import { groundHeight } from '../sim/pigeon';
+import { Ceremony } from '../sim/podium';
 import { GREEN } from './groen';
 
 type Place = readonly [x: number, y: number, z: number];
@@ -56,6 +58,8 @@ interface Shot {
   inGarden?: boolean;
   /** Zoveel seconden na het begin van een beweging staat het beeld stil. */
   freeze?: number;
+  /** Het podium na een toernooi. Zoveel seconden na het begin, met deze plaatsen. */
+  party?: { time: number; places: readonly (1 | 2 | 3 | 4 | 5 | 6 | 7 | 8)[] };
 }
 
 /** Zoveel seconden bewegen de dieren voordat de foto gemaakt wordt. */
@@ -410,6 +414,14 @@ export const SHOTS: Record<string, Shot> = {
   'konijn-sla': closeUp('rabbit-brown', Math.PI - 0.6, { doing: () => ({ carries: true }) }),
 };
 
+/** Het podium in elke rondetuin. `--vraag "tijd=12&vrij=0,0,1,0.6"` kiest een ander moment, en het deel van het beeld waar geen paneel staat. Met `plaats=x,z,graden` probeer je een andere plek uit. */
+for (const map of Object.values<GameMap>(roundMaps)) {
+  const name = map === petrykOrchard ? 'petryk' : map.id;
+  SHOTS[`podium-${name}`] = { map, animals: [], party: { time: 9.3, places: [1, 2, 3, 4, 5] } };
+  SHOTS[`podium-${name}-samen`] = { map, animals: [], party: { time: 9.3, places: [1, 2, 2, 4] } };
+}
+const NAMED = ['pigeon', 'rabbit-dutch', 'frog', 'rooster', 'hedgehog', 'rabbit-lop', 'chicken-white', 'chicken-black'] as const;
+
 /**
  * Eén oppervlak op een vloer, een muur, een bol, een balk en een paal. Alles op ware grootte.
  * Met een tint bekijken kan ook: `npm run foto -- --vraag tint=5a875e oppervlak-keramiek`.
@@ -453,6 +465,7 @@ for (const name of Object.keys(recipes) as SurfaceName[]) {
 
 for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, animals: [], ...shot };
 
+const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
 const camera = view['camera'] as THREE.PerspectiveCamera;
@@ -467,6 +480,13 @@ let passed = 0;
 /** Eén beeld van deze plek. */
 function draw(shot: Shot, dt: number, time: number, acts = false): void {
   passed += dt;
+  if (shot.party) {
+    const [left, top, right, bottom] = (query.get('vrij') ?? '0,0,1,1').split(',').map(Number) as [number, number, number, number];
+    const { clientWidth: w, clientHeight: h } = canvas;
+    view.showPodium(passed, { left: left * w, top: top * h, right: right * w, bottom: bottom * h }, dt);
+    view.render(dt, true);
+    return;
+  }
   const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {}, doing }, id): AnimalView => {
     const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map);
     const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, attacks: 0, emotes: 0, head: act.head, carries: act.carries };
@@ -519,6 +539,8 @@ const api = {
     view.clearAnimals();
     if (shot.calls !== undefined) view.showPetryk(shot.leaf ?? null, shot.calls);
     passed = 0;
+    view.endPodium();
+    if (shot.party) return this.celebrate(shot, shot.party);
     view.setShedDoor(shot.open === true);
     view['roundGarden']?.update(1);
     stage?.removeFromParent();
@@ -538,6 +560,20 @@ const api = {
     }
     if (shot.freeze) for (let t = 0; t < shot.freeze; t += 1 / 60) draw(shot, 1 / 60, 1 / 60, true);
     shown = shot;
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  },
+  /** Speelt het feest na tot het gevraagde moment. */
+  async celebrate(shot: Shot, { time, places }: NonNullable<Shot['party']>): Promise<void> {
+    view.garden.root.visible = shot.map === hideHouse;
+    const [x, z, degrees] = query.get('plaats')?.split(',').map(Number) ?? [];
+    const spot = x === undefined ? shot.map.podium! : { x, z: z!, yaw: (degrees! * Math.PI) / 180 };
+    view.preparePodium(new Ceremony(shot.map, spot, places.map((place, player) => ({ player, place })), (player) => ({ name: '', animal: NAMED[player]! })));
+    await document.fonts.ready;
+    draw(shot, 0, 0);
+    bakeAll();
+    const until = Number(query.get('tijd') ?? time);
+    while (passed < until) draw(shot, 1 / 30, 0);
+    shown = query.has('speel') ? shot : null;
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   },
   /** Zoveel milliseconden kost één beeld, met wachten tot de videokaart klaar is. */

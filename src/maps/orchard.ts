@@ -116,6 +116,7 @@ const colliders: Collider[] = [
 const base = {
   id: 'orchard',
   bounds: { minX: lawn.minX, maxX: lawn.maxX, minZ: shed.minZ, maxZ: lawn.maxZ },
+  podium: { x: -3, z: -3.75, yaw: (-3 * Math.PI) / 4 },
   terrain,
   interactables: [],
   spawn: { x: 0, z: 0, radius: 1, yaw: 0 },

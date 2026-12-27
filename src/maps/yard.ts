@@ -36,7 +36,10 @@ const buildings: Collider[] = [
 
 const colliders: Collider[] = [...buildings, ...yardThings.flatMap((thing) => collidersOf(thing, terrain(thing.x, thing.z)))];
 
-const base = { id: 'yard', bounds, terrain, interactables: [], spawn: { x: 0, z: 0, radius: 1, yaw: 0 } };
+const base = {
+  id: 'yard', bounds, terrain, interactables: [], spawn: { x: 0, z: 0, radius: 1, yaw: 0 },
+  podium: { x: 0.75, z: 2, yaw: (-3 * Math.PI) / 4 },
+};
 
 /** De schuurtjestuin. Elke ronde begint in de lange schuur naast het huis. */
 export const yard: RoundMap = {
