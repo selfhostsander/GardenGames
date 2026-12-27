@@ -11,6 +11,7 @@ import { crowdAt } from './animals/closeUp';
 import { plumageMaterial } from './animals/plumage';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
 import { createChild, type ChildView } from './child';
+import type { DollView } from './doll';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { buildGarden, type GardenView } from './garden';
@@ -35,6 +36,7 @@ import { SandSpray } from './sandSpray';
 import { drawsFloats } from './sky';
 import { Sharpness } from './sharpness';
 import { MOST_FEET, WORLD } from './surface';
+import { buildWheat } from './wheat';
 import { buildYard } from './yard';
 
 const FIELD_OF_VIEW = 62;
@@ -90,10 +92,13 @@ interface RoundGarden {
   root: THREE.Group;
   setDoor(open: boolean): void;
   update(dt: number): void;
+  /** Alleen in de Tarwetuin: het meisje bij de boom, en de klok aan de muur. */
+  girl?: DollView;
+  setClock?(text: string): void;
 }
 
 /** Hoe je de tuin van een ronde bouwt, op het id van de map. Alle andere maps gebruiken de lobbytuin. */
-const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFalcon } satisfies Record<string, () => RoundGarden>;
+const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFalcon, wheat: buildWheat } satisfies Record<string, () => RoundGarden>;
 const isRoundGarden = (id: string): id is keyof typeof ROUND_GARDENS => id in ROUND_GARDENS;
 
 /** Zonder `kind` is het een duif. */
@@ -319,6 +324,17 @@ export class SceneView {
 
   setShedDoor(open: boolean): void {
     this.roundGarden?.setDoor(open);
+  }
+
+  /** `turned` is 0 met haar gezicht naar de boom en 1 naar de spelers. `glow` is hoe fel haar ogen branden, van 0 tot 1. */
+  setGirl(turned: number, glow: number): void {
+    this.roundGarden?.girl?.turn(turned);
+    this.roundGarden?.girl?.glow(glow);
+  }
+
+  /** Zet een tijd op de klok aan de achterwand, zoals `1:30`. */
+  setWallClock(text: string): void {
+    this.roundGarden?.setClock?.(text);
   }
 
   /**

@@ -2,6 +2,7 @@
 // of alle foto's tegelijk maken met `npm run foto`. Deze pagina zit niet in de versie voor spelers.
 import * as THREE from 'three';
 import { falcon } from '../maps/falcon';
+import { wheat } from '../maps/wheat';
 import { garden, layout } from '../maps/garden';
 import { hideHouse } from '../maps/hideHouse';
 import { orchard, petrykOrchard } from '../maps/orchard';
@@ -69,6 +70,12 @@ const animal = (kind: AnimalKind, x: number, z: number, yaw: number, speed = 0):
 const crowd = (spots: readonly (readonly [number, number, number])[]) => {
   const kinds: readonly AnimalKind[] = ['rabbit-brown', 'chicken-white', 'hedgehog', 'rooster', 'frog', 'rabbit-dutch', 'chicken-brown', 'pigeon', 'rabbit-lop', 'chicken-black', 'rabbit-white'];
   return spots.map(([x, z, yaw], i) => animal(kinds[i % kinds.length]!, x, z, yaw, i % 3 === 0 ? 0.6 : 0));
+};
+/** Alle vijftien naast elkaar op de startplek van de Tarwetuin. De eerste staat in het midden. */
+const wheatRow = (): Spot[] => {
+  const { slots, yaw } = wheat.start;
+  const others = crowd(slots.filter((_, i) => i !== 7).map(({ x, z }) => [x, z, yaw] as const));
+  return [animal('rooster', slots[7]!.x, slots[7]!.z, yaw), ...others.map((spot) => ({ ...spot, speed: 0 }))];
 };
 /** Een muurtje op het gazon met allerlei ramen, met de voorkant naar de zon of ervan af. */
 function windows(turn: number): THREE.Object3D {
@@ -302,6 +309,18 @@ export const SHOTS: Record<string, Shot> = {
   'schuurtjes-hoek': { map: yard, from: [5.2, 1.4, 3.9], to: [-3, 1, 4.9], animals: crowd([[2.2, 5.4, 0.6], [2.7, 3.6, 2.4]]) },
   'schuurtjes-gangetje': { map: yard, from: [8.5, 0.5, 0.05], to: [8.62, 0.62, -5], animals: crowd([[8.6, -1.2, 0.4]]) },
   'schuurtjes-ton': { map: yard, from: [8.3, 1.62, 6.3], to: [-4, 0.9, 1.4], animals: [] },
+  'tarwe-start': { map: wheat, follow: { pitch: 0.1, side: 1 }, animals: wheatRow() },
+  'tarwe-baan': { map: wheat, follow: { pitch: 0.12, side: 1 }, open: true, animals: [animal('pigeon', 8, 1, Math.PI / 2, 1.7), ...crowd([[3, -3, 1.4], [5, 4.5, 1.7], [-2, 1.8, 1.5], [1, -6, 1.6], [6, -1.4, 1.6]])] },
+  'tarwe-meisje': { map: wheat, from: [-27.2, 1.5, 2.2], to: [-34, 2.75, -0.5], view: 56, animals: [] },
+  'tarwe-omgedraaid': { map: wheat, from: [-23.6, 0.75, 0.9], to: [-33.4, 2.25, -0.1], view: 46, animals: crowd([[-27.4, -1.5, 1.57], [-28.2, 0.9, 1.5], [-26.8, 2.2, 1.6], [-28.8, -0.5, 1.5]]), happens: (view) => view.setGirl(1, 1) },
+  'tarwe-gezicht': { map: wheat, from: [-29.9, 2.9, 0.7], to: [-33.2, 3.15, 0], view: 34, animals: [], happens: (view) => view.setGirl(1, 0) },
+  'tarwe-halverwege': { map: wheat, from: [-27.4, 1.3, -1.6], to: [-33.4, 2.4, 0], view: 48, animals: [], happens: (view) => view.setGirl(0.5, 0.3) },
+  'tarwe-boven': { map: wheat, from: [27, 25, 0.01], to: [-6, 0, 0], view: 58, animals: wheatRow() },
+  'tarwe-kant': { map: wheat, from: [6, 0.8, 5], to: [-1, 1.7, -12], animals: crowd([[2.5, -1.5, 0.6]]) },
+  'tarwe-huisje': { map: wheat, from: [-30.5, 1.2, -3.2], to: [-38.5, 1.7, -7], view: 60, animals: [] },
+  'tarwe-graan': { map: wheat, from: [-12, 0.55, -7], to: [-13.2, 0.75, -10], view: 55, animals: [] },
+  'tarwe-achter': { map: wheat, from: [24, 0.9, 2], to: [37, 1.8, -1], animals: wheatRow() },
+  'tarwe-podium': { map: wheat, animals: [], party: { time: 9.3, places: [1, 2, 3, 4, 5] } },
   'valk-patio': { map: falcon, follow: { pitch: 0.15, side: 1 }, animals: [animal('rooster', 0.6, 2.3, 0.05), ...crowd([[0.2, 0.7, 0.6], [1.3, 0.2, 1.4], [0.6, -1.6, 2.6]])] },
   'valk-gazon': { map: falcon, from: [1.6, 0.8, 4.2], to: [-5.2, 0.7, 5.8], animals: crowd([[-1, 5, 0.6], [-2.6, 4.2, 2.4], [-0.2, 5.9, 1.2]]) },
   'valk-strook': { map: falcon, from: [-7.4, 0.8, 4.4], to: [-7.6, 0.7, -5], animals: crowd([[-7, 1.2, 0.6], [-8, -0.8, 2.4]]) },
