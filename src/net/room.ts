@@ -4,6 +4,7 @@ import type { GameMap } from '../maps/types';
 import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
 import { NO_BODY } from '../sim/round';
+import type { TournamentInfo } from '../sim/tournament';
 import type { Stamina } from '../sim/stamina';
 import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
@@ -50,6 +51,8 @@ export interface Room {
   readonly lobby: LobbyState;
   /** De ronde die bezig is, of null als je in de tuin bent. */
   readonly round: RoundInfo | null;
+  /** Het toernooi dat bezig is, of null. */
+  readonly tournament: TournamentInfo | null;
   /** Waar je nu rondloopt: de tuin of de map van de ronde. */
   readonly map: GameMap;
   /** Waar de kop van je eigen dier na de laatste stap heen wijst. */
@@ -66,6 +69,8 @@ export interface Room {
   setAnimal(animal: AnimalKind): void;
   /** Kies de gamemode. Alleen de host kan dat, en niet tijdens een ronde. */
   setMode(mode: GameMode): void;
+  /** Kies een toernooi met deze spellen. Ook dat kan alleen de host. */
+  setTournament(games: readonly GameMode[]): void;
   /** Stopt de ronde en brengt iedereen terug naar de tuin. Alleen de host kan dat. */
   backToGarden(): void;
   /** Sluit de tuin of verlaat hem. `closing` is waar als de pagina dichtgaat of ververst. */

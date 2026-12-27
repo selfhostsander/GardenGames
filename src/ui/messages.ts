@@ -31,6 +31,9 @@ export function tripProblem(problem: JoinProblem, { kind, host }: Trip): string 
   return problems[problem];
 }
 
+/** "jij, Sander en Thomas" */
+export const together = (names: readonly string[]) => `${names.slice(0, -1).join(', ')} en ${names.at(-1)}`;
+
 export const SEARCHING = { title: 'Op zoek naar een open tuin…', note: 'Je vliegt er zo vanzelf heen.' };
 
 /** Wat er in beeld staat zolang je onderweg bent. */

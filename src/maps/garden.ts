@@ -53,6 +53,7 @@ export const garden: GameMap = {
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 0.7 },
     ...MODES.map(({ mode }) => ({ id: mode, ...bowls[mode] })),
+    { id: 'tournament', ...bowls.tournament },
     { id: 'animal', ...bowls.animal },
     { id: 'settings', ...bowls.settings },
     { id: 'start', ...bowls.start },

@@ -37,6 +37,7 @@ import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './si
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { TAG_WAIT, type TagInfo } from './sim/tag';
+import type { TournamentInfo } from './sim/tournament';
 import { gardenVictim } from './sim/visitors';
 import { browserStore } from './storage';
 import { startTicker } from './ticker';
@@ -46,6 +47,7 @@ import { FullScreen } from './ui/fullScreen';
 import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { tagLabel, tagNews } from './ui/tagHud';
+import { tournamentName } from './ui/tournament';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
@@ -107,6 +109,7 @@ export class Game {
   private room: Room;
   private lastLobby: LobbyState;
   private lastRound: RoundInfo | null = null;
+  private lastTournament: TournamentInfo | null = null;
   /** Het dier dat je volgt als je eruit ligt. */
   private watching: number | null = null;
   /** Hoe vaak je in deze tuin al opnieuw begonnen bent. */
@@ -189,6 +192,7 @@ export class Game {
         this.refresh();
       },
       backToGarden: () => this.room.backToGarden(),
+      setTournament: (games) => this.room.setTournament(games),
       changeSettings: (change) => this.changeSettings(change),
       reload: () => this.reload(),
       animalPortraits: () => {
@@ -319,6 +323,7 @@ export class Game {
     this.lookForCompany(now);
     if (this.room.round !== this.lastRound) this.roundChanged();
     if (this.room.lobby !== this.lastLobby) this.lobbyChanged();
+    if (this.room.tournament !== this.lastTournament) this.tournamentChanged();
   }
 
   /** Alleen wie zelf zijn dier bestuurt, kan een emote kiezen. */
@@ -343,7 +348,7 @@ export class Game {
     for (const player of after.players) {
       const old = before.players.find((p) => p.id === player.id);
       if (!old && player.watching) {
-        const practises = this.room.isHost && participants(after).length === 1 && after.mode !== 'tag';
+        const practises = this.room.isHost && participants(after).length === 1 && after.mode !== 'tag' && !after.tournament;
         this.ui.toast(`${player.name} kijkt mee${practises ? '. Stop je oefenronde in het menu, dan kunnen jullie samen spelen.' : ' en speelt de volgende ronde mee'}`);
       } else if (!old) {
         this.ui.toast(`${player.name} landt in de tuin`);
@@ -359,19 +364,41 @@ export class Game {
       this.ui.toast(`${player.name} is weggevlogen`);
       this.gardenSounds.gone(player.id);
     }
-    if (after.mode !== before.mode) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`);
+    if (after.tournament?.join() !== before.tournament?.join() && after.tournament) this.ui.toast(`${tournamentName(after.tournament)}. Iedereen moet opnieuw klaar zijn.`);
+    else if (after.mode !== before.mode || (before.tournament && !after.tournament)) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`);
     if (after.phase === 'countdown' && after.countdown !== before.countdown) this.sounds.tick();
     this.refresh();
   }
 
+  /** Tussen twee spellen van een toernooi staat de stand in beeld. */
+  private tournamentChanged(): void {
+    const before = this.lastTournament;
+    const after = (this.lastTournament = this.room.tournament);
+    const { openPanel } = this.ui;
+    const shows = after?.phase === 'standings' || after?.phase === 'podium';
+    this.refresh();
+    if (shows && openPanel !== 'standings') this.ui.open('standings');
+    if (!shows && openPanel === 'standings') this.ui.close();
+    if (after && after.phase !== before?.phase) {
+      if (after.phase === 'podium') this.sounds.reward();
+      if (after.phase === 'playing' && this.room.round) this.ui.toast(`Spel ${after.game} van ${after.size}: ${modeName(this.room.round.mode)}`);
+    }
+    if (after?.phase === 'standings' && after.left <= 3 && after.left !== before?.left) this.sounds.tick();
+    if (!after && before && before.phase !== 'podium') {
+      this.ui.toast(this.room.lobby.players.length === 1 ? 'Je bent nog alleen, dus het toernooi is gestopt.' : 'Het toernooi is gestopt.');
+    }
+  }
+
   private roundChanged(): void {
-    const last = this.lastRound;
+    // In een toernooi volgt er meteen een ander spel. Dan telt het vorige niet meer.
+    const last = this.lastRound?.mode === this.room.round?.mode ? this.lastRound : null;
+    const isOther = this.lastRound?.mode !== this.room.round?.mode;
     const after = (this.lastRound = this.room.round);
     const { selfId } = this.room;
     const spectates = isSpectator(after);
     // Wie midden in een ronde binnenkomt, hoort niet alsnog alles wat er al gebeurd is.
     const before = last ?? (spectates ? after : null);
-    if (!last !== !after) this.enterMap();
+    if (isOther) this.enterMap();
     this.view.setShedDoor(after?.phase === 'leaving');
     if (after && after.phase !== before?.phase) {
       if (after.phase === 'shed' || after.phase === 'hiding') this.ui.close();
@@ -399,7 +426,7 @@ export class Game {
       this.sounds.fall();
     }
     this.refresh();
-    if (after?.phase === 'over' && last?.phase !== 'over') this.ui.open('over');
+    if (after?.phase === 'over' && last?.phase !== 'over' && this.ui.openPanel !== 'standings') this.ui.open('over');
     if (!after && this.ui.openPanel === 'over') this.ui.close();
   }
 
@@ -667,7 +694,7 @@ export class Game {
     const near = self ? this.nearby(self) : null;
     // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
     if (self && near && this.attacks(self)) return;
-    if (this.travel.trip && (near === 'start' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');
+    if (this.travel.trip && (near === 'start' || near === 'tournament' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');
     else if (near === 'start') this.toggleReady();
     else if (isGameMode(near)) this.useModeBowl(near);
     else if (near) this.ui.open(near);
@@ -687,12 +714,12 @@ export class Game {
 
   /** De voerbak van een gamemode: de host kiest die meteen. Een gast, of wie hem al koos, ziet de regels. */
   private useModeBowl(mode: GameMode): void {
-    if (this.room instanceof HostRoom && this.room.lobby.mode !== mode) this.room.setMode(mode);
+    if (this.room instanceof HostRoom && (this.room.lobby.mode !== mode || this.room.lobby.tournament)) this.room.setMode(mode);
     else this.ui.showRules(mode);
   }
 
   private toggleReady(): void {
-    if (needsPlayers(this.room.lobby)) return this.ui.toast('Tikkertje speel je met minstens 2 spelers. Nodig iemand uit bij het bord, of kies een andere gamemode.');
+    if (needsPlayers(this.room.lobby)) return this.ui.toast(`${this.room.lobby.tournament ? 'Een toernooi' : 'Tikkertje'} speel je met minstens 2 spelers. Nodig iemand uit bij het bord, of kies een andere gamemode.`);
     const self = this.room.lobby.players.find((p) => p.id === this.room.selfId);
     if (self) this.room.setReady(!self.ready);
   }
@@ -906,6 +933,7 @@ export class Game {
     this.visitCode = visitCode;
     this.lastLobby = room.lobby;
     this.lastRound = null;
+    this.lastTournament = null;
     if (room.round) return this.roundChanged();
     this.enterMap();
     this.refresh();
@@ -955,12 +983,12 @@ export class Game {
   // --- Teksten bijwerken ---
 
   private uiState(): UiState {
-    const { lobby, selfId, isHost, round } = this.room;
+    const { lobby, selfId, isHost, round, tournament } = this.room;
     const { status, own } = this.network;
     const { trip } = this.travel;
     const ownCode = status === 'online' ? own.code : null;
     return {
-      lobby, selfId, isHost: isHost && !trip, round, code: trip ? trip.code : isHost ? ownCode : this.visitCode, status,
+      lobby, selfId, isHost: isHost && !trip, round, tournament, code: trip ? trip.code : isHost ? ownCode : this.visitCode, status,
       temporary: own.temporary, trip, friends: this.friendWatch.rows, gardens: this.gardenWatch.found,
       open: !this.entrance ? 'closed' : this.entrance.status === 'online' ? 'open' : 'opening', openCode: this.entrance?.code ?? null,
       searching: this.search !== null && !this.wantsCompany, settings: this.settings,
@@ -970,7 +998,7 @@ export class Game {
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
-    const { sign, modeBowls, startBowl } = this.view.garden;
+    const { sign, modeBowls, tournamentBowl, startBowl } = this.view.garden;
     sign.write(
       [
         { text: 'KAMERCODE', size: 0.13 },
@@ -978,10 +1006,13 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${hostName(state)}`, size: 0.11 }]),
       ],
     );
+    const { mode: chosen, tournament } = state.lobby;
     for (const { mode, name } of MODES) {
-      const hint = state.lobby.mode === mode ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest';
+      const hint = chosen === mode && !tournament ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest';
       modeBowls[mode].write([{ text: name, size: 0.3 }, { text: hint, size: 0.225 }]);
     }
+    const cup = tournament ? `gekozen: ${tournament.length} spellen` : state.isHost ? 'pik om te kiezen' : 'de host kiest';
+    tournamentBowl.write([{ text: 'Toernooi', size: 0.33 }, { text: cup, size: 0.225 }]);
     startBowl.write([{ text: 'Start', size: 0.38 }, { text: startBowlText(state.lobby), size: 0.225 }]);
   }
 }
