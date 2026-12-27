@@ -113,7 +113,7 @@ describe('het beeld van de Tarwetuin', () => {
       expect(findGaps(view.girl.root, wheat).join('\n')).toBe('');
     }
     view.girl.turn(0);
-    expect(girl.r).toBeLessThan(1);
+    expect(girl.r).toBeLessThan(1.6);
   }, 60000);
 
   it('laat het starthek in de grond zakken en weer opkomen', () => {

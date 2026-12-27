@@ -62,7 +62,8 @@ export class Daylight {
   }
 
   /** Legt de schaduwkaart strak om de tuin, zodat er geen beeldpunt verloren gaat. */
-  cover({ bounds: { minX, maxX, minZ, maxZ } }: GameMap): void {
+  cover({ bounds: { minX, maxX, minZ, maxZ }, haze = 1 }: GameMap): void {
+    (this.scene.fog as THREE.FogExp2).density = HAZE * haze;
     const { sun } = this;
     const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
     sun.target.position.set(x, 0, z);

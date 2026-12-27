@@ -6,7 +6,7 @@ import { blend, cone, ellipsoid, profile, skinOf, type Field, type Region } from
 import { plain, surface } from './surface';
 
 /**
- * Het meisje van de Tarwetuin: een pop van bijna vier meter in een overgooier. Ze is gebeeldhouwd met de voeten op nul en
+ * Het meisje van de Tarwetuin: een pop van bijna vier meter, die in de tuin nog groter staat, in een overgooier. Ze is gebeeldhouwd met de voeten op nul en
  * kijkt net als de dieren naar -z. Romp en hoofd draaien los van elkaar, dus je ziet haar hoofd altijd het eerst komen.
  */
 export interface DollView {

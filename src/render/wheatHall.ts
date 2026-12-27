@@ -10,7 +10,7 @@ import { finish, plain, surface } from './surface';
 import { TextBoard, seededRandom } from './textures';
 
 /** Alles wat stilstaat in de Tarwetuin, behalve het graan en het meisje. */
-const { bounds, hall, corner, gate, doors, tree, house, towers, tower, clock, startLine, finishLine } = wheatLayout;
+const { bounds, hall, corner, gate, doors, girl, tree, house, towers, tower, clock, startLine, finishLine } = wheatLayout;
 const HALF_TURN = Math.PI / 2;
 const { lerp } = THREE.MathUtils;
 
@@ -278,7 +278,7 @@ function buildHouse(add: Add): void {
   for (const side of [-1, 1]) for (let i = 0; i < 3; i++) place(slab(0.13, 0.86, 0.035, 'up').rotateY((random() - 0.5) * 0.03).translate(0.85 + side * (0.52 + i * 0.135), 1.35, front + 0.02), green);
 }
 
-/** Een grote, dode boom met brede kronkelende takken. Alles onder de drie meter zit in zijn stam. */
+/** Een grote, dode boom met brede kronkelende takken. Alles onder de vijf meter zit in zijn stam. */
 function buildTree(add: Add): void {
   const random = seededRandom(1907);
   const between = (from: number, to: number) => lerp(from, to, random());
@@ -306,9 +306,10 @@ function buildTree(add: Add): void {
       // Elke tak kronkelt, en buigt aan het eind weer een beetje naar de lucht.
       dir.addScaledVector(bend, 0.32 * Math.sin((i / steps) * kink + level)).add(new THREE.Vector3(between(-0.2, 0.2), between(-0.12, 0.2), between(-0.2, 0.2))).normalize();
       const next = line.at(-1)!.clone().addScaledVector(dir, length / steps);
-      // Niet door het decor, en niet voor de klok langs.
-      next.x = THREE.MathUtils.clamp(next.x, hall.minX + 0.5 - tree.x, 3.4);
-      next.y = THREE.MathUtils.clamp(next.y, 3.5, 5.7 + 0.3 * Math.abs(next.z));
+      // Niet door het decor of haar hoofd, en niet voor de klok langs.
+      next.x = THREE.MathUtils.clamp(next.x, (hall.minX + 0.5 - tree.x) / tree.size, 3.4);
+      const isOverGirl = Math.hypot(next.x - (girl.x - tree.x) / tree.size, next.z) < 0.85;
+      next.y = THREE.MathUtils.clamp(next.y, isOverGirl ? 4.5 : 3.5, 4.6 + 1.2 * Math.max(0, Math.abs(next.z) - 2.4));
       line.push(next);
     }
     const end = thick * (level === deepest ? 0.25 : 0.5);
@@ -329,7 +330,7 @@ function buildTree(add: Add): void {
   const fork = trunk.at(-1)!;
   const mains = [[0.1, 0.62, 1], [0.05, 0.55, -1], [-0.7, 0.8, 0.55], [-0.5, 0.9, -0.75], [0.75, 0.75, 0.75], [0.7, 0.85, -0.7]];
   for (const [i, [x, y, z]] of mains.entries()) branch(fork.clone().add(new THREE.Vector3(x! * 0.1, -0.25 - (i % 3) * 0.12, z! * 0.1)), new THREE.Vector3(x, y, z), i < 2 ? 3.6 : 2.7, i < 2 ? 0.235 : 0.19, 1);
-  add(mergeGeometries(parts).translate(tree.x, 0, tree.z), bark, 'boom');
+  add(mergeGeometries(parts).scale(tree.size, tree.size, tree.size).translate(tree.x, 0, tree.z), bark, 'boom');
 }
 
 /** De klok hoog op de achterwand. Wat erop staat, verandert met `write`. */
