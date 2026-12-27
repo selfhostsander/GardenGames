@@ -93,7 +93,7 @@ describe('rennen', () => {
     for (const bowl of Object.values(layout.bowls)) {
       for (const x of [-0.3, -0.1, 0, 0.2]) {
         const { spot, way, front } = besideBowl(bowl);
-        const behind = spot(x, -1.1);
+        const behind = spot(x, -0.65);
         expect(front(walk(on(behind.x, behind.z), run(...way(1)), 1))).toBeLessThan(-0.31);
         // Springend kom je over de bak heen, tot tegen het bordje.
         const jumping = { ...run(...way(-1)), jump: true };

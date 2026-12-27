@@ -416,6 +416,6 @@ describe('berichten', () => {
     expect(phoneChip(lobby, { ...good, runners: [other, { ...own, state: 'safe', left: 0 }] }, 0)).toMatchObject({ icon: 'cup', text: '2e' });
     const out: LightInfo = { ...good, runners: [other, { ...own, state: 'out' }] };
     expect(phoneChip(lobby, out, 0)).toMatchObject({ icon: 'people', text: '0' });
-    expect(phoneRound(out, 0, () => 'Pim')!.watches).toBe(true);
+    expect(phoneRound(out, 0, () => 'Pim')).toMatchObject({ watches: true, sign: { text: 'Rood' }, call: null });
   });
 });

@@ -31,8 +31,10 @@ export class LightHud {
   readonly root = el('section', { className: 'petryk light', hidden: true });
   /** Een rode rand om het beeld bij rood licht, voor wie naar zijn dier kijkt. */
   readonly edge = el('div', { className: 'red-edge', hidden: true });
-  private readonly go = el('p', { className: 'lamp go' }, icon('run'), el('b', {}, 'Groen: rennen!'));
-  private readonly stop = el('p', { className: 'lamp stop' }, icon('hand'), el('b', {}, 'Rood: sta stil!'));
+  private readonly goText = el('b');
+  private readonly stopText = el('b');
+  private readonly go = el('p', { className: 'lamp go' }, icon('run'), this.goText);
+  private readonly stop = el('p', { className: 'lamp stop' }, icon('hand'), this.stopText);
   private readonly time = el('strong', { className: 'time' });
   private readonly line = el('span');
 
@@ -47,7 +49,11 @@ export class LightHud {
     const isRed = isPlaying && round.light === 'red';
     this.root.hidden = !isPlaying;
     const own = round && ownRunner(round);
-    this.edge.hidden = !isRed || own?.state !== 'running';
+    const runs = own?.state === 'running';
+    this.edge.hidden = !isRed || !runs;
+    // Wie binnen of af is, hoeft niets te doen.
+    setText(this.goText, runs ? 'Groen: rennen!' : 'Groen licht');
+    setText(this.stopText, runs ? 'Rood: sta stil!' : 'Rood licht');
     if (!round) return;
     this.go.hidden = isRed;
     this.stop.hidden = !isRed;
@@ -55,6 +61,6 @@ export class LightHud {
     this.time.classList.toggle('hurry', round.timeLeft <= 30);
     const place = own && placeOf(round, own);
     const running = round.runners.filter(({ state }) => state === 'running').length;
-    setText(this.line, place ? `Je bent ${place}e. Hier ben je veilig!` : own?.state === 'running' ? `Nog ${metres(own.left)}` : `Je kijkt mee. Nog ${running} op de baan`);
+    setText(this.line, place ? `Je bent ${place}e. Hier ben je veilig!` : own && runs ? `Nog ${metres(own.left)}` : `Je kijkt mee. Nog ${running} op de baan`);
   }
 }

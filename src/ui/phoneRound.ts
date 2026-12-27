@@ -107,10 +107,12 @@ function signs(round: RoundInfo, selfId: number, nameOf: NameOf): Pick<PhoneRoun
           : mine && wait ? call(`Tikken over ${wait}`, `Tikken kan over ${wait}`) : null,
       };
     }
-    case 'light':
-      return round.light === 'red'
-        ? { sign: { icon: 'hand', text: 'Rood', label: 'Rood licht', look: 'bad' }, call: { icon: 'hand', text: 'Sta stil!', label: 'Rood licht: sta stil!' } }
-        : { sign: { icon: 'run', text: 'Groen', label: 'Groen licht: rennen!', look: 'good' }, call: null };
+    case 'light': {
+      if (round.light === 'green') return { sign: { icon: 'run', text: 'Groen', label: 'Groen licht', look: 'good' }, call: null };
+      // Wie binnen of af is, hoeft niet stil te staan.
+      const runs = ownRunner(round)?.state === 'running';
+      return { sign: { icon: 'hand', text: 'Rood', label: 'Rood licht', look: 'bad' }, call: runs ? { icon: 'hand', text: 'Sta stil!', label: 'Rood licht: sta stil!' } : null };
+    }
     case 'hide': {
       const { phase, seeker, hidden, caught, outside } = round;
       const seeks = seeker === selfId;
