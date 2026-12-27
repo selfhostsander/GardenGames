@@ -3,6 +3,11 @@ import { el, setText } from './dom';
 
 /** Het balkje dat laat zien hoe lang jij nog kunt rennen. Van een ander zie je dit nooit. */
 export class StaminaBar {
+  /** Is het balkje vol of weg, dan hoeft een telefoon het niet te tonen. */
+  get isNeeded(): boolean {
+    return !this.root.hidden && !this.root.classList.contains('full');
+  }
+
   private readonly fill = el('div', { className: 'fill' });
   private readonly text = el('span');
   private readonly bar = el('div', { className: 'bar' }, this.fill, el('div', { className: 'mark' }));
@@ -22,6 +27,7 @@ export class StaminaBar {
     if (!stamina) return;
     const share = stamina.left / FULL;
     this.fill.style.transform = `scaleX(${share.toFixed(3)})`;
+    this.root.classList.toggle('full', share >= 1);
     this.root.classList.toggle('tired', stamina.tired);
     this.root.classList.toggle('low', !stamina.tired && share < TIRED_UNTIL / FULL);
     setText(this.text, stamina.tired ? 'Buiten adem: wacht tot het streepje' : 'Rennen');
