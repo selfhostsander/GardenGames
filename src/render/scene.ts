@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
+import { shootPodium, type Ceremony, type Frame } from '../sim/podium';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
@@ -25,6 +26,7 @@ import { KITCHEN } from './kitchen';
 import { createLeaf } from './leaf';
 import { Reflections } from './mirror';
 import { Motes } from './motes';
+import { PodiumView } from './podium';
 import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
@@ -135,6 +137,8 @@ export class SceneView {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly spray: SandSpray;
   private readonly motes = new Motes();
+  /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
+  private podium: { ceremony: Ceremony; view: PodiumView; before: GameMap | null } | null = null;
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
   /** Dieren die knipperen, en tot welk moment. */
@@ -466,6 +470,59 @@ export class SceneView {
     this.rig.jump(y);
   }
 
+  // --- Het podium na een toernooi ---
+
+  /** Wie liever weinig beweging ziet, heeft dat in zijn systeem ingesteld. */
+  get isCalm(): boolean {
+    return this.calm.matches;
+  }
+
+  /** Bouwt het podium alvast, onzichtbaar. De browser kan de shaders dan vertalen terwijl je nog naar de uitslag kijkt. */
+  preparePodium(ceremony: Ceremony): void {
+    this.endPodium();
+    const view = new PodiumView(ceremony, this.calm.matches);
+    this.podium = { ceremony, view, before: null };
+    this.scene.add(view.root);
+    const translate = () => void this.renderer.compileAsync(view.root, this.camera, this.scene);
+    if (this.post) this.post.within(translate);
+    else translate();
+    view.root.visible = false;
+  }
+
+  /** Laat het feest zien zoals het na zoveel seconden is. `free` is het deel van het beeld waar geen paneel overheen staat. */
+  showPodium(time: number, free: Frame['free'], dt: number): void {
+    const { podium, camera } = this;
+    if (!podium) return;
+    const { ceremony, view } = podium;
+    if (!podium.before) {
+      podium.before = this.map;
+      this.clearAnimals();
+      this.setMap(ceremony.map);
+      this.showPetryk(null, false);
+      view.root.visible = true;
+    }
+    const calm = this.calm.matches;
+    this.updateAnimals(ceremony.poses(time, calm), dt);
+    view.update(time, this.canvas.height * (this.post?.share ?? 1));
+    this.updateFieldOfView(0, dt);
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const { x, y, z, yaw, pitch } = shootPodium(ceremony, { width, height, tall: Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), free }, time, calm);
+    camera.position.set(x, y, z);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    this.lookAtCrowd(dt);
+  }
+
+  /** Ruimt het podium op. De tuin is daarna weer zoals hij was. */
+  endPodium(): void {
+    const { podium } = this;
+    if (!podium) return;
+    this.podium = null;
+    podium.view.dispose();
+    if (!podium.before) return;
+    this.clearAnimals();
+    this.setMap(podium.before);
+  }
+
   /** Hoeveel meter de camera achter je dier staat. */
   set cameraDistance(distance: number) {
     this.rig.wanted = distance;
@@ -479,8 +536,12 @@ export class SceneView {
     const { position } = this.camera;
     position.copy(this.rig.position);
     this.camera.rotation.set(this.rig.pitch, this.rig.yaw, 0, 'YXZ');
+    this.lookAtCrowd(dt);
+  }
 
-    crowdAt([...this.animals.values()].map(({ model: { root } }) => root.position.distanceTo(position)), dt);
+  /** Een dier dichtbij krijgt meer haren en veren. Dieren die net geraakt zijn, knipperen. */
+  private lookAtCrowd(dt: number): void {
+    crowdAt([...this.animals.values()].map(({ model: { root } }) => root.position.distanceTo(this.camera.position)), dt);
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;
       // Is het knipperen klaar, dan staat het dier er weer.

@@ -1,0 +1,39 @@
+/* De eindstand van een toernooi. Het paneel staat aan de rand, zodat je het podium in de tuin goed ziet. */
+.panel:has(.eindstand) { width: 330px; padding: 16px 18px; margin: auto 24px auto auto; max-height: calc(100dvh - 48px); }
+.panel:has(.eindstand)::backdrop { background: none; }
+.panel .eindstand h2 { font-size: 23px; }
+.eindstand h2:focus-visible { outline: none; }
+.eindstand .after { display: grid; gap: 10px; }
+.eindstand .after p { text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.final { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.final li { display: flex; align-items: baseline; gap: 8px; padding: 4px 8px; border-top: 2px solid var(--paper-dark); }
+.final b { min-width: 1.1em; }
+.final span { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
+.final strong { white-space: nowrap; }
+.final .self { background: #dde5cd; }
+
+/* Tijdens het feest hoort er van het laatste spel niets meer in beeld. */
+#ui.party > :not(.labels, .toasts, dialog) { display: none !important; }
+#ui.party > .toasts { left: 16px; right: auto; }
+.label.podium { white-space: pre; padding: 3px 11px; font-size: 18px; line-height: 1.25; text-align: center; }
+
+/* Staand staat het paneel onderaan. */
+@media (orientation: portrait) {
+  .panel:has(.eindstand) { width: min(430px, calc(100vw - 20px)); margin: auto auto 10px; padding: 12px 14px; max-height: 42dvh; }
+  .eindstand { gap: 8px !important; }
+  .panel .eindstand h2 { font-size: 21px; text-align: center; }
+  .eindstand .after { gap: 6px; }
+  .final.many { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(4, auto); column-gap: 10px; font-size: 14px; }
+  .label.podium { font-size: 15px; padding-inline: 8px; }
+}
+/* Een liggende telefoon is laag: smal paneel rechts, met alles dicht op elkaar. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .panel:has(.eindstand) { width: 270px; margin: auto 10px auto auto; padding: 10px 12px; max-height: calc(100dvh - 20px); }
+  .eindstand { gap: 6px !important; }
+  .panel .eindstand h2 { font-size: 18px; }
+  .eindstand .after { gap: 6px; }
+  .eindstand button { min-height: 44px; padding-block: 4px; font-size: 15px; }
+  .final { font-size: 14px; }
+  .final li { padding-block: 1px; }
+  .label.podium { font-size: 15px; padding-inline: 8px; }
+}

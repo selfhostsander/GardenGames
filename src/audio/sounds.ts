@@ -130,6 +130,24 @@ export class Sounds {
     this.noise(0.12, 260, 0.4, output, 0.48);
   }
 
+  /** De confetti bij het podium: een zachte plof met wat geritsel. */
+  confetti(): void {
+    for (const pan of [-0.6, 0.6]) {
+      const output = this.place({ gain: 1, pan });
+      this.tone(320, 110, 0.12, 0.13, 'triangle', 0, output);
+      this.noise(0.1, 900, 0.22, output);
+      for (let i = 0; i < 6; i++) this.noise(0.07, 2600 + Math.random() * 1800, 0.05, output, 0.12 + i * 0.09);
+    }
+  }
+
+  /** Een vuurpijl spat open: een doffe knal in de verte, en daarna zacht geknetter. */
+  firework(pan: number, size: number): void {
+    const output = this.place({ gain: 0.75, pan });
+    this.tone(130 / size, 48, 0.34, 0.2, 'sine', 0, output);
+    this.noise(0.26, 210, 0.42, output);
+    for (let i = 0; i < 9; i++) this.noise(0.03, 2400 + Math.random() * 2600, 0.035 + Math.random() * 0.03, output, 0.35 + i * 0.1 + Math.random() * 0.08);
+  }
+
   /** De schuurdeur gaat open. */
   door(): void {
     this.tone(150, 230, 0.5, 0.09, 'sawtooth');

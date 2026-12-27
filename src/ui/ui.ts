@@ -36,6 +36,7 @@ import { rules } from './rules';
 import { StaminaBar } from './staminaBar';
 import type { Stamina } from '../sim/stamina';
 import { TagHud, tagSeconds } from './tagHud';
+import { podiumPanel } from './podium';
 import { ImpostorClock, standingsPanel, tournamentPanel } from './tournament';
 import { pageVersion } from '../version';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
@@ -116,7 +117,7 @@ export interface Label {
   x: number;
   y: number;
   text: string;
-  look?: 'ready' | 'holder' | 'leaf' | 'bubble' | 'seeker' | 'ai';
+  look?: 'ready' | 'holder' | 'leaf' | 'bubble' | 'seeker' | 'ai' | 'podium';
   /** Hartjes achter de naam. */
   hearts?: string;
 }
@@ -302,6 +303,7 @@ export class Ui {
   update(state: UiState): void {
     this.state = state;
     const { lobby, round } = state;
+    this.root.classList.toggle('party', state.tournament?.phase === 'podium');
     setText(this.codeValue, state.code ?? '');
     setText(
       this.codeText,
@@ -362,6 +364,15 @@ export class Ui {
     const steers = isControlling(round, state.selfId);
     this.touch.update(round === null || steers || spectates || round.phase === 'playing', isWatching(round, state.selfId));
     this.current?.panel.update(state);
+  }
+
+  /** Het deel van het beeld waar geen menu overheen staat, in pixels. Voor de camera bij het podium. */
+  get freeSpace(): { left: number; top: number; right: number; bottom: number } {
+    const all = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    if (!this.dialog.open) return all;
+    const { left, top } = this.dialog.getBoundingClientRect();
+    if (left > innerWidth * 0.45) return { ...all, right: left };
+    return top > innerHeight * 0.4 ? { ...all, bottom: top } : all;
   }
 
   setPrompt(id: InteractableId | null): void {
@@ -467,7 +478,7 @@ export class Ui {
       case 'gardens': return this.gardensPanel();
       case 'guests': return this.guestsPanel();
       case 'tournament': return tournamentPanel(this.state, this.actions, () => this.close());
-      case 'standings': return standingsPanel(this.actions);
+      case 'standings': return this.state.tournament?.phase === 'podium' ? podiumPanel(this.actions) : standingsPanel(this.actions);
       case 'animal': return this.animalPanel();
       case 'settings': return this.settingsPanel();
       case 'home': return this.homePanel();

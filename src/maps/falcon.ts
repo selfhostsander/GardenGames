@@ -48,7 +48,10 @@ const buildings: Collider[] = [
 
 const colliders: Collider[] = [...buildings, ...falconThings.flatMap((thing) => collidersOf(thing, terrain(thing.x, thing.z)))];
 
-const base = { id: 'falcon', bounds, terrain, interactables: [], spawn: { x: 1.4, z: 4.4, radius: 1, yaw: 0 } };
+const base = {
+  id: 'falcon', bounds, terrain, interactables: [], spawn: { x: 1.4, z: 4.4, radius: 1, yaw: 0 },
+  podium: { x: -0.25, z: 4, yaw: (-2 * Math.PI) / 3 },
+};
 
 /** De Valkentuin. Elke ronde begint in de garage in de rechtervleugel. */
 export const falcon: RoundMap = {
