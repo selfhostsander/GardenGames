@@ -93,5 +93,10 @@ export interface RoundMap extends GameMap {
   };
 }
 
+/** Een baan met een finish. `home` is dezelfde tuin voor wie al binnen is: die kan de baan niet meer op. */
+export interface LightMap extends RoundMap {
+  race: { finish: number; home: GameMap };
+}
+
 export type HideMap = GameMap & Required<Pick<GameMap, 'hide' | 'podium'>>;
 export type PetrykMap = RoundMap & Required<Pick<GameMap, 'petryk'>>;

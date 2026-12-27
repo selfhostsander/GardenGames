@@ -1,6 +1,7 @@
 import { ARROW_AFTER, FIGHTERS, FIGHT_TIME, HEARTS, REFILL_PACE, SAFE_TIME, START_SAFE_TIME } from '../sim/freeForAll';
 import { HIDER_RUN_TIME, HIDE_TIME, OUTSIDE_TIME, PRACTICE_ANIMALS, SEEKER_RUN_TIME, SEEK_TIME } from '../sim/hide';
 import { ANGRY_TIME } from '../sim/impostor';
+import { COUNT_TIME, LIGHT_TIME, TRACK } from '../sim/light';
 import type { GameMode } from '../sim/modes';
 import { REFILL, RUN_TIME } from '../sim/stamina';
 import { CARRY_RUN_TIME, CALL_TIME, CHILD_POINTS, POINTS_PER_SECOND, ROUND_TIME } from '../sim/petryk';
@@ -51,6 +52,17 @@ export const rules: Record<GameMode, readonly string[]> = {
     `Na ${TAG_TIME / 60} minuten wint wie het kortst tikker was. Is dat gelijk, dan is het gelijkspel.`,
     'Je bent het dier dat je zelf gekozen hebt. Er doen geen AI-dieren mee.',
     'Je hebt minstens 2 spelers nodig, dus alleen oefenen kan niet.',
+  ],
+  light: [
+    `Ren ${TRACK} meter naar het meisje aan de overkant. Na ${COUNT_TIME} seconden aftellen zakt het hek.`,
+    'Groen licht: ze kijkt naar de boom en neuriet. Nu mag je rennen.',
+    'Rood licht: ze draait zich om en haar ogen lichten op. Sta meteen stil!',
+    'Beweeg je dan nog, dan ben je af. Lopen, springen, pikken en een emote tellen allemaal. Rondkijken mag.',
+    'Niemand weet hoelang het licht groen of rood blijft.',
+    'Wie als eerste over de streep is, wint. Over de streep ben je veilig, ook bij rood.',
+    `Rennen kan ${RUN_TIME} seconden achter elkaar; daarna moet je even op adem komen. Bij rood licht vult je balkje niet. Alleen jij ziet je balkje.`,
+    `Wie na ${LIGHT_TIME / 60} minuten nog op de baan is, is af.`,
+    `Je bent het dier dat je zelf gekozen hebt. AI-dieren rennen mee tot er ${ROUND_ANIMALS} dieren zijn. Ben je alleen? Dan is het een oefenronde.`,
   ],
   hide: [
     'Iedereen begint op het kleed. Eén speler is de zoeker. Wie dat is, wisselt elke ronde.',

@@ -10,6 +10,7 @@ export const PALETTE = {
   sage: '#5a875e',
   orange: '#c97a3a',
   burgundy: '#7a2e3e',
+  teal: '#2f7f7a',
 } as const;
 
 /** Voor borden en vlakken samen. Zolang het lettertype nog laadt, of voor tekens die er niet in zitten, neemt de browser het volgende. */

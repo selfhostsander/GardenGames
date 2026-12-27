@@ -8,7 +8,7 @@ import { NO_INPUT, PIGEON_RADIUS, resolveCollisions, spawnPigeon, stepPigeon } f
 import { bowlBoard } from '../src/maps/gardenThings';
 
 const { bowls, sign } = layout;
-type Bowl = { x: number; z: number; turn: number; reach: number; size?: number };
+type Bowl = { x: number; z: number; turn: number; reach: number; size?: number; lift?: number };
 const all = Object.entries<Bowl>(bowls);
 /** De gamemodes en het toernooi. */
 const modes = [...MODES.map(({ mode }): Bowl => bowls[mode]), bowls.tournament];
@@ -19,7 +19,7 @@ const beside = ({ x, z, turn, size = 1 }: Bowl, right: number, forward: number) 
   toWorld({ kind: 'box', x, z, turn, halfW: 0, halfD: 0, height: 0 }, right * size, forward * size);
 
 /** Punten verspreid over de voorkant van een bordje. */
-const boardOf = (bowl: Bowl) => [-0.3, 0, 0.3].flatMap((right) => [0.34, 0.5, 0.66].map((y) => ({ ...beside(bowl, right, bowlBoard.front + 0.02), y: y * (bowl.size ?? 1) })));
+const boardOf = (bowl: Bowl) => [-0.3, 0, 0.3].flatMap((right) => [0.34, 0.5, 0.66].map((y) => ({ ...beside(bowl, right, bowlBoard.front + 0.02), y: y * (bowl.size ?? 1) + (bowl.lift ?? 0) })));
 
 /** Waar de camera staat als je net op het kleed bent geland. */
 function cameraAt(index: number, side: number, yaw = garden.spawn.yaw) {

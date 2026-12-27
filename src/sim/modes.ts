@@ -2,6 +2,7 @@ import type { GameMap } from '../maps/types';
 import type { FreeForAllInfo } from './freeForAll';
 import type { HideInfo } from './hide';
 import type { ImpostorInfo } from './impostor';
+import type { LightInfo } from './light';
 import type { PetrykInfo } from './petryk';
 import type { PigeonInput } from './pigeon';
 import type { Body } from './round';
@@ -14,6 +15,7 @@ export const MODES = [
   { mode: 'hide', name: 'Hide & seek' },
   { mode: 'ffa', name: 'Free for All' },
   { mode: 'tag', name: 'Tikkertje' },
+  { mode: 'light', name: 'Red light, green light' },
 ] as const;
 
 export type GameMode = (typeof MODES)[number]['mode'];
@@ -28,7 +30,7 @@ export const modeName = (mode: GameMode): string => MODES.find((entry) => entry.
 export const minPlayers = (mode: GameMode): number => (mode === 'tag' ? 2 : 1);
 
 /** Wat één speler over de ronde mag weten. */
-export type RoundInfo = ImpostorInfo | PetrykInfo | HideInfo | FreeForAllInfo | TagInfo;
+export type RoundInfo = ImpostorInfo | PetrykInfo | HideInfo | FreeForAllInfo | TagInfo | LightInfo;
 
 /** Wat de host van de regels van elke gamemode nodig heeft. */
 export interface RoundGame {

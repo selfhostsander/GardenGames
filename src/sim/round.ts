@@ -22,8 +22,11 @@ export const FIRST_BODY = 1000;
 /** Het nummer van wie geen dier heeft en dus alleen meekijkt. */
 export const NO_BODY = 0;
 
-/** In 'hiding' verstoppen de spelers zich; dat komt alleen bij Hide & seek voor, en die heeft geen schuur. */
-export type RoundPhase = 'shed' | 'leaving' | 'hiding' | 'playing' | 'over';
+/**
+ * In 'hiding' verstoppen de spelers zich bij Hide & seek, en in 'counting' wachten ze bij Red light, green light achter het
+ * hek. Die twee hebben geen schuur.
+ */
+export type RoundPhase = 'shed' | 'leaving' | 'hiding' | 'counting' | 'playing' | 'over';
 
 /** Wat een speler in elke gamemode over de ronde weet. */
 export interface RoundBasics {

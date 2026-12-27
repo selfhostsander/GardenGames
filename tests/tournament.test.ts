@@ -6,6 +6,7 @@ import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, parseHostMessage } from '../src/net/protocol';
 import type { FreeForAllInfo } from '../src/sim/freeForAll';
 import type { HideInfo } from '../src/sim/hide';
+import type { LightInfo, RunnerState } from '../src/sim/light';
 import { ImpostorRound, type ImpostorInfo } from '../src/sim/impostor';
 import { Lobby, needsPlayers } from '../src/sim/lobby';
 import { MODES, type GameMode, type RoundGame, type RoundInfo } from '../src/sim/modes';
@@ -87,11 +88,24 @@ describe('elk spel naar punten', () => {
     expect(points(hide('left', [2]), [1, 2, 3])).toEqual({ 1: 5, 3: 5, 2: 2 });
   });
 
+  it('Red light, green light: eerst de volgorde over de finish, daarna wie het verst kwam', () => {
+    const light = (runners: [player: number | null, state: RunnerState, left: number][]): LightInfo => ({
+      mode: 'light', ...basics, countdown: 0, timeLeft: 0, light: 'red', changes: 9, winner: null, runners: runners.map(([player, state, left], i) => ({ body: 1000 + i, player, state, left })),
+    });
+    // Een AI-dier ertussen telt niet mee. Op dezelfde afstand deel je een plaats.
+    expect(points(light([[2, 'safe', 0], [null, 'safe', 0], [0, 'safe', 0], [3, 'out', 12.4], [1, 'out', 30]]))).toEqual({ 2: 5, 0: 3, 3: 2, 1: 1 });
+    expect(points(light([[null, 'safe', 0], [0, 'out', 12.4], [3, 'out', 12.4], [2, 'out', 20], [1, 'out', 60]]))).toEqual({ 0: 5, 3: 5, 2: 2, 1: 1 });
+    expect(points(light([[2, 'safe', 0], [3, 'out', 3], [1, 'out', 9]]), [1, 3])).toEqual({ 3: 5, 1: 3 });
+  });
+
   it('telt wie weg is niet meer mee', () => {
     expect(points(impostor([2, 0, 3]), [0, 1, 2])).toEqual({ 1: 5, 0: 3, 2: 2 });
     expect(points(tag([60, 10, 60, 50]), [0, 3])).toEqual({ 3: 5, 0: 3 });
   });
 });
+
+/** Een lang toernooi, met het nieuwste spel erbij. */
+const FIVE = ALL_GAMES.filter((mode) => mode !== 'petryk');
 
 describe('spellen kiezen', () => {
   const [a, b, c, d, e] = ALL_GAMES as [GameMode, GameMode, GameMode, GameMode, GameMode];
@@ -104,19 +118,20 @@ describe('spellen kiezen', () => {
     expect(pickGames(SHORT, [a, b, c, d])).toBeNull();
   });
 
-  it('neemt bij lang alle 5, wat je ook koos', () => {
-    expect(MODES).toHaveLength(LONG);
-    expect(mustChoose(LONG)).toBe(false);
-    expect(pickGames(LONG, [])).toEqual(ALL_GAMES);
-    expect(pickGames(LONG, [a])).toEqual(ALL_GAMES);
+  it('neemt ze allemaal als er precies genoeg zijn, wat je ook koos', () => {
+    const five = ALL_GAMES.slice(0, LONG);
+    expect(mustChoose(LONG, five)).toBe(false);
+    expect(pickGames(LONG, [], five)).toEqual(five);
+    expect(pickGames(LONG, [a], five)).toEqual(five);
   });
 
-  it('laat ook bij lang kiezen zodra er meer spellen zijn', () => {
-    const more = [...ALL_GAMES, 'race', 'licht'] as unknown as GameMode[];
-    expect(mustChoose(LONG, more)).toBe(true);
-    expect(pickGames(LONG, [], more)).toBeNull();
-    expect(pickGames(LONG, more, more)).toBeNull();
-    expect(pickGames(LONG, [more[6]!, a, b, c, more[5]!], more)).toEqual([a, b, c, 'race', 'licht']);
+  it('wil ook bij lang er precies 5, nu er meer spellen zijn', () => {
+    expect(MODES.length).toBeGreaterThan(LONG);
+    expect(mustChoose(LONG)).toBe(true);
+    expect(pickGames(LONG, [])).toBeNull();
+    expect(pickGames(LONG, [a, b, c, d])).toBeNull();
+    expect(pickGames(LONG, ALL_GAMES)).toBeNull();
+    expect(pickGames(LONG, ['light', e, a, c, b])).toEqual([a, b, c, e, 'light']);
   });
 
   it('neemt alleen een echte keuze aan', () => {
@@ -141,7 +156,7 @@ describe('toernooi in de lobby', () => {
 
   it('begint niet als je alleen bent', () => {
     const lobby = new Lobby(0, 'Thomas');
-    lobby.setTournament(ALL_GAMES);
+    lobby.setTournament(FIVE);
     expect(needsPlayers(lobby.state())).toBe(true);
     lobby.setReady(0, true);
     expect(lobby.state()).toMatchObject({ phase: 'garden', players: [{ ready: false }] });
@@ -165,14 +180,14 @@ describe('het verloop', () => {
     const orders = new Set<string>();
     const firsts = new Set<string>();
     for (let seed = 1; seed < 60; seed++) {
-      const cup = new Tournament(ALL_GAMES, [0, 1], seeded(seed));
+      const cup = new Tournament(FIVE, [0, 1], seeded(seed));
       const order = [cup.mode];
       while (order.length < LONG) {
         play(cup, { 0: 5, 1: 3 });
         expect(wait(cup, STANDINGS_TIME)).toEqual(['next']);
         order.push(cup.mode);
       }
-      expect([...order].sort()).toEqual([...ALL_GAMES].sort());
+      expect([...order].sort()).toEqual([...FIVE].sort());
       orders.add(order.join());
       firsts.add(order[0]!);
     }
@@ -325,7 +340,7 @@ describe('een heel toernooi', () => {
     const { host } = table;
     const guest = await table.enter('Gast');
     await table.enter('Nog een');
-    table.start(ALL_GAMES);
+    table.start(FIVE);
     const played: GameMode[] = [];
     let total = 0;
     for (let game = 1; game <= LONG; game++) {
@@ -350,14 +365,14 @@ describe('een heel toernooi', () => {
       table.until('playing');
       expect(host.round!.mode).toBe(next);
     }
-    expect([...played].sort()).toEqual([...ALL_GAMES].sort());
+    expect([...played].sort()).toEqual([...FIVE].sort());
     table.until('podium');
     expect(host.tournament!.scores.reduce((sum, score) => sum + score.points, 0)).toBe(total);
     table.run(PODIUM_TIME + 0.5);
     for (const room of [host, guest]) {
       expect(room.tournament).toBeNull();
       expect(room.round).toBeNull();
-      expect(room.lobby).toMatchObject({ phase: 'garden', tournament: ALL_GAMES });
+      expect(room.lobby).toMatchObject({ phase: 'garden', tournament: FIVE });
     }
 
     // De volgorde stond in geen enkel bericht: steeds alleen het eerstvolgende spel, en alleen bij de tussenstand.

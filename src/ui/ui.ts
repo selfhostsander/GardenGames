@@ -6,6 +6,7 @@ import type { Emote } from '../sim/emotes';
 import type { FighterInfo, FreeForAllInfo } from '../sim/freeForAll';
 import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
+import type { LightInfo } from '../sim/light';
 import { MAX_NAME_LENGTH, needsPlayers, participants, shouldRush, type LobbyState } from '../sim/lobby';
 import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
@@ -26,6 +27,7 @@ import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { icon, type IconName } from './icons';
 import { HideHud } from './hideHud';
+import { LightHud, ownRunner, placeOf, runnerName, runnerNote } from './lightHud';
 import { SEARCHING, problems, readingTime, shortMessage, together, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
 import { PhoneHud } from './phoneHud';
@@ -192,6 +194,7 @@ export class Ui {
   private readonly hide = new HideHud();
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
+  private readonly light = new LightHud();
   private readonly impostor = new ImpostorClock();
   private readonly phone = new PhoneHud(this.corner);
   readonly touch = new TouchHud(() => this.open('menu'));
@@ -216,9 +219,9 @@ export class Ui {
     this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), icon('peck', 'for-touch'), this.promptText);
     this.corner.append(this.codeLine, this.inviteButton, this.ownerLine, this.openBadge, this.players, this.status);
     root.append(
-      this.labelLayer,
+      this.labelLayer, this.light.edge,
       this.phone.chip, this.corner, this.phone.top,
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.light.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -328,9 +331,11 @@ export class Ui {
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
     this.ffa.update(round?.mode === 'ffa' ? round : null);
     this.tag.update(round?.mode === 'tag' ? round : null, state.selfId, (id) => nameOf(state, id));
+    this.light.update(round?.mode === 'light' ? round : null);
     this.impostor.update(round?.mode === 'impostor' ? round : null);
-    this.countdown.hidden = lobby.phase !== 'countdown';
-    setText(this.countdown, String(lobby.countdown));
+    const waits = round?.mode === 'light' && round.phase === 'counting';
+    this.countdown.hidden = lobby.phase !== 'countdown' && !waits;
+    setText(this.countdown, String(waits ? round.countdown : lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
     if (waiting && this.rush.hidden) this.rush.replaceChildren(el('strong', {}, 'Ren naar Start!'), el('span', {}, 'Pik daar in de voerbak als je klaar bent'));
     this.rush.hidden = !waiting;
@@ -950,7 +955,7 @@ export class Ui {
         const { round } = state;
         if (!round) return;
         const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round)
-          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : impostorResult(state, round);
+          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : round.mode === 'light' ? lightResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -988,6 +993,10 @@ function activeRows(state: UiState): HTMLElement[] {
   }
   if (round?.mode === 'tag') {
     return round.scores.map((score) => playerRow(state, score.player, `${score.seconds} s tikker`, score.player === round.tagger ? 'seeker' : ''));
+  }
+  if (round?.mode === 'light') {
+    return round.runners.filter(({ player }) => player !== null)
+      .map((runner) => playerRow(state, runner.player!, runnerNote(round, runner), runner.state === 'safe' ? 'ready' : runner.state === 'out' ? 'out' : ''));
   }
   if (state.trip) return lobby.players.map(({ id }) => playerRow(state, id, ''));
   return (round ? participants(lobby) : lobby.players).map(({ id, ready }) => {
@@ -1046,6 +1055,21 @@ function tagResult(state: UiState, { winners, scores, timeLeft }: TagInfo): Resu
   };
 }
 
+/** Alle spelers, en de AI-dieren die binnen zijn. De rest hoeft niet in de lijst. */
+function lightResult(state: UiState, round: LightInfo): Result {
+  const { winner, runners, timeLeft, bodyId } = round;
+  const first = runners.find(({ body }) => body === winner);
+  const name = (runner: LightInfo['runners'][number]) => runnerName(runner, round, (id) => nameOf(state, id));
+  const own = ownRunner(round);
+  const place = own && placeOf(round, own);
+  return {
+    title: !first ? 'Niemand haalt de finish' : first.body === bodyId ? 'Jij wint!' : `${name(first)} wint!`,
+    intro: `${timeLeft === 0 ? 'De tijd is op. ' : ''}${place && place > 1 ? `Je bent ${place}e. ` : ''}${first ? 'De volgorde:' : 'Zo ver kwamen jullie:'}`,
+    rows: runners.filter(({ player, state: how }) => player !== null || how === 'safe')
+      .map((runner) => row(name(runner) + (runner.body === bodyId ? ' (jij)' : ''), runnerNote(round, runner), runner.body === winner ? 'ready' : '')),
+  };
+}
+
 function petrykResult(state: UiState, round: PetrykInfo): Result {
   const { winners, scores } = round;
   const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
@@ -1097,6 +1121,7 @@ function signsOf({ round, open }: UiState): (readonly [IconName, string])[] {
     hide: [['hidden', 'nog verstopt']],
     ffa: [['people', 'nog in het spel']],
     tag: [['tag', 'de tikker'], ['wait', 'even wachten']],
+    light: [['run', 'groen: rennen'], ['hand', 'rood: sta stil'], ['flag', 'nog tot de finish'], ['cup', 'jouw plaats']],
   };
   return [...own[round.mode], ['run', 'zo lang kun je rennen'], ['eye', 'je kijkt mee']];
 }

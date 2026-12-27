@@ -14,8 +14,8 @@ export interface WheatView {
   setDoor(open: boolean): void;
   update(dt: number): void;
   girl: DollView;
-  /** Wat er op de klok staat, zoals `1:30`. */
-  setClock(text: string): void;
+  /** Wat er op de klok staat, zoals `1:30`, en of de cijfers rood zijn. */
+  setClock(text: string, isRed?: boolean): void;
 }
 
 /** De Tarwetuin, met alles wat stilstaat samengevoegd. */

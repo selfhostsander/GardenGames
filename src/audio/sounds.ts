@@ -18,6 +18,13 @@ const CALL_FADE = 0.3;
 /** Zo hard klinkt de roep nog aan de andere kant van de tuin. Vlak bij het kindje is het 1. */
 const CALL_FAR = 0.3;
 
+/** Het deuntje dat het meisje neuriet: hoogte in halve tonen vanaf de grondtoon, en lengte in tellen. */
+const HUM = [[0, 1], [4, 1], [7, 2], [9, 1], [7, 1], [4, 2], [2, 1], [5, 1], [9, 2], [7, 1], [2, 1], [0, 2]] as const;
+const HUM_BEAT = 0.27;
+const HUM_NOTE = 392;
+/** Zo snel houdt ze op als ze omkijkt. */
+const HUM_FADE = 0.12;
+
 /** Alle geluiden worden in de browser gemaakt, behalve de roep van het kindje in Petryk. */
 export class Sounds {
   private context: AudioContext | null = null;
@@ -28,6 +35,7 @@ export class Sounds {
   readonly animals = new AnimalSounds();
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
+  private humming: GainNode | null = null;
   private calling: { gain: GainNode; sources: AudioBufferSourceNode[] } | null = null;
 
   constructor() {
@@ -99,6 +107,33 @@ export class Sounds {
     gain.gain.setTargetAtTime(0, now, CALL_FADE / 4);
     for (const source of sources) source.stop(now + CALL_FADE);
     this.calling = null;
+  }
+
+  /** Bij groen licht neuriet het meisje een deuntje. Het gaat door tot `stopHum`, en verraadt niet hoelang het nog duurt. */
+  hum(): void {
+    this.stopHum();
+    if (!this.context || !this.output) return;
+    const voice = (this.humming = new GainNode(this.context, { gain: 1 }));
+    voice.connect(this.output);
+    let at = 0.05;
+    for (const [step, beats] of HUM) {
+      const [pitch, long] = [HUM_NOTE * 2 ** (step / 12), beats * HUM_BEAT];
+      this.tone(pitch * 0.985, pitch, long * 0.95, 0.1, 'sine', at, voice);
+      this.tone(pitch * 2, pitch * 2, long * 0.8, 0.018, 'triangle', at, voice);
+      at += long;
+    }
+  }
+
+  stopHum(): void {
+    if (!this.humming || !this.context) return;
+    this.humming.gain.setTargetAtTime(0, this.context.currentTime, HUM_FADE / 4);
+    this.humming = null;
+  }
+
+  /** Rood licht: twee lage, harde tonen. */
+  redLight(): void {
+    this.tone(196, 185, 0.16, 0.2, 'square');
+    this.tone(147, 139, 0.42, 0.22, 'square', 0.15);
   }
 
   /** Het slablaadje wisselt van eigenaar. */

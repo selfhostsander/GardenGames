@@ -94,7 +94,7 @@ interface RoundGarden {
   update(dt: number): void;
   /** Alleen in de Tarwetuin: het meisje bij de boom, en de klok aan de muur. */
   girl?: DollView;
-  setClock?(text: string): void;
+  setClock?(text: string, isRed?: boolean): void;
 }
 
 /** Hoe je de tuin van een ronde bouwt, op het id van de map. Alle andere maps gebruiken de lobbytuin. */
@@ -332,9 +332,9 @@ export class SceneView {
     this.roundGarden?.girl?.glow(glow);
   }
 
-  /** Zet een tijd op de klok aan de achterwand, zoals `1:30`. */
-  setWallClock(text: string): void {
-    this.roundGarden?.setClock?.(text);
+  /** Zet een tijd op de klok aan de achterwand, zoals `1:30`. Bij rood licht zijn de cijfers rood. */
+  setWallClock(text: string, isRed = false): void {
+    this.roundGarden?.setClock?.(text, isRed);
   }
 
   /**

@@ -52,6 +52,8 @@ export interface PigeonInput {
   sprint: boolean;
   /** De emote die je nu kiest. Meestal staat hier niets. */
   emote?: Emote;
+  /** Alleen bij Red light, green light, van een gast: hoeveel keer hij het licht al zag veranderen. */
+  light?: number;
 }
 
 export interface PigeonState extends EmoteState {

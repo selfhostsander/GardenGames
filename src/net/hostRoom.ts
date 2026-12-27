@@ -4,6 +4,7 @@ import type { AnimalKind } from '../sim/animals';
 import { FreeForAllRound } from '../sim/freeForAll';
 import { HideRound } from '../sim/hide';
 import { ImpostorRound } from '../sim/impostor';
+import { LightRound } from '../sim/light';
 import { Lobby, MAX_PLAYERS, participants, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
 import { PetrykRound } from '../sim/petryk';
@@ -352,6 +353,7 @@ export class HostRoom implements Room {
       case 'petryk': return new PetrykRound(roundMaps.petryk, players);
       case 'ffa': return new FreeForAllRound(roundMaps.ffa, players);
       case 'tag': return new TagRound(roundMaps.tag, players);
+      case 'light': return new LightRound(roundMaps.light, players);
       case 'hide': {
         const round = new HideRound(roundMaps.hide, players, this.lastSeeker);
         this.lastSeeker = round.seeker;

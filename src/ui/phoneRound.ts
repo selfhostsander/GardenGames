@@ -3,6 +3,7 @@ import { HEARTS } from '../sim/freeForAll';
 import { participants, type LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import type { PetrykScore } from '../sim/petryk';
+import { ownRunner, placeOf } from './lightHud';
 import type { IconName } from './icons';
 
 /** Een teken met een kort woord of getal. `label` zegt hetzelfde voluit, voor wie het scherm laat voorlezen. */
@@ -55,6 +56,14 @@ export function phoneChip(lobby: LobbyState, round: RoundInfo | null, selfId: nu
     const alive = participants(lobby).filter(({ id }) => !round.out.includes(id)).length;
     return people(alive, `Nog ${alive} spelers over`);
   }
+  if (round?.mode === 'light') {
+    const own = ownRunner(round);
+    const place = own && placeOf(round, own);
+    if (place) return { icon: 'cup', text: `${place}e`, label: `Je bent ${place}e over de finish` };
+    if (own?.state === 'running') return { icon: 'flag', text: `${Math.ceil(own.left)} m`, label: `Nog ${Math.ceil(own.left)} meter tot de finish` };
+    const running = round.runners.filter(({ state }) => state === 'running').length;
+    return people(running, `Nog ${running} op de baan`);
+  }
   const { players } = lobby;
   const ready = players.filter((player) => player.ready).length;
   if (!round && ready) return { icon: 'check', text: `${ready}/${players.length}`, label: `${ready} van ${players.length} klaar`, look: 'good' };
@@ -98,6 +107,10 @@ function signs(round: RoundInfo, selfId: number, nameOf: NameOf): Pick<PhoneRoun
           : mine && wait ? call(`Tikken over ${wait}`, `Tikken kan over ${wait}`) : null,
       };
     }
+    case 'light':
+      return round.light === 'red'
+        ? { sign: { icon: 'hand', text: 'Rood', label: 'Rood licht', look: 'bad' }, call: { icon: 'hand', text: 'Sta stil!', label: 'Rood licht: sta stil!' } }
+        : { sign: { icon: 'run', text: 'Groen', label: 'Groen licht: rennen!', look: 'good' }, call: null };
     case 'hide': {
       const { phase, seeker, hidden, caught, outside } = round;
       const seeks = seeker === selfId;

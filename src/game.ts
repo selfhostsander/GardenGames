@@ -32,6 +32,7 @@ import type { Emote } from './sim/emotes';
 import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from './sim/freeForAll';
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
+import { type LightInfo } from './sim/light';
 import { MAX_PLAYERS, cleanName, needsPlayers, participants, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
@@ -47,11 +48,16 @@ import { FullScreen } from './ui/fullScreen';
 import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { PodiumShow } from './podiumShow';
+import { placeOf, runnerName } from './ui/lightHud';
+import { together } from './ui/messages';
+import { clock } from './ui/petrykHud';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { tournamentName } from './ui/tournament';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
+/** Zoveel seconden doet het meisje van Red light, green light over omdraaien. */
+const GIRL_TIME = 0.5;
 /** Is er zoveel milliseconden niets getekend, dan staat de pagina op de achtergrond en loopt het spel op een eigen timer door. */
 const HIDDEN_MS = 100;
 /** Zoveel stappen onthoudt het spel een sprong die je net vóór het landen indrukt. */
@@ -122,6 +128,8 @@ export class Game {
   /** De tuin die niet te bereiken was, en het adres waarmee we om toestemming voor je wifi vragen. */
   private blocked: { code: string; open: boolean; address: string } | null = null;
   private suggestedTurning = false;
+  /** Hoe ver het meisje omgedraaid is: 0 is naar de boom en 1 naar de spelers. */
+  private girl = 0;
   private peck = false;
   private jumpMemory = 0;
   /** De emote die je koos maar die nog niet begonnen is, met het aantal emotes tot dan toe. */
@@ -405,16 +413,16 @@ export class Game {
     // Wie midden in een ronde binnenkomt, hoort niet alsnog alles wat er al gebeurd is.
     const before = last ?? (spectates ? after : null);
     if (isOther) this.enterMap();
-    this.view.setShedDoor(after?.phase === 'leaving');
+    this.view.setShedDoor(this.isDoorOpen);
     if (after && after.phase !== before?.phase) {
-      if (after.phase === 'shed' || after.phase === 'hiding') this.ui.close();
+      if (after.phase === 'shed' || after.phase === 'hiding' || after.phase === 'counting') this.ui.close();
       if (after.phase === 'leaving') this.sounds.door();
       if (after.phase === 'playing' && after.mode !== 'hide') {
         const self = this.selfPose();
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
         const alone = participants(this.room.lobby).length === 1;
-        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
+        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : after.mode === 'light' ? 'Ren bij groen, en sta stil bij rood.' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
         // Bij Tikkertje hoor je meteen wie de tikker is.
         if (!spectates && after.mode !== 'tag') this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
@@ -423,6 +431,7 @@ export class Game {
     this.hideChanged(before?.mode === 'hide' ? before : null, after?.mode === 'hide' ? after : null);
     this.freeForAllChanged(before?.mode === 'ffa' ? before : null, after?.mode === 'ffa' ? after : null);
     this.tagChanged(before?.mode === 'tag' ? before : null, after?.mode === 'tag' ? after : null);
+    this.lightChanged(before?.mode === 'light' ? before : null, after?.mode === 'light' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -519,6 +528,59 @@ export class Game {
     if ((before.headStart > 0 && after.headStart === 0) || (after.phase === 'over' && before.phase !== 'over')) this.sounds.start();
   }
 
+  /** Laat zien en horen wat er bij Red light, green light veranderd is. */
+  private lightChanged(before: LightInfo | null, after: LightInfo | null): void {
+    if (after?.phase !== 'playing') this.sounds.stopHum();
+    if (!after) return;
+    // Het hek is weg, of je bent binnen en kunt de baan niet meer op.
+    if (!this.arriving && !this.podium.isOpen) this.view.setMap(this.room.map);
+    if (after.phase === 'counting') {
+      this.girl = 0;
+      if (after.countdown !== before?.countdown && after.countdown <= 5) this.sounds.tick();
+      return;
+    }
+    const isNew = before?.phase !== 'playing' || after.changes !== before.changes;
+    if (after.phase === 'playing' && isNew) {
+      if (after.light === 'green') this.sounds.hum();
+      else {
+        this.sounds.stopHum();
+        this.sounds.redLight();
+      }
+    }
+    if (!before) return;
+    const fresh = (state: 'safe' | 'out') => after.runners.filter((runner) => runner.state === state && before.runners.some((old) => old.body === runner.body && old.state === 'running'));
+    const nameOf = (runner: LightInfo['runners'][number]) => runnerName(runner, after, (player) => this.nameOf(player));
+    for (const runner of fresh('safe')) {
+      const place = placeOf(after, runner);
+      if (runner.body !== after.bodyId) this.ui.toast(`${nameOf(runner)} is ${place}e over de finish`);
+      else {
+        this.sounds.reward();
+        this.ui.toast(`Je bent ${place}e over de finish! Hier ben je veilig.`);
+      }
+    }
+    const out = fresh('out');
+    if (out.length) this.sounds.fall();
+    if (after.phase === 'over' && after.timeLeft === 0) this.ui.toast('De tijd is op. Wie nog op de baan was, is af.');
+    else {
+      if (out.some(({ body }) => body === after.bodyId)) this.ui.toast(`Je bewoog bij rood. Je bent af en kijkt nu mee; ${this.controls.usesTouch ? 'tik' : 'klik'} om een ander dier te volgen.`);
+      const names = out.filter(({ body }) => body !== after.bodyId).map(nameOf);
+      if (names.length) this.ui.toast(names.length > 1 ? `${together(names)} zijn af` : `${names[0]} is af`);
+    }
+    if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
+  }
+
+  /** Het meisje draait vloeiend om. Wie beweging uit heeft staan, ziet haar meteen andersom staan. Na afloop kijkt ze naar iedereen. */
+  private turnGirl(dt: number): void {
+    const { round } = this.room;
+    if (round?.mode !== 'light') return;
+    const isRed = round.phase === 'playing' && round.light === 'red';
+    const wanted = isRed || round.phase === 'over' ? 1 : 0;
+    const most = this.view.isCalm ? 1 : dt / GIRL_TIME;
+    this.girl += Math.min(most, Math.max(-most, wanted - this.girl));
+    this.view.setGirl(this.girl, isRed ? this.girl : 0);
+    this.view.setWallClock(clock(round.timeLeft), isRed);
+  }
+
   private fighterName(fighter: FighterInfo, round: FreeForAllInfo): string {
     return fighterName(fighter, round, (player) => this.nameOf(player));
   }
@@ -544,7 +606,13 @@ export class Game {
     }
     this.arriving = null;
     this.view.setMap(map);
-    this.view.setShedDoor(this.room.round?.phase === 'leaving');
+    this.view.setShedDoor(this.isDoorOpen);
+  }
+
+  /** Bij Red light, green light is dit het hek. Dat blijft open. */
+  private get isDoorOpen(): boolean {
+    const { round } = this.room;
+    return round?.mode === 'light' ? round.phase !== 'counting' : round?.phase === 'leaving';
   }
 
   private enterMap(): void {
@@ -589,6 +657,7 @@ export class Game {
     if (now - this.simulated >= STEP_MS) this.tick(now);
     if (this.arriving) return this.buildNext(this.arriving);
     const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
+    this.turnGirl(dt);
     const names = this.podium.frame(this.room, this.ui.freeSpace, dt);
     if (names) {
       this.drawFrame(now, dt);
@@ -672,6 +741,13 @@ export class Game {
       }
       return labels;
     }
+    if (round?.mode === 'light') {
+      for (const { player, body, state } of round.runners) {
+        const point = player === null || body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, text: `${this.nameOf(player!)}${state === 'safe' ? ' (binnen)' : state === 'out' ? ' (af)' : ''}` });
+      }
+      return labels;
+    }
     // Bij Impostor Finder hangt er nergens een naam, anders is het geheim weg.
     if (round) return labels;
     for (const { id, name, ready } of lobby.players) {
@@ -712,7 +788,7 @@ export class Game {
     const { round, selfId } = this.room;
     if (isBlind(round, selfId) || isWaiting(round, selfId)) return;
     if (isSpectator(round)) return this.watchNext();
-    if (round && round.phase !== 'shed' && round.phase !== 'leaving' && !isControlling(round, selfId)) return this.watchNext();
+    if (round && round.phase !== 'shed' && round.phase !== 'leaving' && round.phase !== 'counting' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
     const self = this.selfPose();
     const near = self ? this.nearby(self) : null;
@@ -952,6 +1028,7 @@ export class Game {
     this.closeEntrances();
     this.room.leave();
     this.sounds.stopChildCall();
+    this.sounds.stopHum();
     this.room = room;
     this.emote = null;
     this.visitCode = visitCode;

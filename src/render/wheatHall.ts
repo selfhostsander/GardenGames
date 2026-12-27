@@ -334,7 +334,7 @@ function buildTree(add: Add): void {
 }
 
 /** De klok hoog op de achterwand. Wat erop staat, verandert met `write`. */
-function buildClock(add: Add, root: THREE.Object3D): (text: string) => void {
+function buildClock(add: Add, root: THREE.Object3D): (text: string, isRed?: boolean) => void {
   const { y, wide, tall } = clock;
   const at = hall.minX + 0.12;
   const frame = surface('verfMetaal', { tint: '#1d1f22' });
@@ -348,7 +348,11 @@ function buildClock(add: Add, root: THREE.Object3D): (text: string) => void {
   screen.name = 'klok';
   screen.position.set(at + 0.04, y, 0);
   root.add(screen);
-  const write = (text: string) => words.write([{ text, size: 0.82 }]);
+  const write = (text: string, isRed = false) => {
+    words.write([{ text, size: 0.82 }]);
+    lit.emissive.set(isRed ? '#ff2a10' : '#ffffff');
+    lit.color.set(isRed ? '#ff3a20' : '#ffffff');
+  };
   write('0:00');
   return write;
 }
@@ -379,7 +383,7 @@ function buildGate(root: THREE.Object3D): THREE.Group {
 }
 
 /** Bouwt de hal. `fence` beweegt, dus voeg die niet samen met de rest. */
-export function buildWheatHall(root: THREE.Object3D): { fence: THREE.Group; setClock(text: string): void } {
+export function buildWheatHall(root: THREE.Object3D): { fence: THREE.Group; setClock(text: string, isRed?: boolean): void } {
   const add: Add = (geometry, material, name) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;

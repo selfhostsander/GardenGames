@@ -1,7 +1,8 @@
-import type { Collider, RoundMap } from './types';
+import type { Collider, LightMap } from './types';
+import { PIGEON_RADIUS } from '../sim/pigeon';
 import { wheatLayout } from './wheatLayout';
 
-const { bounds, corner, gate, girl, tree, slots, startLine } = wheatLayout;
+const { bounds, corner, gate, girl, tree, slots, startLine, finishLine } = wheatLayout;
 
 const colliders: Collider[] = [
   { kind: 'circle', x: girl.x, z: girl.z, r: girl.r, height: girl.height },
@@ -20,7 +21,7 @@ const base = {
 };
 
 /** De Tarwetuin. Iedereen begint naast elkaar achter het hek bij de startlijn. */
-export const wheat: RoundMap = {
+export const wheat: LightMap = {
   ...base,
   colliders: [...colliders, { kind: 'box', x: gate.x, z: 0, halfW: gate.thick / 2, halfD: bounds.maxZ, height: gate.height }],
   start: {
@@ -29,5 +30,10 @@ export const wheat: RoundMap = {
     yaw: Math.PI / 2,
     exit: [{ x: gate.x, z: 0 }, { x: startLine - 1.5, z: 0 }],
     open: { ...base, colliders },
+  },
+  race: {
+    finish: finishLine,
+    // Net achter wie over de streep staat, en hoger dan je kunt springen.
+    home: { ...base, colliders: [...colliders, { kind: 'box', x: finishLine + PIGEON_RADIUS + 0.06, z: 0, halfW: 0.05, halfD: bounds.maxZ, height: 9 }] },
   },
 };
