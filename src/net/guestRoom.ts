@@ -1,10 +1,11 @@
-import { mapOf } from '../maps/rounds';
+import { mapOf, roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import { holdStamina } from '../sim/light';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { stepCar } from '../sim/raceCar';
 import type { Stamina } from '../sim/stamina';
 import type { TournamentInfo } from '../sim/tournament';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
@@ -161,6 +162,7 @@ export class GuestRoom implements Room {
 
   /** Eén stap van je eigen dier, zoals de host die straks ook zet. */
   private advance(state: PigeonState, input: PigeonInput): PigeonState {
+    if (this.round?.mode === 'race') return state.car ? stepCar({ ...state, car: state.car }, input, roundMaps.race) : state;
     const next = stepPigeon(state, input, this.map);
     return this.round?.mode === 'light' && this.round.light === 'red' ? holdStamina(state, next) : next;
   }

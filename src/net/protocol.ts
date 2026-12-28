@@ -9,13 +9,18 @@ import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import { isGameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import { BACK_TIME, LAPS, LAST_CALL, MAX_THINGS, RACE_COUNT, RACE_TIME, type RaceInfo } from '../sim/race';
+import type { CarState } from '../sim/raceCar';
+import { pickupsOf } from '../sim/raceCourse';
+import { THING_TIME, isRaceItem, isThing } from '../sim/raceItems';
+import { CARS, CAR_COLORS } from '../sim/cars';
 import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, type TournamentInfo, type TournamentPhase } from '../sim/tournament';
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 33;
+export const PROTOCOL_VERSION = 34;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -187,6 +192,7 @@ function parseRound(data: unknown): RoundInfo | null {
   if (data.mode === 'ffa') return parseFreeForAll(data, basics);
   if (data.mode === 'tag') return parseTag(data, basics);
   if (data.mode === 'light') return parseLight(data, basics);
+  if (data.mode === 'race') return parseRace(data, basics);
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
@@ -256,6 +262,45 @@ function parseLight({ countdown, timeLeft, light, changes, runners, winner }: Da
   return parsed;
 }
 
+function parseRace({ countdown, timeLeft, racers, things, taken, back, winner }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isOneOf<RoundPhase>(['counting', 'playing', 'over'], basics.phase)) return null;
+  if (!isCount(countdown) || countdown > RACE_COUNT || (timeLeft !== null && (!isCount(timeLeft) || timeLeft > LAST_CALL))) return null;
+  if ((back !== null && (!isCount(back) || back > BACK_TIME)) || (winner !== null && !isCount(winner))) return null;
+  if (!isList(racers) || !isList(things) || things.length > MAX_THINGS || !isList(taken)) return null;
+  const pickups = pickupsOf(roundMaps.race.track).length;
+  if (!taken.every((one): one is number => isCount(one) && one < pickups)) return null;
+  const parsed: RaceInfo = { mode: 'race', ...basics, countdown, timeLeft, racers: [], things: [], taken, back, winner };
+  for (const racer of racers) {
+    if (!isObject(racer) || !isCount(racer.body) || (racer.player !== null && !isCount(racer.player))) return null;
+    const { body, player, color, lap, time, left } = racer;
+    const car = CARS.find(({ kind }) => kind === racer.car)?.kind;
+    if (!car || !isCount(color) || color >= CAR_COLORS.length || !isCount(lap) || lap < 1 || lap > LAPS || !isCount(left)) return null;
+    if (time !== null && (!isCount(time) || time > (RACE_TIME + 1) * 10)) return null;
+    parsed.racers.push({ body, player: player as number | null, car, color, lap, time, left });
+  }
+  for (const thing of things) {
+    if (!isObject(thing)) return null;
+    const { id, kind, owner, x, z, yaw, age, short, from, aside } = thing;
+    if (!isCount(id) || !isThing(kind) || !isCount(owner) || !isNumber(x) || !isNumber(z) || !isNumber(yaw) || typeof short !== 'boolean') return null;
+    if (!isNumber(age) || age < 0 || age > THING_TIME[kind] || !isNumber(from) || !isNumber(aside)) return null;
+    parsed.things.push({ id, kind, owner, x, z, yaw, age, short, from, aside });
+  }
+  return parsed;
+}
+
+/** Zoveel seconden duurt niets aan een auto. */
+const LONGEST = 60;
+
+/** Undefined bij onzin. */
+function parseCar(data: unknown): CarState | undefined {
+  if (!isObject(data)) return undefined;
+  const { item, steer, accu, laken, pot, hit, hitLeft, safe } = data;
+  const isTime = (value: unknown): value is number => isNumber(value) && value >= 0 && value <= LONGEST;
+  if ((item !== null && !isRaceItem(item)) || (hit !== null && !isThing(hit)) || !isNumber(steer) || Math.abs(steer) > 1) return undefined;
+  if (!isTime(accu) || !isTime(laken) || !isTime(pot) || !isTime(hitLeft) || !isTime(safe)) return undefined;
+  return { item, steer, accu, laken, pot, hit, hitLeft, safe };
+}
+
 /** Null is een geldig antwoord: onbeperkt rennen. Bij onzin komt er undefined uit. */
 function parseStamina(data: unknown): Stamina | null | undefined {
   if (data === null) return null;
@@ -288,7 +333,9 @@ function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isCount(emotes) || (emote !== 0 && !isEmote(emote)) || !isNumber(emoteTime) || emoteTime < 0) return null;
   // Verder draait geen enkel dier zijn kop.
   if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
-  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime };
+  const car = data.car === undefined ? undefined : parseCar(data.car);
+  if (data.car !== undefined && !car) return null;
+  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }) };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -315,5 +362,9 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     emotes: state.emotes,
     emote: state.emote,
     emoteTime: round(state.emoteTime),
+    ...(state.car && { car: packCar(state.car, round) }),
   };
 }
+
+const packCar = ({ item, steer, accu, laken, pot, hit, hitLeft, safe }: CarState, round: (value: number) => number): CarState =>
+  ({ item, steer: round(steer), accu: round(accu), laken: round(laken), pot: round(pot), hit, hitLeft: round(hitLeft), safe: round(safe) });
