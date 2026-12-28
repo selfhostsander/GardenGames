@@ -19,7 +19,7 @@ type Side = 'zuid' | 'oost' | 'noord' | 'west';
  * Een kant van een gebouw als plat vlak: x loopt naar rechts als je ervoor staat, y omhoog en z naar je toe. Met `inward`
  * sta je binnen en kijk je naar de binnenkant van die muur.
  */
-function side(parent: THREE.Object3D, name: string, { minX, maxX, minZ, maxZ }: Rect, which: Side, inward = false): THREE.Group {
+export function side(parent: THREE.Object3D, name: string, { minX, maxX, minZ, maxZ }: Rect, which: Side, inward = false): THREE.Group {
   const outside = { zuid: [minX, maxZ, 0], oost: [maxX, maxZ, TURN], noord: [maxX, minZ, Math.PI], west: [minX, minZ, -TURN] } as const;
   const inside = { zuid: [maxX, maxZ, Math.PI], oost: [maxX, minZ, -TURN], noord: [minX, minZ, 0], west: [minX, maxZ, TURN] } as const;
   const [x, z, turn] = (inward ? inside : outside)[which];
@@ -27,7 +27,7 @@ function side(parent: THREE.Object3D, name: string, { minX, maxX, minZ, maxZ }: 
 }
 
 /** Schuine en rechte balken van een rand om een plat dak: boeiboord, zinken druiprand en dakleer. */
-function flatRoof(parent: THREE.Object3D, r: Rect, y: number, trim: THREE.Material, tall = 0.17): void {
+export function flatRoof(parent: THREE.Object3D, r: Rect, y: number, trim: THREE.Material, tall = 0.17): void {
   const [w, d] = [r.maxX - r.minX, r.maxZ - r.minZ];
   const [x, z] = [(r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2];
   put(parent, slab(w - 0.04, tall, d - 0.04, 'flat', 0.002), plain('#3b3d3e', 0.95, 0, { patches: 0.35 }), x, y + tall / 2 + 0.012, z);
@@ -70,7 +70,7 @@ export function gutter(parent: THREE.Object3D, long: number, x: number, y: numbe
 }
 
 /** Een deur van staande delen met klampen en een schoor. Kijkt naar +z; de scharnieren zitten links of rechts. */
-function ledgedDoor(parent: THREE.Object3D, w: number, h: number, color: string, hinge: -1 | 1, seed: number): void {
+export function ledgedDoor(parent: THREE.Object3D, w: number, h: number, color: string, hinge: -1 | 1, seed: number): void {
   const random = randomFrom(seed);
   const skin = paint(color);
   const count = Math.round(w / 0.112);

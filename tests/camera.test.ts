@@ -4,6 +4,7 @@ import { garden } from '../src/maps/garden';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchard } from '../src/maps/orchard';
 import { sail } from '../src/maps/sail';
+import { race } from '../src/maps/race';
 import { wheat } from '../src/maps/wheat';
 import { yard } from '../src/maps/yard';
 import type { Collider, GameMap } from '../src/maps/types';
@@ -173,7 +174,7 @@ describe('de camera zit nergens in een muur en kijkt er niet doorheen', () => {
 });
 
 describe('de camera springt en trilt nergens als je rondloopt', () => {
-  it.each([['de tuin', garden], ['de boomgaard', orchard], ['de schuurtjes', yard], ['de valk', falcon], ['de tarwe', wheat], ['het zeil', sail.start.open], ['het huis', hideHouse]] as const)('in %s', (_name, map) => {
+  it.each([['de tuin', garden], ['de boomgaard', orchard], ['de schuurtjes', yard], ['de valk', falcon], ['de tarwe', wheat], ['het zeil', sail.start.open], ['de racebaan', race], ['het huis', hideHouse]] as const)('in %s', (_name, map) => {
     const { minX, maxX, minZ, maxZ } = map.bounds;
     let turns = 0;
     let seconds = 0;
