@@ -17,6 +17,8 @@ Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig
 | Springen | Spatie | **Spring** |
 | Menu | **Esc** | **Menu** rechtsboven |
 
+In de RC-race rijd je: **W** is gas, **S** remmen en achteruit, **A** en **D** sturen. Met **E** of een klik gebruik je je item, en met **Spatie** sta je terug op de baan als je vastzit. Op een telefoon geef je gas en stuur je met de joystick; je item staat op de grote knop, en **Terug** ernaast.
+
 Sta je stil, dan draait je dier eerst alleen zijn kop. Kijk je verder opzij, dan draait zijn lijf mee. Pikken en aanvallen gaan altijd de kant op die je kijkt.
 
 Tips voor op je telefoon:

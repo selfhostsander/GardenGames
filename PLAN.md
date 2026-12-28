@@ -41,9 +41,9 @@ De zesde map is de Tarwetuin: een lange, lege baan van droog zand, 60 meter van 
 
 De zevende map is de Zeiltuin: een langwerpige achtertuin van 12 bij 20 meter. Vooraan staat een huis van rode baksteen met een schuifpui, dakramen en een lage aanbouw. Daarvoor ligt een houten vlonder, een klein sprongetje hoger dan het gras. Het gras glooit zacht, met links struiken en rechts een haag met bomen erachter. Een rij van negen lichte loopstenen loopt van de vlonder naar achteren. Daar ligt over de hele breedte een terras van grijze tegels. In de hoek hangt een groot wit driehoekig schaduwdoek strak tussen drie palen, boven een houten tafel met zes stoelen. Je kunt eronderdoor lopen, en wie er kan komen, kan er ook bovenop staan. Elke ronde begint op het terras, achter een laag hek dat in de grond zakt. Het midden is leeg, want hier komt de parkourbaan.
 
-De achtste map is de Racetuin: een groot grasveld van 44 bij 36 meter. Linksachter ligt een zwembad met een lage tegelrand en een trap, met boompjes er rechts naast. Daarvoor liggen een zandbak met speelgoed en een ronde trampoline met een net. In het midden staat een vrijstaand schuurtje met een plat dak en een licht pad ervoor, rechtsachter een huis met een oranje dak, daarvoor een paar grote bomen en rechts voorin een veld lichte struiken. Hier begint iedereen in het schuurtje. In het zwembad kun je waden; over de rand spring je er zo weer uit, maar een autootje komt er niet in.
+De achtste map is de Racetuin: een groot grasveld van 44 bij 36 meter. Linksachter ligt een zwembad met een lage tegelrand en een trap, met boompjes er rechts naast. Daarvoor liggen een zandbak met speelgoed en een ronde trampoline met een net. In het midden staat een vrijstaand schuurtje met een plat dak en een licht pad ervoor, rechtsachter een huis met een oranje dak, daarvoor een paar grote bomen en rechts voorin een veld lichte struiken. Bij de race begint iedereen meteen in het startvak. In het zwembad kun je waden; over de rand spring je er zo weer uit, maar een autootje komt er niet in.
 
-Door de hele tuin slingert een racebaan van 145 meter, ruim drie meter breed. Hij begint onder een boog op het lange rechte stuk voorin en gaat langs de trampoline, dwars door de zandbak, met een haarspeldbocht tussen de boompjes door, langs bloempotten in een chicane en over een plankenbrug. Tussen de grote bomen ligt een kortere weg die maar 2,4 meter breed is. Zand remt af. Krijtlijnen, autobanden, touw met vlaggetjes en een tuinslang wijzen de rand aan, en in elke scherpe bocht staat een geel bord met pijlen. Het startvak is voor 8 autootjes en langs de baan is plek voor vijf rijen itemdozen. De spelmodus zelf bestaat nog niet.
+Door de hele tuin slingert een racebaan van 145 meter, ruim drie meter breed. Hij begint onder een boog op het lange rechte stuk voorin en gaat langs de trampoline, dwars door de zandbak, met een haarspeldbocht tussen de boompjes door, langs bloempotten in een chicane en over een plankenbrug. Tussen de grote bomen ligt een kortere weg die maar 2,4 meter breed is. Zand remt af. Krijtlijnen, autobanden, touw met vlaggetjes en een tuinslang wijzen de rand aan, en in elke scherpe bocht staat een geel bord met pijlen. Het startvak is voor 8 autootjes en langs de baan is plek voor vijf rijen nestkastjes, waarvan de race er drie gebruikt.
 
 ## Grafische stijl
 Zo echt mogelijk, alsof je op kniehoogte een foto maakt in een Nederlandse achtertuin op een zonnige namiddag. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -80,6 +80,7 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | Hide & seek en Dier | Saliegroen | `#5A875E` |
 | Tikkertje | Warm oranje | `#C97A3A` |
 | Red light, green light | Blauwgroen | `#2F7F7A` |
+| RC-race | Olijfgroen | `#7C7D33` |
 | Toernooi | Bordeauxrood | `#7A2E3E` |
 
 Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
@@ -163,7 +164,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  |   plant    HANGMAT    plant       |
  S                                   |
  C  rieten                  statafel |
- H  stoel  o Red light      lantaarns| HUIS
+ H  stoel  o Red light o RC lantaarns| HUIS
  U      o FFA            o Hide      | raam
  T      o Petryk  o Toernooi         |
  T  o Tikkertje    o Impostor START o  o Dier
@@ -184,14 +185,14 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje, met Toernooi in het midden en Red light, green light achteraan. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje, met Toernooi in het midden en Red light, green light en RC-race achteraan. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
 
-Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. Het bord van Red light, green light staat op hogere palen, zodat je het over de andere heen leest. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
+Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. De borden van Red light, green light en RC-race staan op hogere palen, zodat je ze over de andere heen leest. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
-| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All**, **voerbak Tikkertje** en **voerbak Red light, green light** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All**, **voerbak Tikkertje**, **voerbak Red light, green light** en **voerbak RC-race** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en welke 3 of 5 spellen. Gasten zien de regels en wat er gekozen is. Daarna moet iedereen opnieuw klaar zijn. Kiest de host een gewone gamemode, dan is het toernooi weer uit |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
@@ -220,7 +221,7 @@ Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond men
 ## Gamemodes
 
 ### Begin van elke ronde
-Dit geldt voor iedere gamemode, behalve twee die geen schuur hebben. Hide & seek begint op het kleed in de tuin, en Red light, green light achter het hek bij de startlijn.
+Dit geldt voor iedere gamemode, behalve drie die geen schuur hebben. Hide & seek begint op het kleed in de tuin, Red light, green light achter het hek bij de startlijn, en RC-race in het startvak.
 
 1. De gamemode is gekozen en iedereen is klaar.
 2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
@@ -244,6 +245,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **Free for All** | Eén leven met drie harten, ieder voor zich, met AI-dieren die meevechten; de regels staan hieronder | De laatste die overblijft |
 | **Impostor Finder** | Iedereen is een impostor en een willekeurig dier. Je zoekt de andere spelers en valt ze van dichtbij aan. Eén leven; de regels staan hieronder | De laatste speler die overblijft |
 | **Petryk** | Je houdt zo lang mogelijk een slablaadje vast, terwijl de andere dieren het proberen af te pakken. Roept het kindje, dan ren je met het blaadje naar hem toe voor extra punten; de regels staan hieronder | De meeste punten |
+| **RC-race** | Je rijdt met een RC-auto 5 rondes over een racebaan door de tuin, en dwarsboomt de anderen met items uit nestkastjes; de regels staan hieronder | Wie als eerste over de finish is |
 | **Tikkertje** | Eén speler is de tikker; wie getikt wordt, is de nieuwe tikker. Zonder AI-dieren; de regels staan hieronder | Wie het kortst tikker was |
 | **Red light, green light** | Ren bij groen licht naar de finish en sta stil bij rood licht. Beweeg je bij rood, dan ben je af; de regels staan hieronder | Wie als eerste over de streep is |
 | **Hide & seek** | Eén speler zoekt, de anderen verstoppen zich in het huis; de regels staan hieronder | De zoeker als iedereen gevonden is, anders de verstoppers die over zijn |
@@ -306,6 +308,19 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Een speler vertrekt:** zijn dier verdwijnt en de ronde gaat door.
 - **Alleen oefenen:** dat kan, met 14 AI-dieren en dezelfde regels.
 
+### RC-race
+- **De rijders:** je zit als het dier dat je bij de voerbak Dier gekozen hebt in een RC-auto, en racet door de Racetuin. Er rijden altijd 8 auto's; AI-dieren vullen aan. Niets is geheim: boven elke speler staat zijn naam.
+- **De auto's:** Zandhaas (buggy), Stamper (monstertruck), Opoe (oldtimer), Flits (raceauto), Sjouwer (pick-up) en Knol (tractor). Ze zijn even groot en rijden even goed, dus je kiest alleen hoe je eruitziet. Iedereen krijgt vanzelf een andere auto. Elke auto heeft een eigen kleur en een startnummer.
+- **Het begin:** wie waar in het startvak staat, wordt geloot. Tijdens het aftellen van 10 seconden wissel je met de itemknop van auto.
+- **Rijden:** de topsnelheid is 7 meter per seconde, en daar ben je in 0,8 seconde. Op gras haal je 60% en in zand 78%. In een scherpe bocht glijd je een klein beetje, maar omslaan kan niet. De camera rijdt vanzelf achter je aan. Je stopt tegen alles wat hard is, en andere auto's duw je zacht opzij.
+- **Rondes:** 5 rondes. De baan heeft controlepunten die je op volgorde langs moet, dus een stuk overslaan over het gras levert geen ronde op. De korte weg tussen de bomen mag wel.
+- **Vast of verdwaald:** na 3 seconden sta je vanzelf terug bij je laatste controlepunt, met een teller in beeld. Met Spatie of de knop Terug gaat het meteen.
+- **In beeld:** je plaats, je ronde en je item, en een waarschuwing als er van achteren een mol aankomt.
+- **AI-dieren:** die volgen de baan met elk hun eigen lijn en snelheid. Ze gebruiken een item na 1 tot 4 seconden en ontwijken ongeveer de helft van wat er ligt.
+- **Einde:** wie als eerste over de finish is, wint, ook als dat een AI-dier is. De rest heeft dan nog 30 seconden. Daarna telt de volgorde van binnenkomst, en daarna wie het verst was. Zijn alle spelers binnen, dan stopt de race na 3 seconden. Langer dan 5 minuten duurt een race nooit. De knop terug naar de tuin verschijnt na 5 seconden.
+- **Een speler vertrekt:** zijn auto verdwijnt en de race gaat door.
+- **Alleen oefenen:** dat kan, tegen 7 AI-dieren.
+
 ### Hide & seek
 - **Het begin:** iedereen staat als eigen lobbydier op het kleed in de tuin. Eén willekeurige speler is de zoeker. Dat is niet twee rondes achter elkaar dezelfde speler, als het anders kan.
 - **Verstoppen:** de anderen hebben 30 seconden om het huis in te rennen en een plek te zoeken. De zoeker staat zolang vast op het kleed en ziet alleen een donker scherm met een teller.
@@ -330,8 +345,8 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
-### Items voor de race met RC-auto's
-Dit hoort bij de race, die nog niet in het spel zit. Een race duurt 5 rondes, ongeveer 2 minuten. Je rijdt door een doosje, krijgt één item en gebruikt het met één knop. De eerste versie heeft zes items: Volle accu, Bloempot, Wapperlaken, Slakkenspoor, Boze kabouter en Mollengang. De rest komt later. De getallen gaan uit van een topsnelheid van 7 meter per seconde.
+### Items voor de RC-race
+Een race duurt ongeveer 2 minuten. Je rijdt door een nestkastje, krijgt één item en gebruikt het met één knop. Er zitten zes items in het spel: Volle accu, Bloempot, Wapperlaken, Slakkenspoor, Boze kabouter en Mollengang. De andere vijf in deze tabellen komen later.
 
 **Voor jezelf**
 
@@ -355,9 +370,22 @@ Dit hoort bij de race, die nog niet in het spel zit. Een race duurt 5 rondes, on
 | **Duivenpost** | Een schaduw op de weg voor hooguit 3 auto's voor je | Een klodder: 2 seconden op 80% snelheid, met een vlek bovenin beeld en nooit over de weg | Binnen 0,8 seconde uit de schaduw sturen |
 
 **Eerlijk**
-- Na een treffer knipper je en ben je 2,5 seconde niet te raken. Je houdt je item.
+- Na een treffer knipper je en ben je 2,5 seconde niet te raken. Die tijd begint als het effect voorbij is. Je houdt je item.
+- Wat je zelf neerlegt, raakt jou de eerste seconde niet. Er liggen hooguit 16 dingen op de baan, en nooit binnen 5 meter van de start of een nestkastje.
+- De beurt om te loten hangt af van je plaats: de eerste is voorop (vanaf 6 auto's ook de tweede), het laatste derde deel is achteraan. Wie minder dan 10 meter achter de koploper zit, telt hooguit als midden.
 - Versnellers tellen niet op: 9,5 meter per seconde is het maximum. De Bloempot helpt tegen elke dwarszitter.
-- Geen item zoekt speciaal de koploper. Wie achterligt, krijgt vaker een sterke versneller:
+- Geen item zoekt speciaal de koploper. Wie achterligt, krijgt vaker een sterke versneller. Zo is het nu, met zes items:
+
+| Item | Voorop | Midden | Achteraan |
+|---|---|---|---|
+| Volle accu | 21% | 24% | 27% |
+| Bloempot | 35% | 20% | 10% |
+| Wapperlaken | 0% | 10% | 41% |
+| Slakkenspoor | 25% | 13% | 3% |
+| Boze kabouter | 19% | 13% | 4% |
+| Mollengang | 0% | 20% | 15% |
+
+En zo wordt het met alle elf:
 
 | Item | Voorop | Midden | Achteraan |
 |---|---|---|---|
@@ -384,7 +412,7 @@ Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de 
 
 **Kort of lang**
 - **Kort:** 3 spellen. De host kiest welke.
-- **Lang:** 5 spellen. Er zijn nu 6 spellen, dus ook hier kiest de host welke. Komen er meer spellen bij, dan blijft een lang toernooi 5 spellen.
+- **Lang:** 5 spellen. Er zijn nu 7 spellen, dus ook hier kiest de host welke. Komen er meer spellen bij, dan blijft een lang toernooi 5 spellen.
 - **Volgorde:** die is altijd willekeurig. Pas bij de tussenstand zie je welk spel er volgt.
 
 **Punten per spel**
@@ -449,6 +477,7 @@ Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All, Tikkertje en Red 
 | **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers en AI-dieren 4. Verstoppers beginnen vol en worden niet bijgevuld als het zoeken begint; de zoeker begint het zoeken met een vol balkje. Wie te laat is en op een plek wordt gezet, houdt zijn balkje | Verstoppen moet beter werken dan wegrennen, en wie zijn plek op tijd kiest, is uitgerust als de zoeker komt |
 | **Free for All** | De basis, maar het balkje vult half zo snel: 16 seconden als je loopt en 10 als je stilstaat. Dat geldt ook voor AI-dieren | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
 | **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Iedereen rent even hard, dus anders haalt de tikker niemand in die gewoon wegrent. Zo blijft niet steeds dezelfde speler de tikker |
+| **RC-race** | Geen stamina. Losse accu's op de baan geven 1 seconde vaart | Een auto wordt niet moe |
 | **Red light, green light** | De basis, maar bij rood licht vult het balkje niet. Dat geldt ook voor AI-dieren | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
 
 **Per gamemode, nog een voorstel**
@@ -456,7 +485,6 @@ Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All, Tikkertje en Red 
 | Gamemode | Voorstel | Waarom |
 |---|---|---|
 | **Deathmatch** | De basis. Een speler uitschakelen vult je balkje, en na terugkomen begin je vol | Beloont aanvallen en houdt het tempo hoog |
-| **Race met RC-auto's** | Geen stamina maar een turbo van 2 seconden, die je bijvult door over accu's op de baan te rijden | Een auto wordt niet moe, maar zo is er wel iets te kiezen |
 
 ## Ideeën die nog open zijn
 Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zodat ze later makkelijk toe te voegen zijn.
@@ -466,5 +494,3 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Extra's in de tuin:** moestuin, vijver of boom.
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten ook een ronde Deathmatch aan?
-- **Gamemodes:**
-  - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B. Je kiest uit zes speelgoedauto's: Zandhaas (buggy), Stamper (monstertruck), Opoe (oldtimer), Flits (raceauto), Sjouwer (pick-up) en Knol (tractor). Ze zijn allemaal even groot, dus het uiterlijk geeft geen voordeel, en elk dier past in elke auto. Elke speler heeft een eigen kleur en een startnummer.
