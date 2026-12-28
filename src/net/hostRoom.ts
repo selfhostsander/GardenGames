@@ -7,6 +7,7 @@ import { ImpostorRound } from '../sim/impostor';
 import { LightRound } from '../sim/light';
 import { Lobby, MAX_PLAYERS, participants, type LobbyState } from '../sim/lobby';
 import type { GameMode, RoundGame, RoundInfo } from '../sim/modes';
+import { ParkourRound } from '../sim/parkour';
 import { PetrykRound } from '../sim/petryk';
 import { STEP, lookOf, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { RaceRound } from '../sim/race';
@@ -356,6 +357,7 @@ export class HostRoom implements Room {
       case 'tag': return new TagRound(roundMaps.tag, players);
       case 'light': return new LightRound(roundMaps.light, players);
       case 'race': return new RaceRound(roundMaps.race, players);
+      case 'parkour': return new ParkourRound(roundMaps.parkour, players);
       case 'hide': {
         const round = new HideRound(roundMaps.hide, players, this.lastSeeker);
         this.lastSeeker = round.seeker;

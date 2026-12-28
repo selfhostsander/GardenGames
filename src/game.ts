@@ -33,6 +33,10 @@ import { SAFE_TIME as HURT_TIME, type FighterInfo, type FreeForAllInfo } from '.
 import { nearestInteractable } from './sim/interact';
 import type { HideInfo } from './sim/hide';
 import { type LightInfo } from './sim/light';
+import { climberPlace, type ParkourInfo } from './sim/parkour';
+import { respawnAt } from './maps/course';
+import { BestTimes } from './bestTimes';
+import { exactClock, ownClimber } from './ui/parkourHud';
 import { MAX_PLAYERS, cleanName, needsPlayers, participants, type LobbyState } from './sim/lobby';
 import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
@@ -130,6 +134,9 @@ export class Game {
   private watching: number | null = null;
   /** Hoe vaak je in deze tuin al opnieuw begonnen bent. */
   private life = 0;
+  private readonly bestTimes = new BestTimes(browserStore('localStorage'));
+  /** Je beste tijd bij Parkour, nu en voor deze ronde. */
+  private bestTime: UiState['bestTime'] = { now: null, before: null };
   /** De code waarmee je op bezoek bent. Zo kun jij ook vrienden uitnodigen. */
   private visitCode: string | null = null;
   private joining = false;
@@ -436,7 +443,7 @@ export class Game {
         if (self) this.controls.look.face(self.yaw);
         this.sounds.start();
         const alone = participants(this.room.lobby).length === 1;
-        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : after.mode === 'light' ? 'Ren bij groen, en sta stil bij rood.' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
+        const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : after.mode === 'light' ? 'Ren bij groen, en sta stil bij rood.' : after.mode === 'parkour' ? 'Spring naar de speeltoren!' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
         // Bij Tikkertje hoor je meteen wie de tikker is.
         if (after.mode === 'race' && !spectates) this.ui.toast(`Gas geven! Wie na ${LAPS} rondes als eerste over de finish is, wint.`);
         else if (!spectates && after.mode !== 'tag') this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
@@ -448,6 +455,7 @@ export class Game {
     this.tagChanged(before?.mode === 'tag' ? before : null, after?.mode === 'tag' ? after : null);
     this.lightChanged(before?.mode === 'light' ? before : null, after?.mode === 'light' ? after : null);
     this.raceChanged(before?.mode === 'race' ? before : null, after?.mode === 'race' ? after : null);
+    this.parkourChanged(before?.mode === 'parkour' ? before : null, after?.mode === 'parkour' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -585,6 +593,50 @@ export class Game {
     if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
   }
 
+  /** Laat zien en horen wat er bij Parkour veranderd is. */
+  private parkourChanged(before: ParkourInfo | null, after: ParkourInfo | null): void {
+    if (!after) return;
+    const { parkour } = roundMaps;
+    // Het hek is weg. Ook wie binnen is, ziet gewoon de hele tuin.
+    if (!this.arriving && !this.podium.isOpen) this.view.setMap(after.phase === 'counting' ? parkour : parkour.start.open);
+    if (!before || (after.phase === 'counting' && before.phase !== 'counting')) {
+      const best = this.bestTimes.of(parkour.id);
+      this.bestTime = { now: best, before: best };
+    }
+    if (after.phase === 'counting') {
+      if (after.countdown !== before?.countdown && after.countdown <= 5) this.sounds.tick();
+      return;
+    }
+    if (!before) return;
+    const [own, old] = [ownClimber(after), ownClimber(before)];
+    if (own && old) {
+      if (own.fallen && !old.fallen) this.sounds.slip();
+      if (own.time !== null && old.time === null) {
+        this.sounds.reward();
+        this.bestTimes.add(parkour.id, own.time);
+        this.bestTime = { ...this.bestTime, now: this.bestTimes.of(parkour.id) };
+        const time = `Je tijd is ${exactClock(own.time)}.`;
+        this.ui.toast(after.climbers.length > 1 ? `Je bent ${climberPlace(after.climbers, own)}e op de speeltoren! ${time}` : `Je bent er! ${time}`);
+      } else if (own.had > old.had) this.sounds.checkpoint();
+    }
+    for (const climber of after.climbers) {
+      const wasBusy = before.climbers.some(({ body, time }) => body === climber.body && time === null);
+      if (climber.time === null || !wasBusy || climber === own) continue;
+      const place = climberPlace(after.climbers, climber);
+      this.ui.toast(place === 1 && after.phase !== 'over' ? `${this.nameOf(climber.player)} is als eerste binnen. Nog ${after.timeLeft} seconden!` : `${this.nameOf(climber.player)} is ${place}e binnen`);
+    }
+    if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
+  }
+
+  /** Na een val kijk je meteen weer naar het volgende stuk van de baan. */
+  private faceCourse(): void {
+    const { round } = this.room;
+    const own = round?.mode === 'parkour' ? ownClimber(round) : undefined;
+    if (!own || own.time !== null) return;
+    const { bare, course } = roundMaps.parkour;
+    this.controls.look.face(respawnAt(bare, course, own.had).yaw);
+  }
+
   /** Laat zien en horen wat er in de race veranderd is. */
   private raceChanged(before: RaceInfo | null, after: RaceInfo | null): void {
     this.view.showRace(this.podium.isOpen ? null : after, roundMaps.race);
@@ -678,10 +730,10 @@ export class Game {
     this.view.setShedDoor(this.isDoorOpen);
   }
 
-  /** Bij Red light, green light is dit het hek. Dat blijft open. */
+  /** Bij Red light, green light en Parkour is dit het hek. Dat blijft open. */
   private get isDoorOpen(): boolean {
     const { round } = this.room;
-    return round?.mode === 'light' ? round.phase !== 'counting' : round?.phase === 'leaving';
+    return round?.mode === 'light' || round?.mode === 'parkour' ? round.phase !== 'counting' : round?.phase === 'leaving';
   }
 
   private enterMap(): void {
@@ -746,7 +798,10 @@ export class Game {
     // In een race kijkt de camera steeds vanzelf weer naar voren.
     if (races) look.face(look.heading + wrapAngle(self.yaw - look.heading) * (self.life === this.life ? Math.min(1, dt * 6) : 1));
     this.view.cameraDistance = this.settings.distance + (races ? RACE_VIEW.distance : 0);
-    if (self.life !== this.life) this.view.jumpCamera(self.y);
+    if (self.life !== this.life) {
+      this.view.jumpCamera(self.y);
+      if (self.id === this.room.bodyId) this.faceCourse();
+    }
     this.life = self.life;
     this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch + (races ? RACE_VIEW.pitch : 0), races ? 0 : this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(races ? 0 : self.speed, dt, self.car && isBoosted(self.car) ? RACE_VIEW.boost : 0);
@@ -827,6 +882,13 @@ export class Game {
       for (const { player, body } of round.racers) {
         const point = player === null || body === self.id ? null : this.view.labelPoint(body);
         if (point) labels.set(`speler ${player}`, { ...point, text: this.nameOf(player!) });
+      }
+      return labels;
+    }
+    if (round?.mode === 'parkour') {
+      for (const { player, body, time } of round.climbers) {
+        const point = body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, text: `${this.nameOf(player)}${time === null ? '' : ' (binnen)'}` });
       }
       return labels;
     }
@@ -1181,6 +1243,7 @@ export class Game {
       temporary: own.temporary, trip, friends: this.friendWatch.rows, gardens: this.gardenWatch.found,
       open: !this.entrance ? 'closed' : this.entrance.status === 'online' ? 'open' : 'opening', openCode: this.entrance?.code ?? null,
       searching: this.search !== null && !this.wantsCompany, settings: this.settings,
+      bestTime: this.bestTime,
     };
   }
 

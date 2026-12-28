@@ -3,6 +3,8 @@ import { HEARTS } from '../sim/freeForAll';
 import { participants, type LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import type { PetrykScore } from '../sim/petryk';
+import { climberPlace } from '../sim/parkour';
+import { backText, checkpointsText, exactClock, ownClimber } from './parkourHud';
 import { ownRunner, placeOf } from './lightHud';
 import type { IconName } from './icons';
 import { ownRacer, racePlace, raceTime } from './raceHud';
@@ -72,6 +74,12 @@ export function phoneChip(lobby: LobbyState, round: RoundInfo | null, selfId: nu
     if (place) return { icon: 'cup', text: `${place}e`, label: `Je bent ${place}e van ${round.racers.length}` };
     return people(round.racers.length, `${round.racers.length} auto's`);
   }
+  if (round?.mode === 'parkour') {
+    const own = ownClimber(round);
+    const place = own && climberPlace(round.climbers, own);
+    if (place && round.climbers.length > 1) return { icon: 'cup', text: `${place}e`, label: `Je staat ${place}e van ${round.climbers.length}` };
+    return people(round.climbers.length, round.climbers.length === 1 ? '1 speler' : `${round.climbers.length} spelers`);
+  }
   const { players } = lobby;
   const ready = players.filter((player) => player.ready).length;
   if (!round && ready) return { icon: 'check', text: `${ready}/${players.length}`, label: `${ready} van ${players.length} klaar`, look: 'good' };
@@ -128,6 +136,16 @@ function signs(round: RoundInfo, selfId: number, nameOf: NameOf): Pick<PhoneRoun
         sign: own && own.time !== null ? { icon: 'flag', text: raceTime(own.time), label: `Binnen in ${raceTime(own.time)}`, look: 'good' }
           : { icon: 'flag', text: `Ronde ${lap}/${LAPS}`, label: `Ronde ${lap} van ${LAPS}` },
         call: null,
+      };
+    }
+    case 'parkour': {
+      const own = ownClimber(round);
+      if (!own) return { sign: null, call: null };
+      if (own.time !== null) return { sign: { icon: 'flag', text: exactClock(own.time), label: `Je bent binnen in ${exactClock(own.time)}`, look: 'good' }, call: null };
+      return {
+        sign: { icon: 'flag', text: checkpointsText(own).replace(' van ', '/'), label: `Controlepunt ${checkpointsText(own)}` },
+        call: own.fallen ? { icon: 'turn', text: 'Gevallen!', label: `Gevallen! ${backText(own)}` }
+          : round.lastCall ? { icon: 'wait', text: `Nog ${round.timeLeft}`, label: `De eerste is binnen: nog ${round.timeLeft} seconden` } : null,
       };
     }
     case 'hide': {

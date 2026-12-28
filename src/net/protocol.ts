@@ -7,6 +7,7 @@ import type { ImpostorInfo } from '../sim/impostor';
 import { COUNT_TIME, LIGHT_TIME, TRACK, type Light, type LightInfo, type RunnerState } from '../sim/light';
 import type { LobbyPlayer, LobbyState, Phase } from '../sim/lobby';
 import { isGameMode, type RoundInfo } from '../sim/modes';
+import { PARKOUR_COUNT, PARKOUR_LAST, PARKOUR_TIME, type ParkourInfo } from '../sim/parkour';
 import type { PetrykInfo } from '../sim/petryk';
 import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { BACK_TIME, LAPS, LAST_CALL, MAX_THINGS, RACE_COUNT, RACE_TIME, type RaceInfo } from '../sim/race';
@@ -20,7 +21,7 @@ import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, ty
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -193,6 +194,7 @@ function parseRound(data: unknown): RoundInfo | null {
   if (data.mode === 'tag') return parseTag(data, basics);
   if (data.mode === 'light') return parseLight(data, basics);
   if (data.mode === 'race') return parseRace(data, basics);
+  if (data.mode === 'parkour') return parseParkour(data, basics);
   return data.mode === 'hide' ? parseHide(data, basics) : null;
 }
 
@@ -299,6 +301,23 @@ function parseCar(data: unknown): CarState | undefined {
   if ((item !== null && !isRaceItem(item)) || (hit !== null && !isThing(hit)) || !isNumber(steer) || Math.abs(steer) > 1) return undefined;
   if (!isTime(accu) || !isTime(laken) || !isTime(pot) || !isTime(hitLeft) || !isTime(safe)) return undefined;
   return { item, steer, accu, laken, pot, hit, hitLeft, safe };
+}
+
+function parseParkour({ countdown, time, timeLeft, lastCall, climbers }: Data, basics: RoundBasics): RoundInfo | null {
+  if (!isOneOf<RoundPhase>(['counting', 'playing', 'over'], basics.phase) || typeof lastCall !== 'boolean') return null;
+  if (!isCount(countdown) || countdown > PARKOUR_COUNT || !isCount(time) || time > PARKOUR_TIME) return null;
+  if (!isCount(timeLeft) || timeLeft > (lastCall ? PARKOUR_LAST : PARKOUR_TIME) || !isList(climbers)) return null;
+  const parsed: ParkourInfo = { mode: 'parkour', ...basics, countdown, time, timeLeft, lastCall, climbers: [] };
+  const finish = roundMaps.parkour.course.checkpoints.length + 1;
+  for (const climber of climbers) {
+    if (!isObject(climber)) return null;
+    const { player, body, had, time: own, fallen } = climber;
+    if (!isCount(player) || !isCount(body) || !isCount(had) || had > finish || typeof fallen !== 'boolean') return null;
+    // Een tijd heb je precies dan als je binnen bent.
+    if (had === finish ? !isCount(own) || own > PARKOUR_TIME * 10 : own !== null) return null;
+    parsed.climbers.push({ player, body, had, time: own as number | null, fallen });
+  }
+  return parsed;
 }
 
 /** Null is een geldig antwoord: onbeperkt rennen. Bij onzin komt er undefined uit. */

@@ -2,7 +2,9 @@ import { ARROW_AFTER, FIGHTERS, FIGHT_TIME, HEARTS, REFILL_PACE, SAFE_TIME, STAR
 import { HIDER_RUN_TIME, HIDE_TIME, OUTSIDE_TIME, PRACTICE_ANIMALS, SEEKER_RUN_TIME, SEEK_TIME } from '../sim/hide';
 import { ANGRY_TIME } from '../sim/impostor';
 import { COUNT_TIME, LIGHT_TIME, TRACK } from '../sim/light';
+import { roundMaps } from '../maps/rounds';
 import type { GameMode } from '../sim/modes';
+import { PARKOUR_COUNT, PARKOUR_LAST, PARKOUR_TIME } from '../sim/parkour';
 import { BACK_TIME, LAPS, LAST_CALL, RACE_CARS } from '../sim/race';
 import { ACCU_TIME, LAKEN_TIME, POT_TIME } from '../sim/raceCar';
 import { REFILL, RUN_TIME } from '../sim/stamina';
@@ -77,6 +79,17 @@ export const rules: Record<GameMode, readonly string[]> = {
     'Slakkenspoor en Boze kabouter leg je achter je neer. Mollengang stuurt een mol vooruit over de baan.',
     'Wie geraakt is, knippert en is even niet te raken. Je item houd je altijd.',
     `AI-dieren rijden mee tot er ${RACE_CARS} auto's zijn. Ben je alleen? Dan is het een oefenronde.`,
+  ],
+  parkour: [
+    `Spring over de spullen in de tuin naar de speeltoren. Na ${PARKOUR_COUNT} seconden aftellen zakt het hek.`,
+    `Onderweg staan ${roundMaps.parkour.course.checkpoints.length} rode vlaggen: de controlepunten. Die moet je allemaal hebben, op volgorde.`,
+    'Val je op de grond, dan sta je zo weer op je laatste controlepunt. Een tuinstoel, de tafel en het schaduwdoek tellen ook als grond.',
+    'Witte pijlen wijzen de veilige weg. Een gele pijl is een verre sprong: daar moet je voor rennen.',
+    'Rennen en springen kosten kracht. Sta even stil, dan vult je balkje weer bij.',
+    'Spelers botsen niet met elkaar, en pikken doet hier niets.',
+    `Wie als eerste op de speeltoren staat, wint. De rest heeft dan nog ${PARKOUR_LAST} seconden. Na ${PARKOUR_TIME / 60} minuten stopt de ronde altijd.`,
+    'Daarna telt wie de meeste controlepunten heeft. Is dat gelijk, dan wie daar het eerst was.',
+    'Je bent het dier dat je zelf gekozen hebt. Ben je alleen? Dan speel je tegen je eigen beste tijd.',
   ],
   hide: [
     'Iedereen begint op het kleed. Eén speler is de zoeker. Wie dat is, wisselt elke ronde.',

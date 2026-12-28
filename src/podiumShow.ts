@@ -43,16 +43,18 @@ export class PodiumShow {
     }
     this.remember(room);
     const { phase, game, size, scores, left } = tournament;
-    const spot = room.map.podium;
+    // Een parkourbaan is weg bij het podium.
+    const map = room.map.bare ?? room.map;
+    const spot = map.podium;
     const isLast = phase === 'podium' || (phase === 'result' && game === size);
     if (!isLast || !spot || scores.length === 0) {
       this.stop();
       return null;
     }
-    const key = JSON.stringify([room.map.id, scores.map(({ player, place }) => [player, place, this.guests.get(player)])]);
+    const key = JSON.stringify([map.id, scores.map(({ player, place }) => [player, place, this.guests.get(player)])]);
     if (!this.ceremony || (key !== this.key && this.time === null)) {
       this.key = key;
-      this.ceremony = new Ceremony(room.map, spot, scores, (player) => ({ name: this.nameOf(player), animal: this.guests.get(player)?.animal ?? DEFAULT_ANIMAL }));
+      this.ceremony = new Ceremony(map, spot, scores, (player) => ({ name: this.nameOf(player), animal: this.guests.get(player)?.animal ?? DEFAULT_ANIMAL }));
       this.view.preparePodium(this.ceremony);
     }
     if (phase === 'result') return null;

@@ -46,6 +46,8 @@ export interface GameMap {
   spawn: { x: number; z: number; radius: number; yaw: number };
   /** De parkourbaan die er nu in staat. Zijn botsvormen zitten al bij `colliders`. */
   course?: Course;
+  /** Dezelfde tuin zonder die baan. Daar staat ook het podium, want dan is er plek. */
+  bare?: GameMap;
   /** Waar na een toernooi het erepodium staat. Elke tuin waar je een ronde speelt heeft er een, zie src/maps/rounds.ts. */
   podium?: PodiumSpot;
   /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje nu staat. */
@@ -102,6 +104,13 @@ export interface RoundMap extends GameMap {
 /** Een baan met een finish. `home` is dezelfde tuin voor wie al binnen is: die kan de baan niet meer op. */
 export interface LightMap extends RoundMap {
   race: { finish: number; home: GameMap };
+}
+
+/** Een tuin met een parkourbaan. `home` is dezelfde tuin voor wie al binnen is: die kan niet meer van de finish af vallen. */
+export interface ParkourMap extends RoundMap {
+  course: Course;
+  bare: GameMap;
+  home: GameMap;
 }
 
 /** Een tuin met een racebaan voor RC-autootjes. */

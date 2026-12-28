@@ -1,4 +1,5 @@
 import { MODES, isGameMode, type GameMode, type RoundInfo } from './modes';
+import { climberPlace } from './parkour';
 import { STEP } from './pigeon';
 import { shuffled } from './round';
 
@@ -102,6 +103,12 @@ export function gamePoints(round: RoundInfo, players: readonly number[]): Map<nu
       return pointsFor(byScore(players, (player) => {
         const at = round.racers.findIndex((racer) => racer.player === player);
         return at < 0 ? -Infinity : -at;
+      }));
+    case 'parkour':
+      // Eerst wie binnen is, daarna wie de meeste controlepunten heeft. Zonder controlepunt sta je gelijk.
+      return pointsFor(byScore(players, (player) => {
+        const climber = round.climbers.find((other) => other.player === player);
+        return climber ? -climberPlace(round.climbers, climber) : -Infinity;
       }));
     case 'impostor':
       return pointsFor(bySurvival(players, round.out));

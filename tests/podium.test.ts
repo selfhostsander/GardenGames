@@ -22,7 +22,7 @@ import { seeded } from './seeded';
 
 const scoresOf = (...places: number[]) => places.map((place, player) => ({ player, place, points: 10 - place }));
 const guest = (player: number) => ({ name: `Dier ${player}`, animal: 'frog' as const });
-const gardens = [...new Map(Object.entries(roundMaps).map(([mode, map]) => [map as GameMap & typeof map, mode]))].map(([map, mode]) => [mode, map] as const);
+const gardens = [...new Map(Object.entries(roundMaps).map(([mode, map]) => [('bare' in map ? map.bare : map) as GameMap & typeof map, mode]))].map(([map, mode]) => [mode, map] as const);
 const party = (map: (typeof gardens)[number][1], ...places: number[]) => new Ceremony(map, map.podium, scoresOf(...places), guest);
 
 /** Een gewone stand, twee spelers, gelijke plaatsen, en alle acht op dezelfde trede. */
