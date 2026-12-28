@@ -572,6 +572,7 @@ export class SceneView {
     position.copy(this.rig.position);
     this.camera.rotation.set(this.rig.pitch, this.rig.yaw, 0, 'YXZ');
     this.lookAtCrowd(dt);
+    this.stage.clearView(position, { x, z });
   }
 
   /** Een dier dichtbij krijgt meer haren en veren. Dieren die net geraakt zijn, knipperen. */

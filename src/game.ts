@@ -70,7 +70,7 @@ const JUMP_MEMORY = 4;
 /** Zoveel stappen wacht een gekozen emote tot je stilstaat op de grond. */
 const EMOTE_MEMORY = 30;
 /** In een race staat de camera zoveel meter verder weg, en kijkt hij iets meer van boven. */
-const RACE_VIEW = { distance: 0.9, pitch: 0.12, boost: 7 };
+const RACE_VIEW = { distance: 1.1, pitch: 0.2, boost: 7 };
 
 /** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
 const HEARING = { garden: 9, round: 4.5, hide: 3 };
@@ -762,7 +762,7 @@ export class Game {
     this.ui.setPrompt(this.nearby(self));
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.touch.showStick(this.controls.pad.stick);
-    this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
+    this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && !races && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     // Wie in een auto zit, loopt niet.

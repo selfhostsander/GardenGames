@@ -43,6 +43,8 @@ const MOLE_JUMP = 0.42;
 const BLINKS = 6;
 /** Zoveel meter van tevoren krijg je een waarschuwing. */
 const MOLE_WARNING = 16;
+/** Dichter dan zoveel meter bij de camera staat een auto in de weg. */
+const IN_THE_WAY = 1.45;
 
 /** De auto's met hun rijders, de nestkastjes en alles wat er op de baan ligt. Er staat alleen iets als er een race is. */
 export class RaceStage {
@@ -165,6 +167,13 @@ export class RaceStage {
   /** Waar een auto staat, voor een naam erboven. */
   positionOf(id: number): THREE.Vector3 | null {
     return this.drivers.get(id)?.car.root.position ?? null;
+  }
+
+  /** Een andere auto vlak voor de lens zou alles bedekken, dus die laat de camera even weg. */
+  clearView(camera: THREE.Vector3, own: { x: number; z: number }): void {
+    for (const { car: { root } } of this.drivers.values()) {
+      if (Math.hypot(root.position.x - own.x, root.position.z - own.z) > 0.05 && root.position.distanceTo(camera) < IN_THE_WAY) root.visible = false;
+    }
   }
 
   get roots(): THREE.Object3D[] {

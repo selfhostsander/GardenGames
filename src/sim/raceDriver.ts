@@ -15,7 +15,7 @@ export interface Sight {
 }
 
 /** Zoveel van het gas geeft de langzaamste en de snelste AI-rijder. */
-const SKILL = { min: 0.83, max: 0.955 };
+const SKILL = { min: 0.86, max: 0.975 };
 /** Zo vaak ziet hij iets op de baan op tijd liggen. */
 const DODGES = 0.5;
 const TAKES_SHORTCUT = 0.35;
