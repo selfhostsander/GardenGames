@@ -153,7 +153,7 @@ describe.each(ALL)('meekijken bij %s', (mode) => {
     table.until('playing');
     table.sides[0]!.close();
     table.sides.length = 0;
-    if (mode === 'petryk' || mode === 'ffa' || mode === 'light') table.until('over');
+    if (mode === 'petryk' || mode === 'ffa' || mode === 'light' || mode === 'race') table.until('over');
     expect(table.host.round!.phase).toBe('over');
     expect(roundOf(enter(table.host, 'Laat'))).toMatchObject({ phase: 'over', bodyId: NO_BODY });
   });
