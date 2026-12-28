@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { onCloth, parkourGarden, sail } from '../src/maps/sail';
 import { sailLayout } from '../src/maps/sailLayout';
+import { seating } from '../src/maps/sailSeating';
 import type { GameMap } from '../src/maps/types';
 import type { SailView } from '../src/render/sail';
 import { JUMP_HEIGHT, NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonState } from '../src/sim/pigeon';
@@ -36,8 +37,9 @@ describe('de Zeiltuin', () => {
     expect(highest).toBeLessThanOrEqual(0.35);
   });
 
-  it('laat het gras, de vlonder en het terras leeg', () => {
+  it('laat het gras, de vlonder en het terras leeg, op de tuinset na', () => {
     for (let x = -5; x <= 5.2; x += 0.2) for (let z = deck.maxZ + 0.2; z <= 9.6; z += 0.2) {
+      if (Math.abs(x - seating.x) < 1.5 && Math.abs(z - seating.z) < 1.5) continue;
       if (Math.hypot(x - sailLayout.sail.poles[0].x, z - sailLayout.sail.poles[0].z) > 0.4) expect(isFree(open, x, z), `${x}, ${z}`).toBe(true);
     }
     for (let x = deck.minX + 0.2; x <= deck.maxX - 0.2; x += 0.2) for (let z = -9.8; z < deck.maxZ; z += 0.2) expect(groundHeight(x, z, deck.height, open)).toBe(deck.height);
@@ -64,6 +66,16 @@ describe('de Zeiltuin', () => {
       expect(held.x > gate.minX && held.x < gate.maxX && held.z < gate.maxZ).toBe(true);
       const free = walk(start, moveX, moveZ, 4, true).at(-1)!;
       expect(free.x > gate.minX && free.x < gate.maxX && free.z < gate.maxZ).toBe(false);
+    }
+  });
+
+  it('heeft een tuinset waar je op de tafel en op alle zes de stoelen kunt staan', () => {
+    const { x, z, table, chair, chairs } = seating;
+    expect(groundHeight(x, z, 2, open)).toBeCloseTo(table.top);
+    expect(chairs).toHaveLength(6);
+    for (const place of chairs) {
+      const height = groundHeight(x + place.x, z + place.z, 0.6, open);
+      expect(Math.abs(height - chair.seat)).toBeLessThan(0.08);
     }
   });
 
@@ -119,7 +131,7 @@ describe('het beeld van de Zeiltuin', () => {
 
   it('merkt elk voorwerp op waarvan de botsvorm ontbreekt', () => {
     const missing = findGaps(view.root, { ...sail, colliders: [] }).join('\n');
-    for (const name of ['vlonder', 'schaduwdoek', 'paal van het doek', 'struik', 'heg', 'pot', 'hek om de start', 'dak']) expect(missing, name).toContain(name);
+    for (const name of ['vlonder', 'schaduwdoek', 'paal van het doek', 'struik', 'heg', 'pot', 'tuintafel', 'tuinstoel', 'hek om de start', 'dak']) expect(missing, name).toContain(name);
   }, 60000);
 
   it('laat het hek in de grond zakken en weer opkomen', () => {

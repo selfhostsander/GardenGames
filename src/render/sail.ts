@@ -9,6 +9,7 @@ import { buildCloth } from './sailCloth';
 import { buildGreen } from './sailGreen';
 import { buildGround } from './sailGround';
 import { buildHouse } from './sailHouse';
+import { buildSeating } from './sailSeating';
 import { between, group, lighten, put, randomFrom, slice, timber, toned, wood } from './yard/kit';
 
 /** Zoveel seconden doet het hek erover om in de grond te zakken. */
@@ -45,6 +46,7 @@ export function buildSailParts(): SailView & { fence: THREE.Group; course: THREE
   buildHouse(root);
   buildCloth(root);
   buildGreen(root);
+  buildSeating(root);
   const fence = buildGate(root);
   const course = buildCourse(sail, parkourCourse);
   course.visible = false;

@@ -5,7 +5,7 @@ import { parkourGarden, sail } from '../src/maps/sail';
 import type { GameMap } from '../src/maps/types';
 import { emptyField, parkourField } from '../src/preview/parkourField';
 import { CameraRig } from '../src/sim/cameraRig';
-import { JUMP_HEIGHT, NO_INPUT, STEP, idle, resolveCollisions, PIGEON_RADIUS, spawnPigeon, stepPigeon, type PigeonState } from '../src/sim/pigeon';
+import { JUMP_HEIGHT, NO_INPUT, STEP, groundHeight, idle, resolveCollisions, PIGEON_RADIUS, spawnPigeon, stepPigeon, type PigeonState } from '../src/sim/pigeon';
 import { freshStamina } from '../src/sim/stamina';
 import { fakeCanvas } from './fakeCanvas';
 import { findGaps } from './gaps';
@@ -103,11 +103,26 @@ describe.each(GARDENS)('parkourbaan in $name', ({ empty, map }) => {
     if (Math.hypot(free.x - x, free.z - z) < 1e-6) standing.push({ x, z });
   }
 
-  it('kun je vanaf de grond alleen bij de start op', () => {
+  /** Ook boven op wat er al in de tuin stond, als je daar vanaf de grond op kunt springen: een tuinstoel, en vandaar de tafel. */
+  const perches = standing.map((spot) => ({ ...spot, y: floorOf(empty, spot.x, spot.z) }));
+  let higher: { x: number; z: number; y: number }[] = [];
+  for (let x = -5.8; x < 5.9; x += 0.1) for (let z = -9.8; z < 9.9; z += 0.1) for (const top of [0.6, 1.02, 2]) {
+    const y = groundHeight(x, z, top, empty);
+    const free = resolveCollisions(x, z, PIGEON_RADIUS, map, y);
+    if (y > floorOf(empty, x, z) + 0.05 && Math.hypot(free.x - x, free.z - z) < 1e-6) higher.push({ x, z, y });
+  }
+  for (let more = true; more;) {
+    const now = higher.filter((spot) => perches.some(({ x, y, z }) => Math.hypot(x - spot.x, z - spot.z) < 1 && y > spot.y - JUMP_HEIGHT - 0.03));
+    more = now.length > 0;
+    perches.push(...now);
+    higher = higher.filter((spot) => !now.includes(spot));
+  }
+
+  it('kun je vanaf de grond of de tuinset alleen bij de start op', () => {
     const climbed = new Set<string>();
-    for (const { x, z } of standing) for (let turn = 0; turn < 8; turn++) {
+    for (const { x, y, z } of perches) for (let turn = 0; turn < 8; turn++) {
       const input = { ...NO_INPUT, moveX: Math.sin((turn * Math.PI) / 4), moveZ: Math.cos((turn * Math.PI) / 4), sprint: true };
-      let state = at(map, x, floorOf(empty, x, z), z);
+      let state = at(map, x, y, z);
       for (let i = 0; i < 30; i++) {
         state = stepPigeon(state, { ...input, jump: true }, map);
         if (state.vy === 0) for (const o of course.obstacles) if (standsOn(empty, o, state)) climbed.add(o.id);
