@@ -22,6 +22,7 @@ import type { Emote } from '../sim/emotes';
 import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
 import { GREEN } from './groen';
+import { PARKOUR } from './parkourShots';
 
 type Place = readonly [x: number, y: number, z: number];
 interface Spot {
@@ -483,6 +484,7 @@ for (const name of Object.keys(recipes) as SurfaceName[]) {
 }
 
 for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, animals: [], ...shot };
+Object.assign(SHOTS, PARKOUR satisfies Record<string, Shot>);
 
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
