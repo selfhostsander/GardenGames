@@ -17,7 +17,7 @@ const GARDENS = [{ name: 'testveld', empty: emptyField, map: parkourField }, { n
 const at = (map: GameMap, x: number, y: number, z: number, yaw = 0): PigeonState => ({ ...spawnPigeon(map, 0), x, y, z, yaw });
 const isShortcut = (from: string, to: string) => course.shortcuts.some((s) => s.from === from && s.to === to);
 /** De enige sprong op de veilige weg waar je voor moet rennen. */
-const mustRun = (from: string, to: string) => (from === 'balk2' && to === 'bak2') || isShortcut(from, to);
+const mustRun = (from: string, to: string) => (from === 'balk2' && to === 'kratten3') || isShortcut(from, to);
 /** De snelle weg: alle korte routes. */
 const fast = course.shortcuts.reduce<readonly string[]>((ids, { from, to }) => ids.filter((_, i) => i <= ids.indexOf(from) || i >= ids.indexOf(to)), course.route);
 
@@ -60,6 +60,15 @@ describe.each(GARDENS)('parkourbaan in $name', ({ empty, map }) => {
       expect(Math.abs(x) + Math.min(w, d) / 2).toBeLessThan(5.3);
       expect(Math.abs(z) + Math.min(w, d) / 2).toBeLessThan(9.9);
     }
+  });
+
+  it('begint laag en wordt steeds hoger, met lage stukken ertussen', () => {
+    const tops = course.route.map((id) => obstacleOf(course, id).h);
+    const highest = [0, 1, 2, 3].map((part) => Math.max(...tops.slice(part * 11, (part + 1) * 11)));
+    expect(tops[0]).toBeLessThan(0.4);
+    expect(tops.at(-1)).toBe(Math.max(...tops));
+    highest.slice(1).forEach((top, i) => expect(top).toBeGreaterThan(highest[i]!));
+    expect(tops.slice(1).filter((top, i) => top < tops[i]! - 0.35).length).toBeGreaterThanOrEqual(5);
   });
 
   it.each([1, 0.85])('is helemaal te lopen, ook met %f van je snelheid', (pace) => {
@@ -153,7 +162,7 @@ describe.each(GARDENS)('parkourbaan in $name', ({ empty, map }) => {
     const stuck: string[] = [];
     for (let x = -5.8; x < 5.9; x += 0.1) for (let z = -9.8; z < 9.9; z += 0.1) {
       if (!course.obstacles.some((o) => Math.hypot(Math.max(0, Math.abs(x - o.x) - o.w / 2), Math.max(0, Math.abs(z - o.z) - o.d / 2)) < 1.5)) continue;
-      let state = at(map, x, 3.2, z);
+      let state = at(map, x, 4, z);
       for (let i = 0; i < 60; i++) state = stepPigeon(state, idle(state), map);
       const floor = floorOf(empty, state.x, state.z);
       if (state.y > floor + 0.05) continue;

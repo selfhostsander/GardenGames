@@ -15,14 +15,14 @@ const seen = (kind: AnimalKind, id: string, to: string) => ({ ...base, follow: {
 
 export const PARKOUR = {
   'parkour-boven': { ...base, from: [0, 33, -2.4] as const, to: [0, 0, -2.41] as const, view: 40, animals: [] },
-  'parkour-overzicht': { ...base, from: [-5.4, 4, 5.6] as const, to: [1, 0.4, -3] as const, view: 70, animals: [standing('rabbit-white', 'regenton', 'compostbak'), standing('pigeon', 'plank1', 'oppottafel')] },
+  'parkour-overzicht': { ...base, from: [-5.4, 4.6, 5.6] as const, to: [1, 0.4, -3] as const, view: 70, animals: [standing('rabbit-white', 'regenton', 'compostbak'), standing('pigeon', 'plank1', 'pallets1')] },
   'parkour-start': { ...base, from: [-2.9, 1.5, -9.6] as const, to: [2.5, 0.6, -7.4] as const, view: 60, animals: [standing('chicken-brown', 'krat', 'tuintafel')] },
   'parkour-baan1': { ...base, from: [1.2, 1.9, -7.4] as const, to: [-0.3, 0.7, -4.4] as const, view: 75, animals: [standing('pigeon', 'pot2', 'plank1')] },
   'parkour-baan2': { ...base, from: [0.2, 2.1, -5] as const, to: [0.1, 0.7, -2] as const, view: 85, animals: [standing('frog', 'rondetafel', 'muurtje')] },
   'parkour-baan3': { ...base, from: [0.4, 2.2, -2.2] as const, to: [0.1, 0.8, 0.7] as const, view: 85, animals: [standing('hedgehog', 'balk1', 'houtstapel')] },
   'parkour-baan4': { ...base, from: [0, 2.4, 0.4] as const, to: [0, 0.9, 3.2] as const, view: 85, animals: [standing('rabbit-brown', 'paal3', 'paal4')] },
   'parkour-toren': { ...base, from: [0.6, 2.7, 3.2] as const, to: [-3, 1.5, 7] as const, view: 65, animals: [standing('rooster', 'stam4', 'balk3')] },
-  'parkour-speler-plank': seen('pigeon', 'plank1', 'oppottafel'),
+  'parkour-speler-plank': seen('pigeon', 'plank1', 'pallets1'),
   'parkour-speler-keuze': seen('rabbit-white', 'houtstapel', 'hok'),
   'parkour-speler-paal': seen('chicken-brown', 'paal2', 'paal3'),
   'parkour-speler-einde': seen('rabbit-brown', 'balk3', 'speeltoren'),
