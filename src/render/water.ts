@@ -23,6 +23,8 @@ export type PondOptions = Size & {
   weed?: number;
   /** Rond: een zachte oever van aarde en mos. Recht: een rand van hardsteen. */
   rim?: boolean;
+  /** Een zwembad: blauwe tegels op de bodem en langs de wanden, in plaats van steen met aanslag. */
+  tiles?: boolean;
 };
 
 /** Een vijver. Zet hem op zijn plek met `position`; draaien of schalen kan niet. */
@@ -143,7 +145,11 @@ const WATER_LIGHT = /* glsl */`
       bed = texture2D( wallMap, vec2( sideways ? across.y : across.x, low ) * 1.1 );
       // Aanslag: onder water groen, vlak onder het oppervlak lichter.
       float slime = placeNoise( vec3( across * 14.0, low * 9.0 ) );
-      bed.rgb *= mix( vec3( 0.5, 0.55, 0.32 ), vec3( 0.85, 0.9, 0.7 ), slime * smoothstep( 0.2, 0.0, low ) );
+      #ifdef IS_POOL
+        bed.rgb *= POOL_BLUE;
+      #else
+        bed.rgb *= mix( vec3( 0.5, 0.55, 0.32 ), vec3( 0.85, 0.9, 0.7 ), slime * smoothstep( 0.2, 0.0, low ) );
+      #endif
       bedNormal = sideways ? vec3( - sign( down.x ), 0.35, 0.0 ) : vec3( 0.0, 0.35, - sign( down.z ) );
       bedPlace = across;
       open = 0.75;
@@ -157,7 +163,11 @@ const WATER_LIGHT = /* glsl */`
     open = detail.a;
     // Aan de kant is het ondiep en ligt er zand in plaats van bladeren.
     float patchy = placeNoise( vec3( atBed * 1.7, 4.0 ) );
-    bed.rgb *= mix( vec3( 0.62, 0.66, 0.5 ), vec3( 1.12, 1.05, 0.92 ), patchy );
+    #ifdef IS_POOL
+      bed.rgb *= POOL_BLUE;
+    #else
+      bed.rgb *= mix( vec3( 0.62, 0.66, 0.5 ), vec3( 1.12, 1.05, 0.92 ), patchy );
+    #endif
     #ifdef IS_RECT
       open *= 0.45 + 0.55 * smoothstep( 0.0, 0.16, shoreAt( bedPlace ) );
     #endif
@@ -218,12 +228,12 @@ const WATER_LIGHT = /* glsl */`
 
 /** Het water zelf. Elke vijver heeft een eigen materiaal, want elke vijver spiegelt iets anders. */
 function waterMaterial(size: PondOptions, waves: readonly number[], mirror: Mirror): THREE.MeshStandardMaterial {
-  const { depthLook = 0.32, murk = 1, weed = 0.35 } = size;
-  const floor = mirror.own ? 'vijverbodem' : 'kei';
+  const { depthLook = 0.32, murk = 1, weed = 0.35, tiles = false } = size;
+  const floor = tiles ? 'wandtegel' : mirror.own ? 'vijverbodem' : 'kei';
   const { metres } = recipes[floor];
   const bottom = order(floor, recipes[floor]);
   // Nu al bestellen: bij het vertalen van de shader is het bakken al geweest.
-  const [kroos, ripples, stone] = [order('kroos', recipes.kroos), order('rimpels', recipes.rimpels), order('hardsteen', recipes.hardsteen)];
+  const [kroos, ripples, stone] = [order('kroos', recipes.kroos), order('rimpels', recipes.rimpels), tiles ? bottom : order('hardsteen', recipes.hardsteen)];
   const material = new THREE.MeshStandardMaterial({ roughness: 0.1 });
   material.defines = {
     ...material.defines, ...surroundingsDefines(),
@@ -231,6 +241,7 @@ function waterMaterial(size: PondOptions, waves: readonly number[], mirror: Mirr
     BED_SCALE: (1 / metres[0]).toFixed(4), WEED_SCALE: (1 / recipes.kroos.metres[0]).toFixed(4),
     RIPPLE: mirror.own ? '0.085' : '0.04',
     ...(size.shape === 'rect' && { IS_RECT: '' }),
+    ...(tiles && { IS_POOL: '', POOL_BLUE: 'vec3( 0.1, 0.5, 0.86 )' }),
     ...(mirror.own && canReflect() && { HAS_MIRROR: '' }),
   };
   return finish(material, {

@@ -2,6 +2,8 @@
 // of alle foto's tegelijk maken met `npm run foto`. Deze pagina zit niet in de versie voor spelers.
 import * as THREE from 'three';
 import { falcon } from '../maps/falcon';
+import { race } from '../maps/race';
+import { spotAt } from '../maps/track';
 import { wheat } from '../maps/wheat';
 import { garden, layout } from '../maps/garden';
 import { hideHouse } from '../maps/hideHouse';
@@ -72,6 +74,13 @@ const crowd = (spots: readonly (readonly [number, number, number])[]) => {
   return spots.map(([x, z, yaw], i) => animal(kinds[i % kinds.length]!, x, z, yaw, i % 3 === 0 ? 0.6 : 0));
 };
 /** Alle vijftien naast elkaar op de startplek van de Tarwetuin. De eerste staat in het midden. */
+/** Dieren op de baan van de Racetuin, met de neus in de rijrichting: steeds meters na de finish en meters naar rechts. */
+const onTrack = (...spots: readonly (readonly [at: number, aside: number])[]): Spot[] => crowd(spots.map(([at, aside]) => {
+  const { x, z, yaw } = spotAt(race.track.line, at, aside);
+  return [x, z, yaw];
+}));
+const raceGrid = (): Spot[] => crowd(race.track.slots.map(({ x, z, yaw }) => [x, z, yaw]).reverse() as [number, number, number][]);
+
 const wheatRow = (): Spot[] => {
   const { slots, yaw } = wheat.start;
   const others = crowd(slots.filter((_, i) => i !== 7).map(({ x, z }) => [x, z, yaw] as const));
@@ -309,6 +318,17 @@ export const SHOTS: Record<string, Shot> = {
   'schuurtjes-hoek': { map: yard, from: [5.2, 1.4, 3.9], to: [-3, 1, 4.9], animals: crowd([[2.2, 5.4, 0.6], [2.7, 3.6, 2.4]]) },
   'schuurtjes-gangetje': { map: yard, from: [8.5, 0.5, 0.05], to: [8.62, 0.62, -5], animals: crowd([[8.6, -1.2, 0.4]]) },
   'schuurtjes-ton': { map: yard, from: [8.3, 1.62, 6.3], to: [-4, 0.9, 1.4], animals: [] },
+  'race-boven': { map: race, from: [0, 47, 0.01], to: [0, 0, 0], view: 47, animals: raceGrid() },
+  'race-start': { map: race, follow: { pitch: 0.12, side: 1 }, open: true, animals: raceGrid() },
+  'race-haarspeld': { map: race, follow: { pitch: 0.16, side: 1 }, open: true, animals: onTrack([49.5, 0.5], [55, -0.6], [60, 0.4]) },
+  'race-zwembad': { map: race, from: [-21.3, 2.6, -8.9], to: [-13.4, 0.2, -16], view: 62, animals: onTrack([51, 0.3], [59, 0]) },
+  'race-zandbak': { map: race, from: [-10.2, 2.7, -9.6], to: [-17.3, 0.3, -2], view: 62, animals: onTrack([41, 0], [36, 0.7], [44, -0.5]) },
+  'race-brug': { map: race, from: [-1.7, 1.15, -8.3], to: [5.5, 0.35, -8.9], view: 58, animals: onTrack([101, 0.4], [105, -0.6]) },
+  'race-schuur': { map: race, from: [0.6, 1.3, 14.5], to: [3.4, 1.2, 6], view: 60, open: true, animals: crowd([[3, 8.6, Math.PI]]) },
+  'race-binnen': { map: race, follow: { pitch: 0.1, side: 1 }, animals: crowd([[3, 4, Math.PI], [2, 5.4, Math.PI], [4.2, 5.4, Math.PI]]) },
+  'race-huis': { map: race, from: [5, 2.4, -5], to: [15, 1.6, -11], view: 62, animals: onTrack([112, 0]) },
+  'race-bomen': { map: race, from: [8.8, 1.3, 7.5], to: [11.5, 1.1, -3], view: 62, animals: onTrack([128, 0]) },
+  'race-podium': { map: race, from: [-12.2, 1.4, 14], to: [-9, 0.6, 10.6], view: 60, animals: [] },
   'tarwe-start': { map: wheat, follow: { pitch: 0.1, side: 1 }, animals: wheatRow() },
   'tarwe-baan': { map: wheat, follow: { pitch: 0.12, side: 1 }, open: true, animals: [animal('pigeon', 8, 1, Math.PI / 2, 1.7), ...crowd([[3, -3, 1.4], [5, 4.5, 1.7], [-2, 1.8, 1.5], [1, -6, 1.6], [6, -1.4, 1.6]])] },
   'tarwe-rood': { map: wheat, follow: { pitch: 0.1, side: 1 }, open: true, animals: wheatRow(), happens: (view) => view.setGirl(1, 1) },

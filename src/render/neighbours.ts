@@ -14,7 +14,7 @@ export interface NeighbourOptions {
   eaves: number;
   rise: number;
   brick?: Extract<SurfaceName, 'baksteenRood' | 'baksteenGeel' | 'baksteenGrijs' | 'baksteenAntraciet' | 'baksteenWit' | 'betonsteen' | 'pleister'>;
-  roof?: 'dakpan' | 'dakpanAntraciet';
+  roof?: 'dakpan' | 'dakpanAntraciet' | 'dakpanOranje';
   /** Geverfde rabatdelen in deze kleur, in plaats van steen. */
   boards?: THREE.ColorRepresentation;
   /** Kleur van kozijnen en dakranden. */

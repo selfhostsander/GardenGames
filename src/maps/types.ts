@@ -1,5 +1,6 @@
 import type { GameMode } from '../sim/modes';
 import type { Terrain } from './terrain';
+import type { RaceTrack } from './track';
 
 /** Een obstakel waar duiven en de camera tegenaan botsen. Maten in meters. */
 export type Collider = {
@@ -96,6 +97,11 @@ export interface RoundMap extends GameMap {
 /** Een baan met een finish. `home` is dezelfde tuin voor wie al binnen is: die kan de baan niet meer op. */
 export interface LightMap extends RoundMap {
   race: { finish: number; home: GameMap };
+}
+
+/** Een tuin met een racebaan voor RC-autootjes. */
+export interface RaceMap extends RoundMap {
+  track: RaceTrack;
 }
 
 export type HideMap = GameMap & Required<Pick<GameMap, 'hide' | 'podium'>>;

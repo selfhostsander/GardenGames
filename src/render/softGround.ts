@@ -10,7 +10,7 @@ import type { SurfaceName } from './surfaces';
  */
 
 /** Na het gazon, voor de ronde schaduw onder een dier (zie `ABOVE_SHADOW`). */
-const ORDER = 0.5;
+export const ORDER = 0.5;
 
 export interface SoftOptions extends SurfaceOptions {
   /** Over zoveel meter wordt de grond doorzichtig. */
@@ -21,7 +21,8 @@ export interface SoftOptions extends SurfaceOptions {
 
 const made = new Map<string, THREE.MeshStandardMaterial>();
 
-function softSurface(name: SurfaceName, { soft = 0.07, wild = 0.16, ...options }: SoftOptions): THREE.MeshStandardMaterial {
+/** De vorm heeft per hoekpunt `inward` nodig: meters tot de rand. */
+export function softSurface(name: SurfaceName, { soft = 0.07, wild = 0.16, ...options }: SoftOptions): THREE.MeshStandardMaterial {
   const key = JSON.stringify([name, soft, wild, options]);
   const known = made.get(key);
   if (known) return known;

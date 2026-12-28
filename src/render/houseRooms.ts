@@ -6,8 +6,10 @@ import { doorLeaf, house, houseColliders } from '../maps/house';
 import { collidersOf, type Thing } from '../maps/thing';
 import type { Collider, GameMap } from '../maps/types';
 import { orchard } from '../maps/orchard';
+import { race } from '../maps/race';
 import { yard } from '../maps/yard';
 import { BARN_LIGHT } from './barn';
+import { RACE_SHED_LIGHT } from './raceShed';
 import type { Daylight, Indoors, Lamp, Room, Solid } from './rooms';
 import { SHED_LIGHT } from './yard/sheds';
 
@@ -136,6 +138,7 @@ export function indoorsOf(map: GameMap): Indoors | null {
   }
   if (map.id === orchard.id) return BARN_LIGHT;
   if (map.id === yard.id) return SHED_LIGHT;
+  if (map.id === race.id) return RACE_SHED_LIGHT;
   if (map.id === falcon.id) return (garage ??= falconRooms());
   if (map.id !== 'garden') return null;
   return (small ??= { rooms: [kitchenRoom], daylight: [doorway, windows.keuken], lamps: [lamps.tafel], solids: kitchenSolids().filter(isBig) });

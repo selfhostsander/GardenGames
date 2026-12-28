@@ -3,6 +3,8 @@ import { falcon } from '../src/maps/falcon';
 import { falconLayout } from '../src/maps/falconLayout';
 import { garden } from '../src/maps/garden';
 import { LOOSE } from '../src/maps/loose';
+import { race } from '../src/maps/race';
+import { raceLayout } from '../src/maps/raceLayout';
 import { orchard, orchardLayout } from '../src/maps/orchard';
 import type { Collider, GameMap } from '../src/maps/types';
 import { yard } from '../src/maps/yard';
@@ -24,7 +26,8 @@ const ORCHARD_REACH = 2 * orchardLayout.bale.height + JUMP_HEIGHT + PIGEON_HEIGH
 const YARD_REACH = yardLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
 /** Ook in de Valkentuin. */
 const FALCON_REACH = falconLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
-const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : map.id === falcon.id ? FALCON_REACH : REACH);
+const RACE_REACH = raceLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
+const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : map.id === falcon.id ? FALCON_REACH : map.id === race.id ? RACE_REACH : REACH);
 
 /** Waar elk hoekpunt van een vorm staat: x, y, z achter elkaar. Bij een dier of het kindje buigt het mee met de botten. */
 function cornersOf(mesh: THREE.Mesh, place: THREE.Matrix4): Float32Array {
