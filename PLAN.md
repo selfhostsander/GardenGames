@@ -20,6 +20,7 @@ De tuinen heten:
 | **Schuurtjestuin** | Een middelgrote tuin met schuurtjes en sluipweggetjes |
 | **Valkentuin** | Een patio in een U-vormig huis, met twee beelden van valken |
 | **Tarwetuin** | Een lange zandbaan tussen geschilderde muren, met een reusachtig meisje bij een dode boom |
+| **Zeiltuin** | Een langwerpige achtertuin met een vlonder, loopstenen en een groot schaduwdoek |
 
 De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later komen er meer maps bij. Het spel is daarom universeel opgezet: elke gamemode werkt op elke map, en een nieuwe map kan erbij zonder de spelregels aan te passen.
 
@@ -36,6 +37,8 @@ De vierde map is de schuurtjestuin, tussen de achtertuin en de boomgaard in qua 
 De vijfde map is de Valkentuin, ook tussen de achtertuin en de boomgaard in qua grootte. Midden in een U-vormig huis met donkere pannendaken ligt een beschutte patio, met een rond wit tafeltje onder een parasol en dichte borders. Een licht pad loopt door de open kant naar buiten. Daar liggen een grasveld en, langs de linkervleugel, een lange strook roodbruine grond: samen een L om het huis. Een overdekte doorgang door de linkervleugel verbindt de strook ook direct met de patio, dus nergens zit je in de val. De tuin heet naar twee beelden van een valk: een van steen op een sokkel, midden in de patio, en een van hout op een stronk, op het grasveld bij de strook. Je sluipt achter een border langs of door een holle boomstam, en springt op de muurtjes, krukjes, kratten, houtstapel en de bank rond de boom. Rondom staat een dicht, donker bos achter een houten hek en een hoge heg. Elke ronde begint in de garage in de rechtervleugel. Hier speel je Tikkertje.
 
 De zesde map is de Tarwetuin: een lange, lege baan van droog zand, 60 meter van startlijn tot finishlijn en 18 meter breed. Eromheen staat een strook goudgeel graan met witte torentjes met rode puntdaken. De hoge muren daarachter zijn beschilderd met lucht, wolken en bomen, en dat mag je zien: de panelen sluiten niet helemaal aan en de verf bladdert af. Aan de overkant staat een grote kale boom, naast een wit huisje met een rood dak, onder een klok aan de muur. Bij de boom staat het meisje: een pop van ruim zes meter in een oranje overgooier, met twee staartjes. Ze staat met haar gezicht naar de boom op een draaischijf en kan zich omdraaien naar de baan. Dan komt eerst haar hoofd en daarna haar lijf, en kunnen haar ogen gaan branden. Iedereen begint naast elkaar achter een laag hek bij de startlijn, dat in de grond zakt. Dekking is er nergens. Er hangt hier bijna geen nevel, zodat je vanaf de startlijn meteen ziet welke kant ze op kijkt. Hier speel je Red light, green light.
+
+De zevende map is de Zeiltuin: een langwerpige achtertuin van 12 bij 20 meter. Vooraan staat een huis van rode baksteen met een schuifpui, dakramen en een lage aanbouw. Daarvoor ligt een houten vlonder, een klein sprongetje hoger dan het gras. Het gras glooit zacht, met links struiken en rechts een haag met bomen erachter. Een rij van negen lichte loopstenen loopt van de vlonder naar achteren. Daar ligt over de hele breedte een terras van grijze tegels. In de hoek hangt een groot wit driehoekig schaduwdoek strak tussen drie palen. Je kunt eronderdoor lopen, en wie er kan komen, kan er ook bovenop staan. Elke ronde begint op het terras, achter een laag hek dat in de grond zakt. Het midden is leeg, want hier komt de parkourbaan.
 
 ## Grafische stijl
 Zo echt mogelijk, alsof je op kniehoogte een foto maakt in een Nederlandse achtertuin op een zonnige namiddag. Dit geldt voor alles: dieren, voorwerpen en alle maps.
@@ -321,6 +324,55 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Woonkamer** | In de open haard, onder de bank, achter het gordijn, achter de grote plant, boven op de boekenkast (via de lage kast) |
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
+
+### Items voor de race met RC-auto's
+Dit hoort bij de race, die nog niet in het spel zit. Een race duurt 5 rondes, ongeveer 2 minuten. Je rijdt door een doosje, krijgt één item en gebruikt het met één knop. De eerste versie heeft zes items: Volle accu, Bloempot, Wapperlaken, Slakkenspoor, Boze kabouter en Mollengang. De rest komt later. De getallen gaan uit van een topsnelheid van 7 meter per seconde.
+
+**Voor jezelf**
+
+| Item | Wat je ziet | Wat het doet |
+|---|---|---|
+| **Volle accu** | Vonkjes, en oren en veren plat naar achteren | 2 seconden 9,5 meter per seconde |
+| **Bloempot** | Een pot over je dier, met ogen door een spleet | Vangt één treffer op, hooguit 8 seconden lang |
+| **Kikkersprong** | Je auto springt en je dier spartelt | Je bent 0,9 seconde los: 6 meter ver en 1 meter hoog, over anderen en obstakels heen. Daarna ben je kort sneller |
+| **Noppenbanden** | Dikke modderbanden | 5 seconden lang op gras even snel als op de baan |
+| **Wapperlaken** | Een laken van de waslijn als zeil | 4 seconden 9,1 meter per seconde |
+
+**Dwarszitters**
+
+| Item | Wat je ziet | Wat het doet | Zo ontwijk je het |
+|---|---|---|---|
+| **Slakkenspoor** | Een slak laat achter je een glimmend spoor na, 12 seconden lang | 1 seconde glijden op 70% snelheid | Erlangs rijden |
+| **Boze kabouter** | Een kabouter met zijn armen over elkaar, 15 seconden lang | Je staat 0,6 seconde stil. De kabouter valt om en moppert | Erlangs of eroverheen |
+| **Tuinsproeier** | Een sproeier spuit 4 seconden links en 4 seconden rechts | 1,5 seconde op 75% snelheid | De droge kant kiezen |
+| **Mollengang** | Een bult schiet 3 seconden vooruit over de baan | Wipt je op: 1 seconde op 50% snelheid. De mol zwaait even | Opzij sturen |
+| **Boze hommel** | Vliegt naar wie voor je rijdt, hooguit 20 meter verder | Draait rondjes om je dier: 1,5 seconde op 50% snelheid | Remmen als hij duikt, of een versneller gebruiken |
+| **Duivenpost** | Een schaduw op de weg voor hooguit 3 auto's voor je | Een klodder: 2 seconden op 80% snelheid, met een vlek bovenin beeld en nooit over de weg | Binnen 0,8 seconde uit de schaduw sturen |
+
+**Eerlijk**
+- Na een treffer knipper je en ben je 2,5 seconde niet te raken. Je houdt je item.
+- Versnellers tellen niet op: 9,5 meter per seconde is het maximum. De Bloempot helpt tegen elke dwarszitter.
+- Geen item zoekt speciaal de koploper. Wie achterligt, krijgt vaker een sterke versneller:
+
+| Item | Voorop | Midden | Achteraan |
+|---|---|---|---|
+| Volle accu | 15% | 14% | 16% |
+| Bloempot | 25% | 12% | 6% |
+| Kikkersprong | 12% | 10% | 6% |
+| Noppenbanden | 10% | 10% | 12% |
+| Wapperlaken | 0% | 6% | 24% |
+| Slakkenspoor | 18% | 8% | 2% |
+| Boze kabouter | 14% | 8% | 2% |
+| Tuinsproeier | 6% | 8% | 5% |
+| Mollengang | 0% | 12% | 9% |
+| Boze hommel | 0% | 8% | 8% |
+| Duivenpost | 0% | 4% | 10% |
+
+**Doosjes en accu's**
+- De doosjes zijn houten nestkastjes met een mosterdgeel dak. Er staan drie rijen per ronde. Rijd je erdoor, dan klapt het deurtje open; na 2 seconden is het kastje terug. Heb je al een item, dan blijft het kastje staan.
+- Losse accu's op de baan geven meteen 1 seconde extra vaart. Ze liggen net naast de snelste lijn.
+- Komt er iets op je af, dan zie je kort een teken en hoor je het.
+- AI-dieren krijgen dezelfde items met dezelfde kansen.
 
 ## Toernooi
 Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de meeste punten heeft, wint. Een toernooi begint via de voerbak Start, met minstens 2 spelers.

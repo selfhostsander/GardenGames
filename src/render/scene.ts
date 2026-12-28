@@ -32,6 +32,7 @@ import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
 import { isLighting, lightRooms, relightRooms, setRooms } from './rooms';
+import { buildSail } from './sail';
 import { SandSpray } from './sandSpray';
 import { drawsFloats } from './sky';
 import { Sharpness } from './sharpness';
@@ -98,7 +99,7 @@ interface RoundGarden {
 }
 
 /** Hoe je de tuin van een ronde bouwt, op het id van de map. Alle andere maps gebruiken de lobbytuin. */
-const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFalcon, wheat: buildWheat } satisfies Record<string, () => RoundGarden>;
+const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFalcon, wheat: buildWheat, sail: buildSail } satisfies Record<string, () => RoundGarden>;
 const isRoundGarden = (id: string): id is keyof typeof ROUND_GARDENS => id in ROUND_GARDENS;
 
 /** Zonder `kind` is het een duif. */
