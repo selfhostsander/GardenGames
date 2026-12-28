@@ -97,6 +97,12 @@ export function gamePoints(round: RoundInfo, players: readonly number[]): Map<nu
       };
       return pointsFor(byScore(players, scoreOf));
     }
+    case 'race':
+      // De lijst staat al op volgorde: eerst wie binnen is, daarna wie het verst kwam.
+      return pointsFor(byScore(players, (player) => {
+        const at = round.racers.findIndex((racer) => racer.player === player);
+        return at < 0 ? -Infinity : -at;
+      }));
     case 'impostor':
       return pointsFor(bySurvival(players, round.out));
     case 'hide': {

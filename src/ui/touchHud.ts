@@ -1,9 +1,13 @@
+import { raceItemName, type RaceItem } from '../sim/raceItems';
 import type { TouchButton } from '../input/controls';
 import { STICK_RADIUS, type Stick } from '../input/touchPad';
 import { browserStore } from '../storage';
 import { ButtonWords } from './buttonWords';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
+
+/** Wat de knoppen in een race doen: een auto kiezen, of rijden. */
+export type RaceButtons = 'choosing' | 'driving' | null;
 
 /** De knoppen en de joystick op een touchscherm. */
 export class TouchHud {
@@ -15,6 +19,8 @@ export class TouchHud {
   private readonly jump = this.button('thumb jump', 'jump', 'Spring');
   private readonly emote = this.button('thumb emote', 'emote', 'Emote');
   private watches = false;
+  private race: RaceButtons = null;
+  private item: RaceItem | null = null;
   private readonly knob = el('i');
   private readonly stick = el('div', { className: 'stick', hidden: true }, this.knob);
 
@@ -26,13 +32,32 @@ export class TouchHud {
   }
 
   /** `steers` is onwaar als je dier vanzelf loopt, `watches` is waar als je eruit ligt en meekijkt. */
-  update(steers: boolean, watches: boolean): void {
+  update(steers: boolean, watches: boolean, race: RaceButtons): void {
     this.root.classList.toggle('waiting', !steers);
-    this.jump.hidden = this.emote.hidden = watches;
-    if (watches === this.watches) return;
-    this.watches = watches;
-    if (watches) this.show(this.peck, 'next', 'Volgend dier');
-    else this.show(this.peck, 'peck', 'Pik');
+    this.jump.hidden = watches || race === 'choosing';
+    this.emote.hidden = watches || race !== null;
+    Object.assign(this, { watches, race });
+    this.dress();
+  }
+
+  /** In een race staat je item op de grote knop. */
+  setItem(item: RaceItem | null): void {
+    if (item === this.item) return;
+    this.item = item;
+    this.dress();
+  }
+
+  /** Geeft de knoppen het teken dat nu klopt. */
+  private dress(): void {
+    const { watches, race, item } = this;
+    const wear = (button: HTMLButtonElement, sign: IconName, text: string) => button.dataset.sign !== sign && this.show(button, sign, text);
+    if (watches) wear(this.peck, 'next', 'Volgend dier');
+    else if (race === 'choosing') wear(this.peck, 'car', 'Andere auto');
+    else if (race) wear(this.peck, item ?? 'box', item ? raceItemName(item) : 'Geen item');
+    else wear(this.peck, 'peck', 'Pik');
+    this.peck.classList.toggle('empty', race === 'driving' && !item && !watches);
+    if (race) wear(this.jump, 'turn', 'Terug');
+    else wear(this.jump, 'jump', 'Spring');
   }
 
   showStick(stick: Stick | null): void {

@@ -5,6 +5,8 @@ import type { RoundInfo } from '../sim/modes';
 import type { PetrykScore } from '../sim/petryk';
 import { ownRunner, placeOf } from './lightHud';
 import type { IconName } from './icons';
+import { ownRacer, racePlace, raceTime } from './raceHud';
+import { LAPS } from '../sim/race';
 
 /** Een teken met een kort woord of getal. `label` zegt hetzelfde voluit, voor wie het scherm laat voorlezen. */
 export interface Sign {
@@ -64,6 +66,12 @@ export function phoneChip(lobby: LobbyState, round: RoundInfo | null, selfId: nu
     const running = round.runners.filter(({ state }) => state === 'running').length;
     return people(running, `Nog ${running} op de baan`);
   }
+  if (round?.mode === 'race') {
+    const own = ownRacer(round);
+    const place = own && racePlace(round, own);
+    if (place) return { icon: 'cup', text: `${place}e`, label: `Je bent ${place}e van ${round.racers.length}` };
+    return people(round.racers.length, `${round.racers.length} auto's`);
+  }
   const { players } = lobby;
   const ready = players.filter((player) => player.ready).length;
   if (!round && ready) return { icon: 'check', text: `${ready}/${players.length}`, label: `${ready} van ${players.length} klaar`, look: 'good' };
@@ -112,6 +120,15 @@ function signs(round: RoundInfo, selfId: number, nameOf: NameOf): Pick<PhoneRoun
       // Wie binnen of af is, hoeft niet stil te staan.
       const runs = ownRunner(round)?.state === 'running';
       return { sign: { icon: 'hand', text: 'Rood', label: 'Rood licht', look: 'bad' }, call: runs ? { icon: 'hand', text: 'Sta stil!', label: 'Rood licht: sta stil!' } : null };
+    }
+    case 'race': {
+      const own = ownRacer(round);
+      const lap = own?.lap ?? round.racers[0]?.lap ?? 1;
+      return {
+        sign: own && own.time !== null ? { icon: 'flag', text: raceTime(own.time), label: `Binnen in ${raceTime(own.time)}`, look: 'good' }
+          : { icon: 'flag', text: `Ronde ${lap}/${LAPS}`, label: `Ronde ${lap} van ${LAPS}` },
+        call: null,
+      };
     }
     case 'hide': {
       const { phase, seeker, hidden, caught, outside } = round;

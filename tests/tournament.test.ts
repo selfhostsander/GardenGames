@@ -105,7 +105,7 @@ describe('elk spel naar punten', () => {
 });
 
 /** Een lang toernooi, met het nieuwste spel erbij. */
-const FIVE = ALL_GAMES.filter((mode) => mode !== 'petryk');
+const FIVE = ALL_GAMES.filter((mode) => mode !== 'petryk' && mode !== 'hide');
 
 describe('spellen kiezen', () => {
   const [a, b, c, d, e] = ALL_GAMES as [GameMode, GameMode, GameMode, GameMode, GameMode];

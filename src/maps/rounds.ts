@@ -2,6 +2,7 @@ import type { GameMode, RoundInfo } from '../sim/modes';
 import { falcon } from './falcon';
 import { hideHouse } from './hideHouse';
 import { orchard, petrykOrchard } from './orchard';
+import { race } from './race';
 import type { GameMap, PodiumSpot } from './types';
 import { wheat } from './wheat';
 import { yard } from './yard';
@@ -17,6 +18,7 @@ export const roundMaps = {
   ffa: yard,
   tag: falcon,
   light: wheat,
+  race,
 } satisfies Record<GameMode, PartyMap>;
 
 /** De tuin van een ronde zoals hij nu voor jou is: bij Petryk met het kindje op zijn plek, en bij Red light, green light met of zonder hek. */

@@ -3,6 +3,8 @@ import { HIDER_RUN_TIME, HIDE_TIME, OUTSIDE_TIME, PRACTICE_ANIMALS, SEEKER_RUN_T
 import { ANGRY_TIME } from '../sim/impostor';
 import { COUNT_TIME, LIGHT_TIME, TRACK } from '../sim/light';
 import type { GameMode } from '../sim/modes';
+import { BACK_TIME, LAPS, LAST_CALL, RACE_CARS } from '../sim/race';
+import { ACCU_TIME, LAKEN_TIME, POT_TIME } from '../sim/raceCar';
 import { REFILL, RUN_TIME } from '../sim/stamina';
 import { CARRY_RUN_TIME, CALL_TIME, CHILD_POINTS, POINTS_PER_SECOND, ROUND_TIME } from '../sim/petryk';
 import { ROUND_ANIMALS } from '../sim/round';
@@ -63,6 +65,18 @@ export const rules: Record<GameMode, readonly string[]> = {
     `Rennen kan ${RUN_TIME} seconden achter elkaar; daarna moet je even op adem komen. Bij rood licht vult je balkje niet. Alleen jij ziet je balkje.`,
     `Wie na ${LIGHT_TIME / 60} minuten nog op de baan is, is af.`,
     `Je bent het dier dat je zelf gekozen hebt. AI-dieren rennen mee tot er ${ROUND_ANIMALS} dieren zijn. Ben je alleen? Dan is het een oefenronde.`,
+  ],
+  race: [
+    `Rijd met je RC-auto ${LAPS} rondes door de tuin. Wie als eerste over de finish is, wint. De rest heeft daarna nog ${LAST_CALL} seconden.`,
+    'Je zit er als je eigen dier in. In het startvak kies je een andere auto. Ze rijden allemaal even goed.',
+    'Met W geef je gas, met S rem je en rijd je achteruit, en met A en D stuur je. Op een telefoon doe je dat allemaal met de joystick.',
+    'Op gras rijd je veel langzamer, en door het zand iets langzamer. Tussen de bomen door kun je een stuk afsnijden.',
+    `Sta je vast of rijd je verkeerd? Druk op Spatie of op de knop Terug, dan sta je weer op de baan. Na ${BACK_TIME} seconden gaat het vanzelf.`,
+    'Rijd door een nestkastje voor een item, en gebruik het met E, een klik of de itemknop. Een losse accu op de baan werkt meteen.',
+    `Volle accu: ${ACCU_TIME} seconden heel snel. Wapperlaken: ${LAKEN_TIME} seconden wind in de rug. Bloempot: vangt ${POT_TIME} seconden lang één treffer op.`,
+    'Slakkenspoor en Boze kabouter leg je achter je neer. Mollengang stuurt een mol vooruit over de baan.',
+    'Wie geraakt is, knippert en is even niet te raken. Je item houd je altijd.',
+    `AI-dieren rijden mee tot er ${RACE_CARS} auto's zijn. Ben je alleen? Dan is het een oefenronde.`,
   ],
   hide: [
     'Iedereen begint op het kleed. Eén speler is de zoeker. Wie dat is, wisselt elke ronde.',

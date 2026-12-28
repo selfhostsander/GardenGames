@@ -36,6 +36,7 @@ export class Sounds {
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
+  private motor: { gain: GainNode; filter: BiquadFilterNode; voices: OscillatorNode[] } | null = null;
   private calling: { gain: GainNode; sources: AudioBufferSourceNode[] } | null = null;
 
   constructor() {
@@ -197,6 +198,69 @@ export class Sounds {
   sand(heard: Heard): void {
     const output = this.place(heard);
     for (let i = 0; i < 9; i++) this.noise(0.1, 2300 + Math.random() * 1800, 0.05 + Math.random() * 0.04, output, i * 0.14 + Math.random() * 0.05);
+  }
+
+  /**
+   * De motor van je RC-auto: een zacht gezoem dat met je snelheid meegaat, van 0 tot 1. Null zet hem uit. Bij elk beeld
+   * aanroepen.
+   */
+  engine(share: number | null, boosted = false): void {
+    if (share === null) {
+      if (!this.motor || !this.context) return;
+      const { gain, voices } = this.motor;
+      gain.gain.setTargetAtTime(0, this.context.currentTime, 0.06);
+      for (const voice of voices) voice.stop(this.context.currentTime + 0.4);
+      this.motor = null;
+      return;
+    }
+    if (!this.context || !this.output) return;
+    if (!this.motor) {
+      const gain = new GainNode(this.context, { gain: 0 });
+      const filter = new BiquadFilterNode(this.context, { type: 'lowpass', frequency: 500, Q: 1 });
+      const voices = (['sawtooth', 'triangle'] as const).map((type) => new OscillatorNode(this.context!, { type, frequency: 90 }));
+      for (const voice of voices) {
+        voice.connect(filter);
+        voice.start();
+      }
+      filter.connect(gain).connect(this.output);
+      this.motor = { gain, filter, voices };
+    }
+    const { gain, filter, voices } = this.motor;
+    const now = this.context.currentTime;
+    const pitch = 85 + share * 150 + (boosted ? 55 : 0);
+    voices.forEach((voice, i) => voice.frequency.setTargetAtTime(pitch * (i ? 2.01 : 1), now, 0.06));
+    filter.frequency.setTargetAtTime(380 + share * 900, now, 0.08);
+    gain.gain.setTargetAtTime(0.022 + share * 0.03, now, 0.08);
+  }
+
+  /** Een nestkastje gaat open. */
+  nestBox(): void {
+    this.noise(0.05, 900, 0.25);
+    [587, 740, 932].forEach((note, i) => this.tone(note, note * 1.02, 0.1, 0.1, 'triangle', 0.04 + i * 0.06));
+  }
+
+  /** Een versneller: een zoef omhoog. */
+  boost(): void {
+    this.tone(180, 720, 0.38, 0.12, 'sawtooth');
+    this.noise(0.4, 1500, 0.16);
+  }
+
+  /** Iets wordt over je heen of achter je neergezet. */
+  drop(): void {
+    this.tone(330, 190, 0.13, 0.15, 'triangle');
+    this.noise(0.06, 500, 0.3, this.output, 0.08);
+  }
+
+  /** Je auto wordt geraakt. */
+  crash(): void {
+    this.noise(0.12, 700, 0.42);
+    this.tone(300, 80, 0.32, 0.17, 'square');
+    this.tone(700, 420, 0.1, 0.07, 'triangle', 0.1);
+  }
+
+  /** Er komt van achteren een mol aan. */
+  mole(): void {
+    for (let i = 0; i < 3; i++) this.tone(740, 700, 0.07, 0.12, 'square', i * 0.13);
   }
 
   ready(on: boolean): void {

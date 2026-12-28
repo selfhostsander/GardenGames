@@ -8,6 +8,7 @@ export const LOOSE = {
   leaves: 'bladeren en bloemen buigen mee; de kern van de plant en de heg zelf zijn wel solide',
   cords: 'touw, snoer en lampjes zijn te dun',
   flame: 'vlammen en vonken uit een uitlaat zijn alleen licht',
+  race: 'nestkastjes, accu\'s en wat er op de racebaan ligt: daar rijd je juist doorheen, en dan gebeurt er iets',
   water: 'door de ondiepe vijver kun je waden',
 } as const;
 

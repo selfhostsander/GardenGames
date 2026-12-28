@@ -38,6 +38,10 @@ import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './si
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { TAG_WAIT, type TagInfo } from './sim/tag';
+import { LAPS, LAST_CALL, type RaceInfo } from './sim/race';
+import { TOP_SPEED, isBoosted, maySet, type CarState } from './sim/raceCar';
+import { isDropped } from './sim/raceItems';
+import { roundMaps } from './maps/rounds';
 import type { TournamentInfo } from './sim/tournament';
 import { gardenVictim } from './sim/visitors';
 import { browserStore } from './storage';
@@ -51,6 +55,7 @@ import { PodiumShow } from './podiumShow';
 import { placeOf, runnerName } from './ui/lightHud';
 import { together } from './ui/messages';
 import { clock } from './ui/petrykHud';
+import { ownRacer, racePlace, racerName } from './ui/raceHud';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { tournamentName } from './ui/tournament';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
@@ -64,6 +69,9 @@ const HIDDEN_MS = 100;
 const JUMP_MEMORY = 4;
 /** Zoveel stappen wacht een gekozen emote tot je stilstaat op de grond. */
 const EMOTE_MEMORY = 30;
+/** In een race staat de camera zoveel meter verder weg, en kijkt hij iets meer van boven. */
+const RACE_VIEW = { distance: 1.1, pitch: 0.2, boost: 7 };
+
 /** Verder weg dan dit hoor je andere dieren niet. In een ronde is dat dichterbij. */
 const HEARING = { garden: 9, round: 4.5, hide: 3 };
 
@@ -130,6 +138,9 @@ export class Game {
   private suggestedTurning = false;
   /** Hoe ver het meisje omgedraaid is: 0 is naar de boom en 1 naar de spelers. */
   private girl = 0;
+  /** Hoe je auto er bij het vorige beeld aan toe was, en of er toen een mol aankwam. */
+  private lastCar: CarState | null = null;
+  private mole = false;
   private peck = false;
   private jumpMemory = 0;
   /** De emote die je koos maar die nog niet begonnen is, met het aantal emotes tot dan toe. */
@@ -278,7 +289,10 @@ export class Game {
     document.addEventListener('visibilitychange', () => {
       this.frameRate.reset();
       // Op de achtergrond ruimt een telefoon het spel soms gewoon op. Dat ligt niet aan het beeld.
-      if (document.hidden) this.trial.pass();
+      if (document.hidden) {
+        this.trial.pass();
+        this.sounds.engine(null);
+      }
       if (!document.hidden) wake();
       // Een telefoon valt op de achtergrond stil. Laat de lijst met open tuinen dan aan een ander.
       else if (this.controls.usesTouch) this.announcer.rest();
@@ -323,7 +337,7 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...this.controls.movement(), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
+      const input = { ...(this.room.round?.mode === 'race' ? this.controls.driving() : this.controls.movement()), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
@@ -339,7 +353,7 @@ export class Game {
 
   /** Alleen wie zelf zijn dier bestuurt, kan een emote kiezen. */
   private get mayEmote(): boolean {
-    return !this.ui.openPanel && isControlling(this.room.round, this.room.selfId);
+    return !this.ui.openPanel && this.room.round?.mode !== 'race' && isControlling(this.room.round, this.room.selfId);
   }
 
   /** Vergeet de gekozen emote zodra die begonnen is, of als je iets anders gaat doen. */
@@ -424,7 +438,8 @@ export class Game {
         const alone = participants(this.room.lobby).length === 1;
         const goal = after.mode === 'petryk' ? 'Pak het slablaadje!' : after.mode === 'ffa' ? 'Ieder voor zich!' : after.mode === 'light' ? 'Ren bij groen, en sta stil bij rood.' : alone ? `Stoppen doe je met ${this.controls.usesTouch ? 'de menuknop' : 'Esc'}.` : 'Doe de andere dieren na!';
         // Bij Tikkertje hoor je meteen wie de tikker is.
-        if (!spectates && after.mode !== 'tag') this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
+        if (after.mode === 'race' && !spectates) this.ui.toast(`Gas geven! Wie na ${LAPS} rondes als eerste over de finish is, wint.`);
+        else if (!spectates && after.mode !== 'tag') this.ui.toast(`${alone ? 'Oefenronde: jij' : 'Jij'} bestuurt nu je dier. ${goal}`);
       }
     }
     this.petrykChanged(before?.mode === 'petryk' ? before : null, after?.mode === 'petryk' ? after : null);
@@ -432,6 +447,7 @@ export class Game {
     this.freeForAllChanged(before?.mode === 'ffa' ? before : null, after?.mode === 'ffa' ? after : null);
     this.tagChanged(before?.mode === 'tag' ? before : null, after?.mode === 'tag' ? after : null);
     this.lightChanged(before?.mode === 'light' ? before : null, after?.mode === 'light' ? after : null);
+    this.raceChanged(before?.mode === 'race' ? before : null, after?.mode === 'race' ? after : null);
     const outBefore = before?.mode === 'impostor' ? before.out : [];
     for (const player of after?.mode === 'impostor' ? after.out : []) {
       if (outBefore.includes(player)) continue;
@@ -569,6 +585,59 @@ export class Game {
     if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
   }
 
+  /** Laat zien en horen wat er in de race veranderd is. */
+  private raceChanged(before: RaceInfo | null, after: RaceInfo | null): void {
+    this.view.showRace(this.podium.isOpen ? null : after, roundMaps.race);
+    if (after?.phase !== 'playing') this.stopRacing();
+    if (!after) return;
+    if (after.phase === 'counting') {
+      if (after.countdown !== before?.countdown && after.countdown <= 3) this.sounds.tick();
+      return;
+    }
+    if (!before) return;
+    const [own, old] = [ownRacer(after), ownRacer(before)];
+    if (own && old && own.lap > old.lap && own.lap === LAPS && own.time === null) {
+      this.sounds.start();
+      this.ui.toast('Laatste ronde!');
+    }
+    for (const racer of after.racers) {
+      if (racer.time === null || before.racers.some(({ body, time }) => body === racer.body && time !== null)) continue;
+      const place = racePlace(after, racer);
+      if (racer.body === after.bodyId) {
+        this.sounds.reward();
+        this.ui.toast(`Je bent ${place}e! Je kijkt nu mee; ${this.controls.usesTouch ? 'tik' : 'klik'} om een ander dier te volgen.`);
+      } else if (place <= 3) this.ui.toast(`${racerName(racer, after, (player) => this.nameOf(player))} is ${place}e over de finish${place === 1 ? `. Nog ${LAST_CALL} seconden!` : ''}`);
+    }
+    if (after.timeLeft !== null && after.timeLeft !== before.timeLeft && after.timeLeft <= 5 && after.phase === 'playing') this.sounds.tick();
+    if (after.phase === 'over' && before.phase !== 'over') this.sounds.start();
+  }
+
+  /** Bij elk beeld van een race: de motor, en wat er met je eigen auto gebeurt. */
+  private feelCar(round: RaceInfo, self: Pose): void {
+    const { car } = self;
+    if (!car || round.phase === 'over') return this.stopRacing();
+    const isOwn = self.id === round.bodyId && ownRacer(round)?.time === null;
+    this.sounds.engine(Math.min(1.3, Math.abs(self.speed) / TOP_SPEED), isBoosted(car));
+    const mole = isOwn && round.phase === 'playing' && this.view.hasMoleBehind(self);
+    if (mole && !this.mole) this.sounds.mole();
+    this.mole = mole;
+    this.ui.setRace(isOwn ? car.item : null, mole);
+    const old = isOwn ? this.lastCar : null;
+    this.lastCar = isOwn ? car : null;
+    if (!old) return;
+    if (car.item && !old.item) this.sounds.nestBox();
+    if (old.item && !car.item && !isBoosted(car)) this.sounds.drop();
+    if (Math.max(car.accu, car.laken) > Math.max(old.accu, old.laken) + 0.3) this.sounds.boost();
+    if ((car.hit && !old.hit) || (old.pot > 0.2 && car.pot === 0)) this.sounds.crash();
+  }
+
+  private stopRacing(): void {
+    this.sounds.engine(null);
+    this.ui.setRace(null, false);
+    this.lastCar = null;
+    this.mole = false;
+  }
+
   /** Het meisje draait vloeiend om. Wie beweging uit heeft staan, ziet haar meteen andersom staan. Na afloop kijkt ze naar iedereen. */
   private turnGirl(dt: number): void {
     const { round } = this.room;
@@ -673,25 +742,31 @@ export class Game {
     const { look } = this.controls;
     // Zolang je dier vanzelf loopt, kijkt de camera met hem mee.
     if (round?.phase === 'shed' || round?.phase === 'leaving') look.face(look.heading + wrapAngle(self.yaw - look.heading) * Math.min(1, dt * 4));
+    const races = round?.mode === 'race';
+    // In een race kijkt de camera steeds vanzelf weer naar voren.
+    if (races) look.face(look.heading + wrapAngle(self.yaw - look.heading) * (self.life === this.life ? Math.min(1, dt * 6) : 1));
+    this.view.cameraDistance = this.settings.distance + (races ? RACE_VIEW.distance : 0);
     if (self.life !== this.life) this.view.jumpCamera(self.y);
     this.life = self.life;
-    this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch, this.settings.shoulder === 'left' ? -1 : 1, dt);
-    this.view.updateFieldOfView(self.speed, dt);
+    this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch + (races ? RACE_VIEW.pitch : 0), races ? 0 : this.settings.shoulder === 'left' ? -1 : 1, dt);
+    this.view.updateFieldOfView(races ? 0 : self.speed, dt, self.car && isBoosted(self.car) ? RACE_VIEW.boost : 0);
     this.view.showNearBowl(round ? null : this.nearby(self), dt);
     this.drawFrame(now, dt);
 
     this.ui.updateLabels(this.labels(self));
     if (round?.mode === 'petryk') this.guidePetryk(round, self, poses);
     if (round?.mode === 'ffa') this.guideFreeForAll(round, self, poses);
+    if (round?.mode === 'race') this.feelCar(round, self);
 
     if (this.ui.emotes.isOpen && !this.mayEmote) this.ui.emotes.close();
     this.ui.setPrompt(this.nearby(self));
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.touch.showStick(this.controls.pad.stick);
-    this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && round?.phase !== 'shed' && !isBlind(round, selfId));
+    this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && !races && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
-    this.gardenSounds.update(animals, self.id, ear, map, dt);
+    // Wie in een auto zit, loopt niet.
+    this.gardenSounds.update(animals.filter(({ car }) => !car), self.id, ear, map, dt);
   }
 
   private drawFrame(now: number, dt: number): void {
@@ -748,6 +823,13 @@ export class Game {
       }
       return labels;
     }
+    if (round?.mode === 'race') {
+      for (const { player, body } of round.racers) {
+        const point = player === null || body === self.id ? null : this.view.labelPoint(body);
+        if (point) labels.set(`speler ${player}`, { ...point, text: this.nameOf(player!) });
+      }
+      return labels;
+    }
     // Bij Impostor Finder hangt er nergens een naam, anders is het geheim weg.
     if (round) return labels;
     for (const { id, name, ready } of lobby.players) {
@@ -791,6 +873,11 @@ export class Game {
     if (round && round.phase !== 'shed' && round.phase !== 'leaving' && round.phase !== 'counting' && !isControlling(round, selfId)) return this.watchNext();
     this.peck = true;
     const self = this.selfPose();
+    if (round?.mode === 'race') {
+      const item = self?.car?.item;
+      if (item && isDropped(item) && !maySet(self, item, roundMaps.race)) this.ui.toast('Hier kun je niets neerleggen: je bent te dicht bij de start of een nestkastje.');
+      return;
+    }
     const near = self ? this.nearby(self) : null;
     // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
     if (self && near && this.attacks(self)) return;
@@ -1029,6 +1116,7 @@ export class Game {
     this.room.leave();
     this.sounds.stopChildCall();
     this.sounds.stopHum();
+    this.stopRacing();
     this.room = room;
     this.emote = null;
     this.visitCode = visitCode;

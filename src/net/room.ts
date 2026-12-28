@@ -5,6 +5,7 @@ import type { LobbyState } from '../sim/lobby';
 import type { GameMode, RoundInfo } from '../sim/modes';
 import { NO_BODY } from '../sim/round';
 import type { TournamentInfo } from '../sim/tournament';
+import type { CarState } from '../sim/raceCar';
 import type { Stamina } from '../sim/stamina';
 import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
@@ -39,6 +40,8 @@ export interface Pose extends Condition {
   /** Aantal emotes tot nu toe, en de emote die nu bezig is of 0. */
   emotes: number;
   emote: Emote | 0;
+  /** Alleen in een race: de auto waar het dier in zit. */
+  car?: CarState;
 }
 
 /** De tuin waar je nu in staat: die van jezelf of die van een ander. */
@@ -95,6 +98,7 @@ export function isControlling(round: RoundInfo | null, selfId: number): boolean 
   if (round.phase !== 'playing') return false;
   if (round.mode === 'petryk') return true;
   if (round.mode === 'light') return round.runners.some(({ player, state }) => player === selfId && state !== 'out');
+  if (round.mode === 'race') return round.racers.some(({ player, time }) => player === selfId && time === null);
   if (round.mode === 'tag') return !isWaiting(round, selfId);
   if (round.mode === 'ffa') return round.fighters.some(({ body, hearts }) => body === round.bodyId && hearts > 0);
   return !(round.mode === 'hide' ? round.found : round.out).includes(selfId);
@@ -115,12 +119,12 @@ export function kindOf({ round, lobby }: Pick<Room, 'round' | 'lobby'>, id: numb
 }
 
 export function toPose(id: number, state: Omit<PigeonState, 'stamina'>, { attacks, angry, dead }: Condition = FINE): Pose {
-  const { x, y, z, yaw, head, vx, vz, pecks, slowLeft, life, carries, emotes, emote } = state;
+  const { x, y, z, yaw, head, vx, vz, pecks, slowLeft, life, carries, emotes, emote, car } = state;
   const speed = Math.hypot(vx, vz);
   // De kop telt: wie net begint te lopen, staat met zijn lijf nog scheef maar gaat al vooruit.
   const look = lookOf(state);
   const forward = -Math.sin(look) * vx - Math.cos(look) * vz;
-  return { id, x, y, z, yaw, head, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead, emotes, emote: dead ? 0 : emote };
+  return { id, x, y, z, yaw, head, speed: forward < -0.3 * speed ? -speed : speed, pecks, slow: slowLeft > 0, life, carries, attacks, angry, dead, emotes, emote: dead ? 0 : emote, ...(car && { car }) };
 }
 
 export function blendPose(from: Pose, to: Pose, t: number): Pose {
@@ -144,6 +148,7 @@ export function blendPose(from: Pose, to: Pose, t: number): Pose {
     dead: from.dead,
     emotes: from.emotes,
     emote: from.emote,
+    ...(from.car && to.car && { car: { ...from.car, steer: from.car.steer + (to.car.steer - from.car.steer) * t } }),
   };
 }
 
