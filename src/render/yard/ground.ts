@@ -292,10 +292,16 @@ export function buildGround(root: THREE.Group): void {
   }
 }
 
-interface Paving { area: Rect; w: number; d: number; color: string; seed: number; gap?: Rect; missing?: number; spread?: number }
+interface Paving { area: Rect; w: number; d: number; color: string; seed: number; gap?: Rect; missing?: number; spread?: number;
+  /** Waar groene aanslag zit, van 0 tot 1. Zonder is dat tegen de heg en het huis. */
+  damp?: (x: number, z: number) => number;
+}
+
+/** Tegen de heg en het huis aan blijft het vochtig: daar zit groene aanslag. */
+const byHedge = (x: number, z: number) => Math.max(0, 1 - (layout.bounds.maxZ - z) / 1.5, 1 - (layout.house.front - x) / 1.1);
 
 /** Tegels die elk op zich liggen: net niet recht, net niet even hoog, en elk met een eigen kleur. */
-function paving(parent: THREE.Object3D, { area, w, d, color, seed, gap, missing = 0, spread = 0.13 }: Paving): void {
+export function paving(parent: THREE.Object3D, { area, w, d, color, seed, gap, missing = 0, spread = 0.13, damp = byHedge }: Paving): void {
   const random = randomFrom(seed);
   const [columns, lines] = [Math.round((area.maxX - area.minX) / w), Math.round((area.maxZ - area.minZ) / d)];
   const [stepX, stepZ] = [(area.maxX - area.minX) / columns, (area.maxZ - area.minZ) / lines];
@@ -310,8 +316,7 @@ function paving(parent: THREE.Object3D, { area, w, d, color, seed, gap, missing 
     const [wide, deep, thick] = [stepX - 0.007 - random() * 0.004, stepZ - 0.007 - random() * 0.004, 0.036];
     const shapes = cracked.has(i) ? crackedTile(wide, deep, thick, random) : [isRich() ? slab(wide, thick, deep, 'flat', 0.005) : new THREE.BoxGeometry(wide, thick, deep).toNonIndexed()];
     const tone = between(random, 1 - spread, 1 + spread * 0.6);
-    // Tegen de heg, het huis en de schutting aan blijft het vochtig: daar zit groene aanslag.
-    const shade = Math.max(0, 1 - (layout.bounds.maxZ - z) / 1.5, 1 - (layout.house.front - x) / 1.1) * between(random, 0.4, 1);
+    const shade = damp(x, z) * between(random, 0.4, 1);
     own.copy(base).multiplyScalar(tone).lerp(dirt.clone().multiply(base), shade * 0.75);
     for (const shape of shapes) {
       // Elke tegel laat een ander stukje van het plaatje zien.

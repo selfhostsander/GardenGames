@@ -26,7 +26,7 @@ const CROWNS = 58;
  * De bomen heel ver weg, zodat je tussen de stammen door geen lege lucht ziet. Het is één wand rond de tuin. De shader
  * tekent er twee rijen ronde kruinen op en laat erboven alles weg, dus dit kost bijna geen driehoeken.
  */
-function treeLine(): THREE.Mesh {
+export function treeLine(): THREE.Mesh {
   const material = plain('#ffffff', 1, 0, {
     side: THREE.BackSide, key: 'bosrand',
     extend: (shader) => {
