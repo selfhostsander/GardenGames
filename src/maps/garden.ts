@@ -17,7 +17,6 @@ const hills: Hill[] = [
   { x: 0.4, z: 3, height: 0.13, radius: 1.6 },
   { x: -3.2, z: 2.5, height: 0.19, radius: 1.6 },
   { x: 3.85, z: 3.75, height: 0.22, radius: 1.25 },
-  { x: -1.75, z: -2.35, height: 0.1, radius: 0.9 },
   { x: 1.5, z: -2.2, height: 0.25, radius: 1.65 },
 ];
 
