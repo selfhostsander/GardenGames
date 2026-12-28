@@ -1,6 +1,6 @@
 import { ROUND_KINDS, obstacleOf, reached, standsOn, topOf, type Course, type Obstacle } from '../src/maps/course';
 import type { GameMap } from '../src/maps/types';
-import { NO_INPUT, STEP, stepPigeon, type PigeonState } from '../src/sim/pigeon';
+import { NO_INPUT, STEP, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
 import { toLocal, toWorld } from '../src/sim/shape';
 
 type Spot = { x: number; z: number };
@@ -36,10 +36,12 @@ interface Options {
   /** De sprongen waarvoor hij rent. */
   runs?: (from: string, to: string) => boolean;
   watch?: (state: PigeonState, goal: Spot) => void;
+  /** Speelt een echte ronde: deze stuurt zelf het dier aan. */
+  drive?: (input: PigeonInput) => PigeonState;
 }
 
 /** Een nagespeelde speler: loopt naar de rand, springt, en stuurt bij in de lucht. Hij gebruikt alleen gewone knoppen. */
-export function play(empty: GameMap, map: GameMap, course: Course, ids: readonly string[], state: PigeonState, { pace = 1, pause = 0, runs = () => false, watch }: Options = {}): Run {
+export function play(empty: GameMap, map: GameMap, course: Course, ids: readonly string[], state: PigeonState, { pace = 1, pause = 0, runs = () => false, watch, drive = (input) => stepPigeon(state, input, map) }: Options = {}): Run {
   let steps = 0;
   let had = 0;
   const step = (goal: Spot, jump: boolean, sprint: boolean) => {
@@ -48,7 +50,7 @@ export function play(empty: GameMap, map: GameMap, course: Course, ids: readonly
     // Dichtbij laat hij de joystick wat los, dan schiet hij niet door.
     const push = Math.min(1, far / (sprint ? 0.4 : 0.22)) * pace;
     const yaw = far > 0.1 ? Math.atan2(-dx, -dz) : state.yaw + state.head;
-    state = stepPigeon(state, { ...NO_INPUT, moveX: far ? (dx / far) * push : 0, moveZ: far ? (dz / far) * push : 0, yaw, jump, sprint }, map);
+    state = drive({ ...NO_INPUT, moveX: far ? (dx / far) * push : 0, moveZ: far ? (dz / far) * push : 0, yaw, jump, sprint });
     had = reached(empty, course, had, state);
     steps++;
     watch?.(state, goal);

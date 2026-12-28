@@ -96,7 +96,7 @@ export function isControlling(round: RoundInfo | null, selfId: number): boolean 
   if (isSpectator(round)) return false;
   if (round.mode === 'hide' && round.phase === 'hiding') return round.seeker !== selfId;
   if (round.phase !== 'playing') return false;
-  if (round.mode === 'petryk') return true;
+  if (round.mode === 'petryk' || round.mode === 'parkour') return true;
   if (round.mode === 'light') return round.runners.some(({ player, state }) => player === selfId && state !== 'out');
   if (round.mode === 'race') return round.racers.some(({ player, time }) => player === selfId && time === null);
   if (round.mode === 'tag') return !isWaiting(round, selfId);

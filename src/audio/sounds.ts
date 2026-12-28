@@ -148,6 +148,16 @@ export class Sounds {
     [659, 784, 988, 1319].forEach((note, i) => this.tone(note, note, 0.16, 0.11, 'triangle', i * 0.08));
   }
 
+  /** Een controlepunt van de parkourbaan. */
+  checkpoint(): void {
+    [587, 880].forEach((note, i) => this.tone(note, note, 0.14, 0.12, 'triangle', i * 0.09));
+  }
+
+  /** Van de parkourbaan gevallen: korter en zachter dan `fall`, want je gaat zo weer verder. */
+  slip(): void {
+    this.tone(420, 170, 0.24, 0.14, 'triangle');
+  }
+
   /** Een aanval die raak is. */
   hit(): void {
     this.noise(0.07, 1100, 0.4);

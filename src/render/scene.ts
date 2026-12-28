@@ -65,6 +65,8 @@ export const CHANGE_TIME = SWAP_TIME + GROW_TIME;
 
 /** Zo vaak per seconde knippert een dier dat net geraakt is. */
 const BLINKS = 5;
+/** Zoveel seconden knippert een dier dat van de parkourbaan viel. */
+const FALLEN_BLINK = 0.9;
 
 /** Wie na een aanval opnieuw begint, komt van minder hoog en staat er dus sneller. */
 const RESTART_TIME = 0.6;
@@ -412,6 +414,12 @@ export class SceneView {
       } else if (animal.kind !== kind) {
         Object.assign(animal, { kind, changing: 0, swapped: false });
         this.puff(pose);
+      }
+      // Van de parkourbaan gevallen: weg in een wolkje, en knipperend terug op het controlepunt.
+      if (this.map.course && animal.pose.life !== pose.life) {
+        this.puff(animal.pose);
+        this.puff(pose);
+        this.blink(pose.id, FALLEN_BLINK);
       }
       if (animal.changing !== null) this.change(animal, dt);
       const floor = groundHeight(pose.x, pose.z, pose.y, this.map);

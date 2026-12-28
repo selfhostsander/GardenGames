@@ -27,6 +27,8 @@ import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { icon, type IconName } from './icons';
 import { HideHud } from './hideHud';
+import { ParkourHud, climberNote, exactClock, ownClimber, recordText } from './parkourHud';
+import { climberPlace, type ParkourInfo } from '../sim/parkour';
 import { RaceHud, ownRacer, racePlace, racerName, racerNote } from './raceHud';
 import type { RaceInfo } from '../sim/race';
 import type { RaceItem } from '../sim/raceItems';
@@ -71,6 +73,8 @@ export interface UiState {
   /** Snel spelen zoekt nog een tuin. */
   searching: boolean;
   settings: Settings;
+  /** Je beste tijd bij Parkour in tienden van seconden, nu en voor deze ronde. */
+  bestTime: { now: number | null; before: number | null };
 }
 
 export interface UiActions {
@@ -199,6 +203,7 @@ export class Ui {
   private readonly tag = new TagHud();
   private readonly light = new LightHud();
   private readonly race = new RaceHud();
+  private readonly parkour = new ParkourHud();
   private readonly impostor = new ImpostorClock();
   private readonly phone = new PhoneHud(this.corner);
   readonly touch = new TouchHud(() => this.open('menu'));
@@ -225,7 +230,7 @@ export class Ui {
     root.append(
       this.labelLayer, this.light.edge,
       this.phone.chip, this.corner, this.phone.top,
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.light.root, this.race.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.race.choice, this.race.slot, this.race.alert, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.light.root, this.race.root, this.parkour.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.race.choice, this.race.slot, this.race.alert, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -337,8 +342,9 @@ export class Ui {
     this.tag.update(round?.mode === 'tag' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.light.update(round?.mode === 'light' ? round : null);
     this.race.update(round?.mode === 'race' ? round : null);
+    this.parkour.update(round?.mode === 'parkour' ? round : null, state.bestTime.now);
     this.impostor.update(round?.mode === 'impostor' ? round : null);
-    const waits = (round?.mode === 'light' || round?.mode === 'race') && round.phase === 'counting';
+    const waits = (round?.mode === 'light' || round?.mode === 'race' || round?.mode === 'parkour') && round.phase === 'counting';
     this.countdown.hidden = lobby.phase !== 'countdown' && !waits;
     setText(this.countdown, String(waits ? round.countdown : lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -968,7 +974,8 @@ export class Ui {
         const { round } = state;
         if (!round) return;
         const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round)
-          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : round.mode === 'light' ? lightResult(state, round) : round.mode === 'race' ? raceResult(state, round) : impostorResult(state, round);
+          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : round.mode === 'light' ? lightResult(state, round) : round.mode === 'race' ? raceResult(state, round)
+          : round.mode === 'parkour' ? parkourResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -1015,6 +1022,7 @@ function activeRows(state: UiState): HTMLElement[] {
     return round.racers.map((racer, i) => row(`${i + 1}. ${racerName(racer, round, (id) => nameOf(state, id))}${racer.body === round.bodyId ? ' (jij)' : ''}`,
       racer.time === null ? `ronde ${racer.lap}` : racerNote(racer), racer.body === round.bodyId ? 'holder' : ''));
   }
+  if (round?.mode === 'parkour') return round.climbers.map((climber) => playerRow(state, climber.player, climberNote(climber), climber.time === null ? '' : 'ready'));
   if (state.trip) return lobby.players.map(({ id }) => playerRow(state, id, ''));
   return (round ? participants(lobby) : lobby.players).map(({ id, ready }) => {
     if (round) return round.out.includes(id) ? playerRow(state, id, 'ligt eruit', 'out') : playerRow(state, id, 'doet mee');
@@ -1101,6 +1109,28 @@ function raceResult(state: UiState, round: RaceInfo): Result {
   };
 }
 
+/** Iedereen op volgorde, met zijn tijd. Alleen speel je tegen je eigen beste tijd. */
+function parkourResult(state: UiState, round: ParkourInfo): Result {
+  const { climbers, timeLeft } = round;
+  const [first] = climbers;
+  const own = ownClimber(round);
+  const place = own && climberPlace(climbers, own);
+  const rows = climbers.map((climber) => playerRow(state, climber.player, climberNote(climber), climber === first && climber.time !== null ? 'ready' : ''));
+  if (climbers.length === 1 && own) {
+    const { before } = state.bestTime;
+    return {
+      title: own.time === null ? 'De tijd is op' : `Binnen in ${exactClock(own.time)}!`,
+      intro: own.time !== null ? recordText(own.time, before) : before === null ? 'Je haalde de speeltoren nog niet.' : `Je beste tijd blijft ${exactClock(before)}.`,
+      rows,
+    };
+  }
+  return {
+    title: !first || first.time === null ? 'Niemand haalt de speeltoren' : first === own ? 'Jij wint!' : `${nameOf(state, first.player)} wint!`,
+    intro: `${timeLeft === 0 ? 'De tijd is op. ' : ''}${place && place > 1 ? `Je bent ${place}e. ` : ''}De uitslag:`,
+    rows,
+  };
+}
+
 function petrykResult(state: UiState, round: PetrykInfo): Result {
   const { winners, scores } = round;
   const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
@@ -1152,6 +1182,7 @@ function signsOf({ round, open }: UiState): (readonly [IconName, string])[] {
     hide: [['hidden', 'nog verstopt']],
     ffa: [['people', 'nog in het spel']],
     tag: [['tag', 'de tikker'], ['wait', 'even wachten']],
+    parkour: [['cup', 'jouw plaats'], ['flag', 'jouw controlepunten'], ['turn', 'gevallen'], ['wait', 'zo lang nog']],
     race: [['cup', 'jouw plaats'], ['flag', 'de ronde'], ['turn', 'terug op de baan'], ['box', 'geen item']],
     light: [['run', 'groen: rennen'], ['hand', 'rood: sta stil'], ['flag', 'nog tot de finish'], ['cup', 'jouw plaats']],
   };
