@@ -21,6 +21,7 @@ import { ANIMALS, type AnimalKind } from '../sim/animals';
 import type { Emote } from '../sim/emotes';
 import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
+import { CAR_SHOTS } from './autos';
 import { GREEN } from './groen';
 
 type Place = readonly [x: number, y: number, z: number];
@@ -483,6 +484,7 @@ for (const name of Object.keys(recipes) as SurfaceName[]) {
 }
 
 for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, animals: [], ...shot };
+for (const [name, shot] of Object.entries(CAR_SHOTS)) SHOTS[name] = { map: garden, animals: [], ...shot };
 
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -542,7 +544,7 @@ function showPortraits(): HTMLElement {
 
 const api = {
   view,
-  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla)-/.test(name)), PORTRAITS],
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla|auto)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     grid?.remove();
