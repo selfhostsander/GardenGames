@@ -17,7 +17,7 @@ npm run dev
 
 Open daarna het adres dat in de terminal verschijnt, meestal http://localhost:5173.
 
-Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, door de Valkentuin op http://localhost:5173/valkentuin.html, door de Tarwetuin op http://localhost:5173/tarwetuin.html, door de Zeiltuin op http://localhost:5173/zeiltuin.html en door de Racetuin op http://localhost:5173/racetuin.html. Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. Die pagina's zijn alleen voor het bouwen en zitten niet in de versie voor spelers.
+Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, door de Valkentuin op http://localhost:5173/valkentuin.html, door de Tarwetuin op http://localhost:5173/tarwetuin.html, door de Zeiltuin op http://localhost:5173/zeiltuin.html en door de Racetuin op http://localhost:5173/racetuin.html. Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. De RC-auto's staan op http://localhost:5173/autos.html. Die pagina's zijn alleen voor het bouwen en zitten niet in de versie voor spelers.
 
 ## Andere opdrachten
 

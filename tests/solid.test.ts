@@ -17,6 +17,7 @@ import {
   type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
 import { isOver } from '../src/sim/shape';
+import { RaceCar } from '../src/render/cars/car';
 import { Lawn } from '../src/render/lawn';
 import { fakeCanvas } from './fakeCanvas';
 import { findGaps } from './gaps';
@@ -144,7 +145,9 @@ describe('alles is solide', () => {
 
   it('elke uitzondering wordt echt gebruikt', () => {
     const used = new Set<unknown>();
-    for (const part of [root, orchardRoot]) part.traverse((object) => used.add(object.userData.loose));
+    // Een vlam hoort bij een auto en niet bij een tuin.
+    const car = new RaceCar({ kind: 'racer', color: '#ffffff', number: 1 });
+    for (const part of [root, orchardRoot, car.root]) part.traverse((object) => used.add(object.userData.loose));
     for (const why of Object.keys(LOOSE)) expect(used, `"${why}" kan weg uit src/maps/loose.ts`).toContain(why);
   });
 

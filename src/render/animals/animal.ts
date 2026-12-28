@@ -57,6 +57,8 @@ export interface Motion {
   /** Hoe duidelijk het dier zijn eigen emote doet, van 0 tot 1, en de klok daarvoor. */
   trick: number;
   trickTime: number;
+  /** 1 als het dier in een RC-auto zit: rechtop, met de poten opgevouwen of aan het stuur. */
+  ride: number;
 }
 
 /** Hoeveel de grond stijgt per meter naar rechts (x) en naar voren op de map (z). */
@@ -166,7 +168,7 @@ export const hopPhase = (distance: number, hopsPerMetre: number) => THREE.MathUt
 export abstract class AnimalModel {
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
-  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, look: 0, walking: 0, distance: 0, bath: 0, shake: 0, dance: 0, beat: 0, trick: 0, trickTime: 0 };
+  private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, look: 0, walking: 0, distance: 0, bath: 0, shake: 0, dance: 0, beat: 0, trick: 0, trickTime: 0, ride: 0 };
   private bathing = false;
   private shaking = 0;
   private landing = LANDING_TIME;
@@ -270,6 +272,12 @@ export abstract class AnimalModel {
   bathe(bathing: boolean, shaking: number): void {
     this.bathing = bathing;
     this.shaking = shaking;
+  }
+
+  /** Gaat in een auto zitten, of stapt weer uit. In een auto is er geen schaduw op de grond: die maakt de auto. */
+  ride(riding: boolean): void {
+    this.motion.ride = Number(riding);
+    this.shadow.visible = !riding;
   }
 
   /** Speelt de emote. Stopt die eerder, dan staat het dier meteen weer gewoon. Geeft terug hoe ver het lijf gedraaid is. */

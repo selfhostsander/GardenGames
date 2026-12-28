@@ -282,6 +282,7 @@ export const frogParts = new Gradual(function* () {
 const resting: THREE.Matrix4[] = [];
 const STILL = new THREE.Quaternion();
 const SIDEWAYS = new THREE.Vector3(1, 0, 0);
+const UPWARD = new THREE.Vector3(0, 1, 0);
 
 export class FrogModel extends AnimalModel {
   private readonly body = new THREE.Group();
@@ -334,7 +335,7 @@ export class FrogModel extends AnimalModel {
   }
 
   protected animate(motion: Readonly<Motion>): void {
-    const { air, jump, time, peck, attack, look, walking, distance, dance, beat, trick, trickTime } = motion;
+    const { air, jump, time, peck, attack, look, walking, distance, dance, beat, trick, trickTime, ride } = motion;
     // Een aanval: de tong schiet naar voren. Bij zijn emote steekt hij hem uit, en wiebelt ermee.
     const out = trick * (0.11 + Math.sin(trickTime * 9) * 0.025);
     this.tongue.visible = attack > 0.02 || trick > 0.02;
@@ -360,6 +361,13 @@ export class FrogModel extends AnimalModel {
     // Een kikker ademt met zijn keel: korte pufjes, en dan even niets.
     const puff = Math.max(0, Math.sin(time * 9)) * smooth(-0.35, 0.3, Math.sin(time * 1.3));
     this.throat.scale.set(1 + puff * 0.05, 1 + puff * 0.32, 1 + puff * 0.06);
+    // In een auto rechtop: de voorpoten aan het stuur en de knieën naar binnen, anders is hij breder dan de stoel.
+    if (ride) {
+      this.body.rotation.x += 0.42 * ride;
+      this.head.rotation.x -= 0.3 * ride;
+      this.hind.forEach(([hip], side) => hip!.quaternion.premultiply(this.tilt.setFromAxisAngle(UPWARD, (side ? 1 : -1) * 0.95 * ride)));
+      for (const leg of this.front) leg.rotation.x -= 0.05 * ride;
+    }
     this.sway(motion, 0.05, 0.4, this.head, this.body, this.stand);
     const step = Math.sin(beat * Math.PI) * dance;
     this.front[0]!.rotation.x += Math.max(0, step);
