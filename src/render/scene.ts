@@ -94,6 +94,8 @@ interface RoundGarden {
   root: THREE.Group;
   setDoor(open: boolean): void;
   update(dt: number): void;
+  /** Zet de parkourbaan neer of haalt hem weg. */
+  setCourse?(shown: boolean): void;
   /** Alleen in de Tarwetuin: het meisje bij de boom, en de klok aan de muur. */
   girl?: DollView;
   setClock?(text: string, isRed?: boolean): void;
@@ -224,8 +226,9 @@ export class SceneView {
     if (map === this.map) return;
     const isSame = this.isIn(map);
     this.map = map;
-    // Dezelfde tuin, met het kindje op een andere plek.
+    // Dezelfde tuin, met het kindje op een andere plek of zonder parkourbaan.
     if (isSame) {
+      this.roundGarden?.setCourse?.(map.course !== undefined);
       this.placeChild(map);
       this.child?.arrive();
       return;
@@ -237,6 +240,7 @@ export class SceneView {
       this.scene.add(built.root);
     }
     this.roundGarden = this.roundGardens.get(id) ?? null;
+    this.roundGarden?.setCourse?.(map.course !== undefined);
     for (const other of this.roundGardens.values()) other.root.visible = other === this.roundGarden;
     this.garden.root.visible = !this.roundGarden;
     const inHouse = map.hide !== undefined;

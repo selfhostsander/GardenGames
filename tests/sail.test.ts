@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { onCloth, sail } from '../src/maps/sail';
+import { onCloth, parkourGarden, sail } from '../src/maps/sail';
 import { sailLayout } from '../src/maps/sailLayout';
 import { seating } from '../src/maps/sailSeating';
 import type { GameMap } from '../src/maps/types';
@@ -52,15 +52,21 @@ describe('de Zeiltuin', () => {
     expect(walk(at(0, -7, deck.height), 0, 1, 1).at(-1)!.y).toBeLessThan(0.1);
   });
 
-  it('zet alle vijftien vrij op het terras, achter een hek waar niemand overheen springt', () => {
+  it('zet alle vijftien vrij op de vlonder, achter een hek waar niemand overheen springt', () => {
     const { slots } = sail.start;
     expect(slots).toHaveLength(15);
     for (const slot of slots) {
-      expect(isFree(sail, slot.x, slot.z)).toBe(true);
-      for (const other of slots) if (other !== slot) expect(Math.hypot(other.x - slot.x, other.z - slot.z)).toBeGreaterThan(1);
+      expect(isFree(sail, slot.x, slot.z, deck.height)).toBe(true);
+      for (const other of slots) if (other !== slot) expect(Math.hypot(other.x - slot.x, other.z - slot.z)).toBeGreaterThan(3 * PIGEON_RADIUS - 0.01);
     }
-    expect(walk(at(0, 7), 0, -1, 4, true, sail).at(-1)!.z).toBeGreaterThan(terrace.minZ);
-    expect(walk(at(0, 7), 0, -1, 4, true).at(-1)!.z).toBeLessThan(terrace.minZ - 3);
+    const { gate } = sailLayout;
+    for (const [moveX, moveZ] of [[1, 0], [-1, 0], [0, 1]] as const) {
+      const start = at(-1.6, -8.25, deck.height);
+      const held = walk(start, moveX, moveZ, 4, true, sail).at(-1)!;
+      expect(held.x > gate.minX && held.x < gate.maxX && held.z < gate.maxZ).toBe(true);
+      const free = walk(start, moveX, moveZ, 4, true).at(-1)!;
+      expect(free.x > gate.minX && free.x < gate.maxX && free.z < gate.maxZ).toBe(false);
+    }
   });
 
   it('heeft een tuinset waar je op de tafel en op alle zes de stoelen kunt staan', () => {
@@ -120,16 +126,16 @@ describe('het beeld van de Zeiltuin', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it('is overal solide', () => {
-    expect(findGaps(view.root, sail).join('\n')).toBe('');
+    expect(findGaps(view.root, parkourGarden).join('\n')).toBe('');
   }, 60000);
 
   it('merkt elk voorwerp op waarvan de botsvorm ontbreekt', () => {
     const missing = findGaps(view.root, { ...sail, colliders: [] }).join('\n');
-    for (const name of ['vlonder', 'schaduwdoek', 'paal van het doek', 'struik', 'heg', 'pot', 'tuintafel', 'tuinstoel', 'hek voor het terras', 'dak']) expect(missing, name).toContain(name);
+    for (const name of ['vlonder', 'schaduwdoek', 'paal van het doek', 'struik', 'heg', 'pot', 'tuintafel', 'tuinstoel', 'hek om de start', 'dak']) expect(missing, name).toContain(name);
   }, 60000);
 
   it('laat het hek in de grond zakken en weer opkomen', () => {
-    const fence = view.root.getObjectByName('hek voor het terras')!;
+    const fence = view.root.getObjectByName('hek om de start')!;
     view.setDoor(true);
     for (let i = 0; i < 60; i++) view.update(1 / 30);
     expect(new THREE.Box3().setFromObject(fence).max.y).toBeLessThan(0);

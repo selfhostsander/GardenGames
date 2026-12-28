@@ -10,7 +10,7 @@ import { hideHouse } from '../maps/hideHouse';
 import { orchard, petrykOrchard } from '../maps/orchard';
 import { roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
-import { sail } from '../maps/sail';
+import { parkourGarden, sail } from '../maps/sail';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
 import { candle, pendantLamp, standingLamp, wallLamp } from '../render/lamps';
@@ -26,6 +26,7 @@ import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
 import { CAR_SHOTS } from './autos';
 import { GREEN } from './groen';
+import { PARKOUR } from './parkourShots';
 
 type Place = readonly [x: number, y: number, z: number];
 interface Spot {
@@ -349,7 +350,7 @@ export const SHOTS: Record<string, Shot> = {
   'zeil-tuinset': { map: sail, open: true, from: [1.1, 1.25, 6.1], to: [3.8, 0.55, 8.3], view: 58, animals: crowd([[2.1, 6.5, 0.6]]) },
   'zeil-gras': { map: sail, open: true, follow: { pitch: 0.08, side: 1 }, animals: [animal('rabbit-brown', 2.1, 4.9, 0.12), ...crowd([[3, 1.2, 0.4], [-0.9, 1.9, 1.4], [1.2, -2.4, 2.4]])] },
   'zeil-boven': { map: sail, open: true, from: [0, 33, -2.4], to: [0, 0, -2.41], view: 46, animals: [] },
-  'zeil-start': { map: sail, follow: { pitch: 0.12, side: 1 }, animals: sail.start.slots.map(({ x, z }, i) => animal(ANIMALS[i % ANIMALS.length]!.kind, x, z, 0)) },
+  'zeil-start': { map: parkourGarden, follow: { pitch: 0.12, side: 1 }, animals: sail.start.slots.map(({ x, z }, i) => animal(ANIMALS[i % ANIMALS.length]!.kind, x, z, sail.start.yaw)) },
   'zeil-links': { map: sail, open: true, from: [1.5, 0.7, -3], to: [-6, 0.8, -1], animals: crowd([[-3.4, -1.4, 0.8]]) },
   'zeil-doek-onder': { map: sail, open: true, from: [0.6, 0.5, 6.7], to: [4.6, 2.2, 8.9], view: 70, animals: [] },
   'zeil-podium': { map: sail, open: true, animals: [], party: { time: 12, places: [1, 2, 3, 4, 5] } },
@@ -515,6 +516,7 @@ for (const name of Object.keys(recipes) as SurfaceName[]) {
 }
 
 for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, animals: [], ...shot };
+Object.assign(SHOTS, PARKOUR satisfies Record<string, Shot>);
 for (const [name, shot] of Object.entries(CAR_SHOTS)) SHOTS[name] = { map: garden, animals: [], ...shot };
 
 const query = new URLSearchParams(location.search);

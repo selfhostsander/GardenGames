@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { Controls } from '../input/controls';
 import { garden as lobby } from '../maps/garden';
-import { sail } from '../maps/sail';
+import { reached, respawnAt } from '../maps/course';
+import { parkourGarden, sail } from '../maps/sail';
+import type { RoundMap } from '../maps/types';
 import { toPose } from '../net/room';
 import { SceneView } from '../render/scene';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
@@ -13,10 +15,11 @@ import { NO_INPUT, STEP, groundHeight, stepPigeon, type PigeonState } from '../s
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = element<HTMLCanvasElement>('game');
+const status = element('status');
 const { bounds } = sail;
 
 const view = new SceneView(canvas, lobby);
-view.setMap(sail);
+view.setMap(parkourGarden);
 view.setShedDoor(true);
 const scene = view.garden.root.parent as THREE.Scene;
 
@@ -24,19 +27,18 @@ interface Walker { state: PigeonState; bot: Bot }
 
 /** Hoger dan het doek, zodat je ook daarop neergezet kunt worden. */
 const HIGHEST = 3;
+/** De tuin met of zonder baan, zoals je hem nu ziet. */
+let map: RoundMap = parkourGarden;
+const { course } = parkourGarden;
 
 const standing = (x: number, z: number, yaw = 0): PigeonState => ({
-  x, z, y: groundHeight(x, z, HIGHEST, sail), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null, ...NO_EMOTE,
+  x, z, y: groundHeight(x, z, HIGHEST, sail.start.open), yaw, head: 0, vx: 0, vz: 0, vy: 0, peckLeft: 0, pecks: 0, slowLeft: 0, carries: false, life: 0, stamina: null, ...NO_EMOTE,
 });
 
 /** Plekken om naartoe te springen. */
 const PLACES = {
-  Start: [0, 7, 0],
-  Vlonder: [0.5, -8.6, Math.PI],
-  Gras: [2, 3.6, 0.15],
-  Schaduwdoek: [1, 6.8, -2.4],
+  Terras: [1.6, 7.4, 0],
   'Op het doek': [4.4, 8.4, 0.8],
-  Huis: [-1, -4, 0],
 } as const;
 
 let doorOpen = true;
@@ -45,8 +47,11 @@ let side: -1 | 0 | 1 = 1;
 let kind = 0;
 let jump = false;
 let peck = false;
-let player = standing(...PLACES.Start);
-const others: Walker[] = [[-1, 2], [1.5, -3], [-3, -4], [2, 7.5], [-3.5, 8]].map(([x, z]) => ({
+let player = standing(course.start.x, course.start.z, course.start.yaw);
+/** Hoeveel controlepunten je hebt, met de finish erbij, en hoe lang je onderweg bent. */
+let had = 0;
+let time = 0;
+const others: Walker[] = [[-1.4, 3.7], [1.8, -3.8], [-3, -1.2], [2, 7.5]].map(([x, z]) => ({
   state: standing(x!, z!), bot: new Bot(Math.random),
 }));
 
@@ -68,6 +73,19 @@ for (const [name, [x, z, yaw]] of Object.entries(PLACES)) {
   });
   element('places').append(button);
 }
+/** Terug naar het laatste controlepunt, zoals na een val. */
+function respawn(): void {
+  const { x, z, yaw } = respawnAt(sail, course, had);
+  player = standing(x, z, yaw);
+  controls.look.face(yaw);
+  view.jumpCamera(player.y);
+}
+function restart(): void {
+  had = time = 0;
+  respawn();
+}
+addEventListener('keydown', ({ code }) => { if (code === 'KeyR') respawn(); });
+
 const toggle = (id: string, action: () => void) => element(id).addEventListener('click', () => {
   action();
   element(id).blur();
@@ -75,6 +93,9 @@ const toggle = (id: string, action: () => void) => element(id).addEventListener(
 toggle('animal', () => (kind = (kind + 1) % ANIMALS.length));
 toggle('door', () => view.setShedDoor((doorOpen = !doorOpen)));
 toggle('above', () => (above = !above));
+toggle('begin', restart);
+toggle('back', respawn);
+toggle('course', () => view.setMap((map = map === sail ? parkourGarden : sail)));
 
 const top = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
 /** De hele tuin met wat eromheen, recht van boven. */
@@ -97,11 +118,15 @@ let behind = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const walked = doorOpen ? sail.start.open : sail;
+  const walked = doorOpen ? map.start.open : map;
   for (behind += dt; behind >= STEP; behind -= STEP) {
     player = stepPigeon(player, { ...NO_INPUT, ...controls.movement(), yaw: controls.look.heading, jump, peck }, walked);
     jump = peck = false;
-    for (const walker of others) walker.state = stepPigeon(walker.state, walker.bot.wander(walker.state, sail), sail);
+    for (const walker of others) walker.state = stepPigeon(walker.state, walker.bot.wander(walker.state, map), map);
+    // De klok loopt vanaf het eerste ding op de baan tot de finish.
+    if (map !== parkourGarden) continue;
+    had = reached(sail, course, had, player);
+    if (had <= course.checkpoints.length && (time > 0 || (player.vy === 0 && player.y > 0.3))) time += STEP;
   }
   const pose = (id: number, state: PigeonState, animal: AnimalKind) => ({
     ...toPose(id, state), kind: animal,
@@ -114,6 +139,10 @@ function frame(now: number): void {
   ], dt);
   view.updateFieldOfView(Math.hypot(player.vx, player.vz), dt);
   view.updateCamera(player.x, player.y, player.z, controls.look.heading, controls.look.pitch, side, dt);
+  const count = course.checkpoints.length;
+  const words = had > count ? 'Finish!' : `Controlepunt ${had} van ${count}`;
+  const text = `${words} · ${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0')}`;
+  if (status.textContent !== text) status.textContent = text;
   if (above) renderAbove();
   else view.render(dt);
   requestAnimationFrame(frame);
