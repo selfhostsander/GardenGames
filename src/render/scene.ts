@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import type { GameMap } from '../maps/types';
+import type { GameMap, RaceMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
 import { shootPodium, type Ceremony, type Frame } from '../sim/podium';
+import type { RaceInfo } from '../sim/race';
+import type { CarState } from '../sim/raceCar';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
@@ -32,6 +34,7 @@ import { Post } from './post';
 import { Puff } from './puff';
 import { quality } from './quality';
 import { buildRace } from './race';
+import { RaceStage } from './raceStage';
 import { isLighting, lightRooms, relightRooms, setRooms } from './rooms';
 import { buildSail } from './sail';
 import { SandSpray } from './sandSpray';
@@ -104,7 +107,7 @@ const ROUND_GARDENS = { orchard: buildOrchard, yard: buildYard, falcon: buildFal
 const isRoundGarden = (id: string): id is keyof typeof ROUND_GARDENS => id in ROUND_GARDENS;
 
 /** Zonder `kind` is het een duif. */
-export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind };
+export type AnimalView = AnimalPose & { id: number; kind?: AnimalKind; /** Dit dier zit in een RC-auto. */ car?: CarState };
 
 export interface ScreenPoint {
   x: number;
@@ -145,6 +148,7 @@ export class SceneView {
   private readonly spray: SandSpray;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
+  private readonly stage = new RaceStage();
   private podium: { ceremony: Ceremony; view: PodiumView; before: GameMap | null } | null = null;
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
@@ -194,7 +198,7 @@ export class SceneView {
 
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
-    this.scene.add(this.spray.root, this.motes.root);
+    this.scene.add(this.spray.root, this.motes.root, this.stage.root);
     this.garden = buildGarden();
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
@@ -324,6 +328,11 @@ export class SceneView {
     this.garden.bowlGlow.update(id, dt, this.calm.matches);
   }
 
+  /** De auto's, de nestkastjes en wat er op de baan ligt. Null ruimt alles op. */
+  showRace(race: RaceInfo | null, map: RaceMap): void {
+    this.stage.show(race, map);
+  }
+
   setShedDoor(open: boolean): void {
     this.roundGarden?.setDoor(open);
   }
@@ -368,7 +377,10 @@ export class SceneView {
   }
 
   /** Zet elk dier op zijn plek. Nieuwe dieren landen, vertrokken dieren verdwijnen. */
-  updateAnimals(poses: readonly AnimalView[], dt: number): void {
+  updateAnimals(all: readonly AnimalView[], dt: number): void {
+    // Wie in een auto zit, beweegt met die auto mee.
+    this.stage.update(all.filter(({ car }) => car), dt, this.calm.matches);
+    const poses = all.filter(({ car }) => !car);
     const present = new Set<number>();
     for (const pose of poses) {
       const kind = pose.kind ?? 'pigeon';
@@ -404,7 +416,7 @@ export class SceneView {
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       animal.pose = pose;
     }
-    this.pressGrass(poses);
+    this.pressGrass(all);
     this.spray.update(dt);
     this.fallen = this.fallen.filter((fallen) => {
       if (fallen.update(dt)) this.puff(fallen.pose);
@@ -473,6 +485,7 @@ export class SceneView {
 
   /** Voor een andere tuin: iedereen landt opnieuw. */
   clearAnimals(): void {
+    this.stage.clear();
     for (const { model } of this.animals.values()) this.scene.remove(model.root);
     this.animals.clear();
     this.blinking.clear();
@@ -559,7 +572,7 @@ export class SceneView {
 
   /** Een dier dichtbij krijgt meer haren en veren. Dieren die net geraakt zijn, knipperen. */
   private lookAtCrowd(dt: number): void {
-    crowdAt([...this.animals.values()].map(({ model: { root } }) => root.position.distanceTo(this.camera.position)), dt);
+    crowdAt([...[...this.animals.values()].map(({ model: { root } }) => root), ...this.stage.roots].map(({ position }) => position.distanceTo(this.camera.position)), dt);
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;
       // Is het knipperen klaar, dan staat het dier er weer.
@@ -574,8 +587,8 @@ export class SceneView {
   }
 
   /** Kijkt iets wijder als je rent, wat sneller aanvoelt. Niet voor wie beweging in zijn systeem heeft uitgezet. */
-  updateFieldOfView(speed: number, dt: number): void {
-    const wanted = FIELD_OF_VIEW + (this.calm.matches ? 0 : RUN_VIEW * runShare(speed));
+  updateFieldOfView(speed: number, dt: number, extra = 0): void {
+    const wanted = FIELD_OF_VIEW + (this.calm.matches ? 0 : RUN_VIEW * runShare(speed) + extra);
     if (Math.abs(wanted - this.view) < 0.01) return;
     this.view += (wanted - this.view) * Math.min(1, dt * 5);
     this.applyView();
@@ -583,10 +596,9 @@ export class SceneView {
 
   /** Plek op het scherm boven een dier, of null als dat achter de camera zit. */
   labelPoint(id: number): ScreenPoint | null {
-    const model = this.animals.get(id)?.model;
-    if (!model) return null;
-    const { x, y, z } = model.root.position;
-    return this.screenPoint(x, y + 0.58, z);
+    const riding = this.stage.positionOf(id);
+    const position = riding ?? this.animals.get(id)?.model.root.position;
+    return position ? this.screenPoint(position.x, position.y + (riding ? 0.85 : 0.58), position.z) : null;
   }
 
   /** Waar een plek in de wereld op het scherm staat, of null als die achter de camera zit. */
@@ -700,7 +712,7 @@ export class SceneView {
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches);
     this.scene.updateMatrixWorld();
-    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...(this.child ? [this.child.root] : [])];
+    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...(this.child ? [this.child.root] : [])];
     withBones(this.renderer, moving, () => {
       this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, mirrors);
       if (this.post) this.post.render(this.scene, this.camera);
