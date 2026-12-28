@@ -1,4 +1,5 @@
 import { sailLayout } from './sailLayout';
+import { seatingColliders } from './sailSeating';
 import { createTerrain } from './terrain';
 import type { Collider, RoundMap } from './types';
 
@@ -90,6 +91,7 @@ const colliders: Collider[] = [
   ...[...shrubs, ...pots].map(({ x, z, r, height }): Collider => ({ kind: 'circle', x, z, r, height })),
   ...cloth.poles.map(({ x, z }, i): Collider => ({ kind: 'circle', x, z, r: cloth.pole + 0.02, height: cloth.corners[i]!.y + 0.12 })),
   ...clothStrips(),
+  ...seatingColliders,
 ];
 
 const base = {

@@ -325,6 +325,7 @@ export const SHOTS: Record<string, Shot> = {
   'zeil-vlonder': { map: sail, open: true, from: [0.9, 1, -9.3], to: [0.7, 0.75, 3], view: 66, animals: crowd([[-0.6, -7.2, 3.4], [1.9, -4.4, 2.6], [-1.4, -1.6, 0.8], [3, 0.6, 3.1]]) },
   'zeil-huis': { map: sail, open: true, from: [-1.8, 1.1, 8.9], to: [0, 1.35, -8], view: 66, animals: crowd([[-0.6, 6.6, 0.4], [1.4, 3.2, 2.6], [-2.6, 1.8, 0.8]]) },
   'zeil-doek': { map: sail, open: true, from: [-2.4, 0.75, 4], to: [3.6, 1.75, 8.6], view: 66, animals: crowd([[1.6, 7.4, 0.6], [3.4, 8.2, 2.2]]) },
+  'zeil-tuinset': { map: sail, open: true, from: [1.1, 1.25, 6.1], to: [3.8, 0.55, 8.3], view: 58, animals: crowd([[2.1, 6.5, 0.6]]) },
   'zeil-gras': { map: sail, open: true, follow: { pitch: 0.08, side: 1 }, animals: [animal('rabbit-brown', 2.1, 4.9, 0.12), ...crowd([[3, 1.2, 0.4], [-0.9, 1.9, 1.4], [1.2, -2.4, 2.4]])] },
   'zeil-boven': { map: sail, open: true, from: [0, 33, -2.4], to: [0, 0, -2.41], view: 46, animals: [] },
   'zeil-start': { map: sail, follow: { pitch: 0.12, side: 1 }, animals: sail.start.slots.map(({ x, z }, i) => animal(ANIMALS[i % ANIMALS.length]!.kind, x, z, 0)) },
@@ -517,7 +518,7 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     return;
   }
   const poses = shot.animals.map(({ kind, x, z, yaw, speed = 0, act = {}, doing }, id): AnimalView => {
-    const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.02, shot.map);
+    const y = groundHeight(x, z, shot.map.terrain(x, z) + 0.2, shot.map);
     const pose = { id, kind, x, z, yaw, speed, y, pecks: 0, attacks: 0, emotes: 0, head: act.head, carries: act.carries };
     const now = acts ? { ...pose, y: y + (act.up ?? 0), pecks: act.pecks ?? 0, attacks: act.attacks ?? 0, dead: act.dead, ...(act.emote && { emote: act.emote, emotes: 1 }) } : pose;
     return { ...now, ...doing?.(passed) };
