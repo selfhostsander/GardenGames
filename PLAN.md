@@ -322,6 +322,55 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
+### Items voor de race met RC-auto's
+Dit hoort bij de race, die nog niet in het spel zit. Een race duurt 5 rondes, ongeveer 2 minuten. Je rijdt door een doosje, krijgt één item en gebruikt het met één knop. De eerste versie heeft zes items: Volle accu, Bloempot, Wapperlaken, Slakkenspoor, Boze kabouter en Mollengang. De rest komt later. De getallen gaan uit van een topsnelheid van 7 meter per seconde.
+
+**Voor jezelf**
+
+| Item | Wat je ziet | Wat het doet |
+|---|---|---|
+| **Volle accu** | Vonkjes, en oren en veren plat naar achteren | 2 seconden 9,5 meter per seconde |
+| **Bloempot** | Een pot over je dier, met ogen door een spleet | Vangt één treffer op, hooguit 8 seconden lang |
+| **Kikkersprong** | Je auto springt en je dier spartelt | Je bent 0,9 seconde los: 6 meter ver en 1 meter hoog, over anderen en obstakels heen. Daarna ben je kort sneller |
+| **Noppenbanden** | Dikke modderbanden | 5 seconden lang op gras even snel als op de baan |
+| **Wapperlaken** | Een laken van de waslijn als zeil | 4 seconden 9,1 meter per seconde |
+
+**Dwarszitters**
+
+| Item | Wat je ziet | Wat het doet | Zo ontwijk je het |
+|---|---|---|---|
+| **Slakkenspoor** | Een slak laat achter je een glimmend spoor na, 12 seconden lang | 1 seconde glijden op 70% snelheid | Erlangs rijden |
+| **Boze kabouter** | Een kabouter met zijn armen over elkaar, 15 seconden lang | Je staat 0,6 seconde stil. De kabouter valt om en moppert | Erlangs of eroverheen |
+| **Tuinsproeier** | Een sproeier spuit 4 seconden links en 4 seconden rechts | 1,5 seconde op 75% snelheid | De droge kant kiezen |
+| **Mollengang** | Een bult schiet 3 seconden vooruit over de baan | Wipt je op: 1 seconde op 50% snelheid. De mol zwaait even | Opzij sturen |
+| **Boze hommel** | Vliegt naar wie voor je rijdt, hooguit 20 meter verder | Draait rondjes om je dier: 1,5 seconde op 50% snelheid | Remmen als hij duikt, of een versneller gebruiken |
+| **Duivenpost** | Een schaduw op de weg voor hooguit 3 auto's voor je | Een klodder: 2 seconden op 80% snelheid, met een vlek bovenin beeld en nooit over de weg | Binnen 0,8 seconde uit de schaduw sturen |
+
+**Eerlijk**
+- Na een treffer knipper je en ben je 2,5 seconde niet te raken. Je houdt je item.
+- Versnellers tellen niet op: 9,5 meter per seconde is het maximum. De Bloempot helpt tegen elke dwarszitter.
+- Geen item zoekt speciaal de koploper. Wie achterligt, krijgt vaker een sterke versneller:
+
+| Item | Voorop | Midden | Achteraan |
+|---|---|---|---|
+| Volle accu | 15% | 14% | 16% |
+| Bloempot | 25% | 12% | 6% |
+| Kikkersprong | 12% | 10% | 6% |
+| Noppenbanden | 10% | 10% | 12% |
+| Wapperlaken | 0% | 6% | 24% |
+| Slakkenspoor | 18% | 8% | 2% |
+| Boze kabouter | 14% | 8% | 2% |
+| Tuinsproeier | 6% | 8% | 5% |
+| Mollengang | 0% | 12% | 9% |
+| Boze hommel | 0% | 8% | 8% |
+| Duivenpost | 0% | 4% | 10% |
+
+**Doosjes en accu's**
+- De doosjes zijn houten nestkastjes met een mosterdgeel dak. Er staan drie rijen per ronde. Rijd je erdoor, dan klapt het deurtje open; na 2 seconden is het kastje terug. Heb je al een item, dan blijft het kastje staan.
+- Losse accu's op de baan geven meteen 1 seconde extra vaart. Ze liggen net naast de snelste lijn.
+- Komt er iets op je af, dan zie je kort een teken en hoor je het.
+- AI-dieren krijgen dezelfde items met dezelfde kansen.
+
 ## Toernooi
 Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de meeste punten heeft, wint. Een toernooi begint via de voerbak Start, met minstens 2 spelers.
 
