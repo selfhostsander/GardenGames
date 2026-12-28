@@ -8,6 +8,8 @@ const ROWS = 3;
 export const DROP_ROOM = 5;
 /** Een doorgang is zoveel meter breder dan de baan, aan elke kant. */
 const GATE_ROOM = 1.2;
+/** Zo ver vóór je laatste controlepunt ben je verdwaald: je sneed een groot stuk af of rijdt de verkeerde kant op. */
+const TOO_FAR_BACK = 12;
 /** Losse accu's per ronde. */
 const ACCUS = 4;
 
@@ -93,7 +95,7 @@ export function distanceOf(progress: Progress, track: RaceTrack, at: number): { 
   const gap = between(last.at, nextGate(progress, track).at, length) || length;
   const done = between(last.at, at, length);
   const isBehind = done > (gap + length) / 2;
-  return { metres: (lapOf(progress, track) - 1) * length + last.at + (isBehind ? 0 : Math.min(done, gap)), isPast: !isBehind && done > gap + 4 };
+  return { metres: (lapOf(progress, track) - 1) * length + last.at + (isBehind ? 0 : Math.min(done, gap)), isPast: isBehind ? length - done > TOO_FAR_BACK : done > gap + 4 };
 }
 
 /** Een weg over de baan, voor een mol of een AI-rijder: op de gewone baan, of op de korte weg en daarna de gewone baan. */

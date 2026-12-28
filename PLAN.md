@@ -314,7 +314,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **Het begin:** wie waar in het startvak staat, wordt geloot. Tijdens het aftellen van 10 seconden wissel je met de itemknop van auto.
 - **Rijden:** de topsnelheid is 7 meter per seconde, en daar ben je in 0,8 seconde. Op gras haal je 60% en in zand 78%. In een scherpe bocht glijd je een klein beetje, maar omslaan kan niet. De camera rijdt vanzelf achter je aan. Je stopt tegen alles wat hard is, en andere auto's duw je zacht opzij.
 - **Rondes:** 5 rondes. De baan heeft controlepunten die je op volgorde langs moet, dus een stuk overslaan over het gras levert geen ronde op. De korte weg tussen de bomen mag wel.
-- **Vast of verdwaald:** na 3 seconden sta je vanzelf terug bij je laatste controlepunt, met een teller in beeld. Met Spatie of de knop Terug gaat het meteen.
+- **Vast of verdwaald:** ook als je een stuk oversloeg of de verkeerde kant op rijdt. Na 3 seconden sta je vanzelf terug bij je laatste controlepunt, met een teller in beeld. Met Spatie of de knop Terug gaat het meteen.
 - **In beeld:** je plaats, je ronde en je item, en een waarschuwing als er van achteren een mol aankomt.
 - **AI-dieren:** die volgen de baan met elk hun eigen lijn en snelheid. Ze gebruiken een item na 1 tot 4 seconden en ontwijken ongeveer de helft van wat er ligt.
 - **Einde:** wie als eerste over de finish is, wint, ook als dat een AI-dier is. De rest heeft dan nog 30 seconden. Daarna telt de volgorde van binnenkomst, en daarna wie het verst was. Zijn alle spelers binnen, dan stopt de race na 3 seconden. Langer dan 5 minuten duurt een race nooit. De knop terug naar de tuin verschijnt na 5 seconden.

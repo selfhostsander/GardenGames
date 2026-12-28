@@ -309,11 +309,17 @@ describe('rondes', () => {
     visit(round, around(136, track.length - 1));
     const { left } = racerOf(round);
     expect(left).toBeGreaterThan(track.length * (LAPS - 1) + 60);
-    visit(round, around(track.length - 1, track.length + 2));
     expect(racerOf(round).lap).toBe(1);
-    for (let i = 0; i < steps(3.2) && own.state.life === life; i++) visit(round, [spotAt(track.line, 60)]);
+    for (let i = 0; i < steps(3.2) && own.state.life === life; i++) visit(round, [spotAt(track.line, 136)]);
     expect(own.state.life).toBe(life + 1);
     expect(routeFrom(track, own.state.x, own.state.z).from).toBeLessThan(30);
+  });
+
+  it('ook over de finish rijden na een afgesneden stuk geeft geen ronde', () => {
+    const round = playing();
+    visit(round, around(-2, 20));
+    visit(round, around(136, track.length + 2));
+    expect(racerOf(round).lap).toBe(1);
   });
 
   it('de korte weg tussen de bomen mag wel', () => {
