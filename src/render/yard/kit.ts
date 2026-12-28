@@ -135,7 +135,7 @@ export function slice(root: THREE.Object3D): void {
     if ((isCopies ? whole : geometry).boundingSphere!.radius < SLICE.apart) continue;
     const count = Math.min(SLICE.most, 1 + Math.ceil(triangles / least));
     for (const part of isCopies ? sliceCopies(whole, count) : sliceShape(whole, count)) {
-      Object.assign(part, { name: whole.name, castShadow: whole.castShadow, receiveShadow: whole.receiveShadow, customDepthMaterial: whole.customDepthMaterial, userData: whole.userData });
+      Object.assign(part, { name: whole.name, castShadow: whole.castShadow, receiveShadow: whole.receiveShadow, renderOrder: whole.renderOrder, customDepthMaterial: whole.customDepthMaterial, userData: whole.userData });
       part.layers.mask = whole.layers.mask;
       part.applyMatrix4(whole.matrixWorld);
       root.add(part);

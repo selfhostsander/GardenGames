@@ -67,6 +67,7 @@ const pantiles = (dark: string, middle: string, light: string, moss: number): Re
 export const roof = {
   dakpan: pantiles('hex(0x553a32)', 'hex(0x70493b)', 'hex(0x875c4a)', 0.85),
   dakpanAntraciet: pantiles('hex(0x32353a)', 'hex(0x43474d)', 'hex(0x575b60)', 0.7),
+  dakpanOranje: pantiles('hex(0x8f4a2c)', 'hex(0xbd6238)', 'hex(0xd37d4b)', 0.5),
   /** Dakleer met leislag: banen van een meter die elkaar overlappen. v loopt omhoog. */
   bitumen: {
     metres: [1.5, 1],

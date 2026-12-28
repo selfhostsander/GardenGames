@@ -6,6 +6,7 @@ import { hideHouse } from '../src/maps/hideHouse';
 import { orchard } from '../src/maps/orchard';
 import type { GameMap } from '../src/maps/types';
 import { sail } from '../src/maps/sail';
+import { race } from '../src/maps/race';
 import { wheat } from '../src/maps/wheat';
 import { yard } from '../src/maps/yard';
 import { SHADOW_REACH, groundShadowMaterial } from '../src/render/groundShadow';
@@ -113,6 +114,7 @@ describe('de schaduw onder een dier', () => {
     roots.falcon = (await import('../src/render/falcon')).buildFalconParts().root;
     roots.wheat = (await import('../src/render/wheat')).buildWheatParts().root;
     roots.sail = (await import('../src/render/sail')).buildSailParts().root;
+    roots.race = (await import('../src/render/race')).buildRaceParts().root;
     roots.yard = (await import('../src/render/yard')).buildYardParts().root;
   }, 30_000);
   afterAll(() => vi.unstubAllGlobals());
@@ -125,6 +127,7 @@ describe('de schaduw onder een dier', () => {
     ['de Valkentuin', falcon, ['falcon']],
     ['de Tarwetuin', wheat, ['wheat']],
     ['de Zeiltuin', sail, ['sail']],
+    ['de Racetuin', race, ['race']],
   ] as const)('verdwijnt in %s nergens onder een kleed, tegel of helling', (_, map, names) => {
     expect(lightSpots(map, names.map((name) => roots[name]!))).toEqual([]);
   });
