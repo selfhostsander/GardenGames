@@ -43,17 +43,15 @@ describe('plekken van de voerbakken', () => {
     expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1.2);
   });
 
-  it('houden de gamemodes bij elkaar', () => {
-    const others = [bowls.animal, bowls.settings, bowls.start];
-    for (const mode of modes) {
-      expect(mode.x).toBeLessThan(bowls.start.x - 1);
-      const nearest = Math.min(...modes.filter((other) => other !== mode).map((other) => gap(mode, other)));
-      for (const other of others) expect(gap(mode, other)).toBeGreaterThan(nearest);
-    }
+  it('geven elke gamemode ruim de ruimte', () => {
+    for (const mode of modes) for (const [name, other] of all) if (other !== mode) expect(gap(mode, other), name).toBeGreaterThan(1.55);
   });
 
-  it('hebben Start in het midden en Instellingen bij de kamercode', () => {
-    expect(Math.hypot(bowls.start.x, bowls.start.z)).toBeLessThan(0.6);
+  it('hebben Start naast de zandbak, Dier erachter bij het huis en Instellingen bij de kamercode', () => {
+    expect(gap(bowls.start, layout.sandbox)).toBeLessThan(1.6);
+    expect(bowls.animal.x).toBeGreaterThan(layout.sandbox.x + 1.5);
+    expect(bowls.animal.z).toBeGreaterThan(layout.lanterns[1].z);
+    expect(bowls.animal.z).toBeLessThan(layout.flowerPot.z);
     for (const [, bowl] of all) if (bowl !== bowls.settings) expect(gap(bowl, sign)).toBeGreaterThan(gap(bowls.settings, sign));
     expect(gap(bowls.settings, sign)).toBeLessThan(2.3);
   });

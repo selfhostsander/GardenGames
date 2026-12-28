@@ -27,25 +27,25 @@ export const layout = {
    * Vanaf het kleed staat geen bordje voor een ander; de tests controleren dat.
    */
   bowls: {
-    // De gamemodes staan als los groepje links van het midden.
-    petryk: { x: -3.84, z: -0.78, turn: 0.62, reach: 0.55 },
-    hide: { x: -0.58, z: -1.23, turn: 0.1, reach: 0.55 },
-    impostor: { x: -1.21, z: -0.29, turn: 0.25, reach: 0.55 },
-    ffa: { x: -3.68, z: -1.91, turn: 0.51, reach: 0.55 },
-    tag: { x: -3.91, z: 0.34, turn: 0.75, reach: 0.55 },
+    // De gamemodes staan ruim over de tuin verspreid, met minstens 1,8 meter ertussen.
+    tag: { x: -4.88, z: -0.88, turn: 0.65, reach: 0.55 },
+    ffa: { x: -2.96, z: 0.04, turn: 0.52, reach: 0.55 },
+    tournament: { x: -0.88, z: 0.43, turn: 0.19, reach: 0.55 },
+    parkour: { x: 0.2, z: -1.83, turn: -0.03, reach: 0.55 },
+    hide: { x: 3.62, z: -0.33, turn: -0.57, reach: 0.55 },
     // Achteraan, met een bordje op hoge palen: zo lees je het over de andere heen.
-    light: { x: -4.14, z: -3.04, turn: 0.51, reach: 0.55, lift: 0.5 },
-    race: { x: -2.9, z: -2.9, turn: 0.45, reach: 0.55, lift: 0.5 },
-    parkour: { x: -1.55, z: -2.05, turn: 0.3, reach: 0.55, lift: 0.62 },
+    light: { x: -3.7, z: -2.47, turn: 0.43, reach: 0.55, lift: 0.62 },
+    petryk: { x: -1.79, z: -1.54, turn: 0.26, reach: 0.55, lift: 0.5 },
+    race: { x: 1.55, z: -3.2, turn: -0.18, reach: 0.55, lift: 0.62 },
+    impostor: { x: 2.15, z: -1.39, turn: -0.31, reach: 0.55, lift: 0.62 },
     // Langs de schutting, tussen het bord met de kamercode en het bankje. Je kunt er aan alle kanten langs.
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
-    // In het midden en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
-    start: { x: 0.45, z: -0.01, turn: -0.09, size: 1.2, reach: 1 },
-    animal: { x: 2.72, z: -0.23, turn: -0.43, reach: 0.65 },
-    // Midden tussen de gamemodes.
-    tournament: { x: -2.23, z: -0.89, turn: 0.39, reach: 0.55 },
+    // Pal naast de zandbak en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
+    start: { x: 1.65, z: 0.78, turn: -0.37, size: 1.2, reach: 1 },
+    // Achter de zandbak tegen de muur van het huis, tussen de lantaarn en de bloempot.
+    animal: { x: 5.3, z: -0.3, turn: -0.95, reach: 0.65 },
   },
-  /** Voor de kippen. De open kant wijst naar het kleed; tussen kleed en Dier loop je er vrij langs. */
+  /** Voor de kippen. De open kant wijst naar het kleed; Start staat er pal naast. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
   /** Langs de rechterkant, met de keuken erin. */
