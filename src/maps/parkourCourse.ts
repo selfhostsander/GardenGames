@@ -1,4 +1,5 @@
 import type { Course, Kind, Obstacle } from './course';
+import { sailLayout } from './sailLayout';
 
 const box = (id: string, kind: Kind, x: number, z: number, w: number, d: number, h: number, turn?: number): Obstacle => ({ id, kind, x, z, w, d, h, ...(turn ? { turn } : {}) });
 const disc = (id: string, kind: Kind, x: number, z: number, r: number, h: number): Obstacle => box(id, kind, x, z, r * 2, r * 2, h);
@@ -12,6 +13,8 @@ const QUARTER = Math.PI / 2;
  */
 export const parkourCourse: Course = {
   start: { x: -1.6, z: -8.2, w: 2, d: 2, yaw: -QUARTER },
+  // De hele vlonder.
+  floor: sailLayout.deck,
   obstacles: [
     // Vlonder: laag beginnen.
     box('zak', 'zak potgrond', 0.3, -8.2, 0.75, 0.5, 0.3),

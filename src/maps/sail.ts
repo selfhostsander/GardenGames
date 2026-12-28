@@ -1,9 +1,9 @@
 import { sailLayout } from './sailLayout';
 import { seatingColliders } from './sailSeating';
 import { createTerrain } from './terrain';
-import { withCourse, type Course } from './course';
+import { parkourMap } from './course';
 import { parkourCourse } from './parkourCourse';
-import type { Collider, RoundMap } from './types';
+import type { Collider, ParkourMap, RoundMap } from './types';
 
 const { bounds, house, deck, hedge, shrubs, pots, gate, sail: cloth } = sailLayout;
 /** Hier spring je nooit overheen, en ook de camera kijkt er niet overheen. */
@@ -125,7 +125,4 @@ export const sail: RoundMap = {
 };
 
 /** De Zeiltuin met de parkourbaan erin. Voor het podium na een toernooi is `sail` zelf: dan is de baan weg en is er plek. */
-export const parkourGarden: RoundMap & { course: Course } = {
-  ...withCourse(sail, parkourCourse),
-  start: { ...sail.start, open: withCourse(sail.start.open, parkourCourse) },
-};
+export const parkourGarden: ParkourMap = parkourMap(sail, parkourCourse);

@@ -1,7 +1,7 @@
-import { PIGEON_RADIUS, groundHeight } from '../sim/pigeon';
+import { PIGEON_RADIUS, groundHeight, type PigeonState } from '../sim/pigeon';
 import { isOver } from '../sim/shape';
 import { block, collidersOf, round, type Part, type Thing } from './thing';
-import type { Collider, GameMap } from './types';
+import type { Collider, GameMap, ParkourMap, RoundMap } from './types';
 
 /** Alles waar een parkourbaan uit bestaat. Hoe het eruitziet, staat op dezelfde naam in src/render/course.ts. */
 export const ROUND_KINDS = ['bloempot', 'boomstam', 'paal', 'regenton', 'kruk', 'ronde tafel'] as const;
@@ -28,6 +28,8 @@ export interface Obstacle {
 export interface Course {
   /** Waar iedereen begint: een vrij vlak op de grond, met waar je heen kijkt. */
   start: { x: number; z: number; w: number; d: number; yaw: number };
+  /** Zolang je nog niet op de baan was, mag je hier rondlopen. Daarna is elke grond een val. */
+  floor: { minX: number; maxX: number; minZ: number; maxZ: number };
   obstacles: readonly Obstacle[];
   /** De veilige weg, van het eerste ding tot en met de finish. */
   route: readonly string[];
@@ -73,8 +75,25 @@ export const thingOf = (obstacle: Obstacle): Thing => ({ name: obstacle.kind, x:
 export const floorOf = (map: GameMap, x: number, z: number): number => groundHeight(x, z, map.terrain(x, z) + 0.3, map);
 
 /** Zet een baan in een tuin. Alles staat op de grond, ook als die glooit. */
-export function withCourse<M extends GameMap>(map: M, course: Course): M & { course: Course } {
-  return { ...map, course, colliders: [...map.colliders, ...course.obstacles.flatMap((o) => collidersOf(thingOf(o), floorOf(map, o.x, o.z)))] };
+export function withCourse<M extends GameMap>(map: M, course: Course): M & { course: Course; bare: M } {
+  return { ...map, course, bare: map, colliders: [...map.colliders, ...course.obstacles.flatMap((o) => collidersOf(thingOf(o), floorOf(map, o.x, o.z)))] };
+}
+
+/** Maakt van een tuin met een startplek een tuin om parkour in te spelen. */
+export function parkourMap(map: RoundMap, course: Course): ParkourMap {
+  const open = withCourse(map.start.open, course);
+  const { kind, x, z, w, d, turn } = obstacleOf(course, course.route.at(-1)!);
+  // Staat de finish recht, dan is hij helemaal van jou. Anders het grootste vlak dat er zeker op past.
+  const inside = (Math.min(w, d) / 2) * Math.SQRT1_2;
+  const [halfW, halfD] = turn || isRound(kind) ? [inside, inside] : [w / 2, d / 2];
+  const [roomX, roomZ] = [halfW + PIGEON_RADIUS, halfD + PIGEON_RADIUS];
+  return {
+    ...withCourse(map, course),
+    // Je komt binnen met je kop naar de baan.
+    spawn: { ...map.spawn, yaw: map.start.yaw },
+    start: { ...map.start, open },
+    home: { ...open, bounds: { minX: x - roomX, maxX: x + roomX, minZ: z - roomZ, maxZ: z + roomZ } },
+  };
 }
 
 export function obstacleOf(course: Course, id: string): Obstacle {
@@ -107,3 +126,20 @@ export function respawnAt(map: GameMap, course: Course, had: number): { x: numbe
   const next = obstacleOf(course, course.route[course.route.indexOf(id) + 1]!);
   return { x: here.x, z: here.z, y: topOf(map, here), yaw: Math.atan2(here.x - next.x, here.z - next.z) };
 }
+
+type Feet = Pick<PigeonState, 'x' | 'y' | 'z' | 'vy'>;
+/** Hoogtes komen afgerond over het netwerk. */
+const MARGIN = 0.001;
+const standsIn = (map: GameMap, { x, y, z, vy }: Feet): boolean => vy <= 0 && y <= groundHeight(x, z, y, map) + MARGIN;
+
+/**
+ * Waar een dier op staat: op iets van de baan, ernaast, of nergens omdat het springt of valt. Naast de baan is alles wat er
+ * ook zonder baan al was: de grond, maar ook een tuinstoel of het schaduwdoek. `map` is de tuin met de baan erin.
+ */
+export function footing(map: GameMap & { bare: GameMap }, at: Feet): 'course' | 'beside' | null {
+  return standsIn(map.bare, at) ? 'beside' : standsIn(map, at) ? 'course' : null;
+}
+
+/** Of iemand hier mag rondlopen voordat hij aan de baan begint. */
+export const isOnFloor = ({ floor }: Course, { x, z }: { x: number; z: number }): boolean =>
+  x >= floor.minX - PIGEON_RADIUS && x <= floor.maxX + PIGEON_RADIUS && z >= floor.minZ - PIGEON_RADIUS && z <= floor.maxZ + PIGEON_RADIUS;
