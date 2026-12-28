@@ -128,7 +128,7 @@ function pantile(x: number): number {
 const PAN = { wide: 0.22, tall: 0.33, wave: 0.042, step: 0.024 };
 
 /** Het dakvlak aan de tuinkant met echte golven, want je kijkt er schuin langs omhoog. Op een telefoon is het vlak. */
-function tiledSlope(long: number, slope: number): THREE.BufferGeometry {
+export function tiledSlope(long: number, slope: number): THREE.BufferGeometry {
   if (!isRich()) return inMetres(new THREE.PlaneGeometry(long, slope).rotateX(-Math.PI / 2).translate(long / 2, PAN.wave, -slope / 2), 'flat');
   const spots = [0, 0.42, 0.72, 0.9];
   const columns = Math.ceil(long / PAN.wide);

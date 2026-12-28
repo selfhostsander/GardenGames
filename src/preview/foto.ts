@@ -8,6 +8,7 @@ import { hideHouse } from '../maps/hideHouse';
 import { orchard, petrykOrchard } from '../maps/orchard';
 import { roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
+import { sail } from '../maps/sail';
 import { yard } from '../maps/yard';
 import { bakeAll } from '../render/baker';
 import { candle, pendantLamp, standingLamp, wallLamp } from '../render/lamps';
@@ -321,6 +322,15 @@ export const SHOTS: Record<string, Shot> = {
   'tarwe-huisje': { map: wheat, from: [-30.5, 1.2, -3.2], to: [-38.5, 1.7, -7], view: 60, animals: [] },
   'tarwe-graan': { map: wheat, from: [-12, 0.55, -7], to: [-13.2, 0.75, -10], view: 55, animals: [] },
   'tarwe-achter': { map: wheat, from: [24, 0.9, 2], to: [37, 1.8, -1], animals: wheatRow() },
+  'zeil-vlonder': { map: sail, open: true, from: [0.9, 1, -9.3], to: [0.7, 0.75, 3], view: 66, animals: crowd([[-0.6, -7.2, 3.4], [1.9, -4.4, 2.6], [-1.4, -1.6, 0.8], [3, 0.6, 3.1]]) },
+  'zeil-huis': { map: sail, open: true, from: [-1.8, 1.1, 8.9], to: [0, 1.35, -8], view: 66, animals: crowd([[-0.6, 6.6, 0.4], [1.4, 3.2, 2.6], [-2.6, 1.8, 0.8]]) },
+  'zeil-doek': { map: sail, open: true, from: [-2.4, 0.75, 4], to: [3.6, 1.75, 8.6], view: 66, animals: crowd([[1.6, 7.4, 0.6], [3.4, 8.2, 2.2]]) },
+  'zeil-gras': { map: sail, open: true, follow: { pitch: 0.08, side: 1 }, animals: [animal('rabbit-brown', 2.1, 4.9, 0.12), ...crowd([[3, 1.2, 0.4], [-0.9, 1.9, 1.4], [1.2, -2.4, 2.4]])] },
+  'zeil-boven': { map: sail, open: true, from: [0, 33, -2.4], to: [0, 0, -2.41], view: 46, animals: [] },
+  'zeil-start': { map: sail, follow: { pitch: 0.12, side: 1 }, animals: sail.start.slots.map(({ x, z }, i) => animal(ANIMALS[i % ANIMALS.length]!.kind, x, z, 0)) },
+  'zeil-links': { map: sail, open: true, from: [1.5, 0.7, -3], to: [-6, 0.8, -1], animals: crowd([[-3.4, -1.4, 0.8]]) },
+  'zeil-doek-onder': { map: sail, open: true, from: [0.6, 0.5, 6.7], to: [4.6, 2.2, 8.9], view: 70, animals: [] },
+  'zeil-podium': { map: sail, open: true, animals: [], party: { time: 12, places: [1, 2, 3, 4, 5] } },
   'valk-patio': { map: falcon, follow: { pitch: 0.15, side: 1 }, animals: [animal('rooster', 0.6, 2.3, 0.05), ...crowd([[0.2, 0.7, 0.6], [1.3, 0.2, 1.4], [0.6, -1.6, 2.6]])] },
   'valk-gazon': { map: falcon, from: [1.6, 0.8, 4.2], to: [-5.2, 0.7, 5.8], animals: crowd([[-1, 5, 0.6], [-2.6, 4.2, 2.4], [-0.2, 5.9, 1.2]]) },
   'valk-strook': { map: falcon, from: [-7.4, 0.8, 4.4], to: [-7.6, 0.7, -5], animals: crowd([[-7, 1.2, 0.6], [-8, -0.8, 2.4]]) },
