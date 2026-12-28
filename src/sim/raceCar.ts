@@ -6,6 +6,9 @@ import { mayDrop } from './raceCourse';
 
 /** Hoe een autootje rijdt. Host en gast rekenen hier allebei mee, dus een gast voelt zijn eigen stuur meteen. */
 
+/** Vol gas en vol sturen samen mogen niet boven de 1 uitkomen, dus de invoer is zoveel keer kleiner. */
+export const DRIVE_SHARE = 1.45;
+
 export const TOP_SPEED = 7;
 export const ACCU_SPEED = 9.5;
 export const LAKEN_SPEED = 9.1;
@@ -91,10 +94,11 @@ function useItem(car: CarState): CarState {
 
 /** Zoveel meter achter het midden van je auto komt iets te liggen. */
 const BEHIND = { slak: 1.75, kabouter: 0.8 };
-export const dropSpot = ({ x, z, yaw }: PigeonState, kind: 'slak' | 'kabouter') => ({ x: x + Math.sin(yaw) * BEHIND[kind], z: z + Math.cos(yaw) * BEHIND[kind] });
+type Spot = Pick<PigeonState, 'x' | 'z' | 'yaw'>;
+export const dropSpot = ({ x, z, yaw }: Spot, kind: 'slak' | 'kabouter') => ({ x: x + Math.sin(yaw) * BEHIND[kind], z: z + Math.cos(yaw) * BEHIND[kind] });
 
 /** Of je dit item hier mag gebruiken. Vlak bij de start en de nestkastjes leg je niets neer. */
-export function maySet(state: PigeonState, item: RaceItem, { track }: RaceMap): boolean {
+export function maySet(state: Spot, item: RaceItem, { track }: RaceMap): boolean {
   if (!isDropped(item)) return true;
   const { x, z } = dropSpot(state, item);
   return mayDrop(track, x, z);
@@ -115,9 +119,8 @@ export function stepCar(state: Driving, input: PigeonInput, map: RaceMap): Drivi
   let car = state.car;
   if (input.peck && car.item && car.hitLeft === 0 && maySet(state, car.item, map)) car = useItem(car);
 
-  // Twee toetsen tegelijk komen als 0,7 binnen. Dat is gewoon vol gas en vol sturen.
-  const gas = clamp(-input.moveZ * 1.45, 1);
-  const wheel = toward(car.steer, clamp(-input.moveX * 1.45, 1), STEERS * STEP);
+  const gas = clamp(-input.moveZ * DRIVE_SHARE, 1);
+  const wheel = toward(car.steer, clamp(-input.moveX * DRIVE_SHARE, 1), STEERS * STEP);
   const place = placeOn(track, state.x, state.z);
   const pace = (place.isOn ? (place.ground === 'zand' ? SAND_PACE : 1) : GRASS_PACE) * (car.hit ? HITS[car.hit].pace : 1) * (1 - SCRUB * Math.abs(wheel));
   const best = (car.accu > 0 ? ACCU_SPEED : car.laken > 0 ? LAKEN_SPEED : TOP_SPEED) * pace;

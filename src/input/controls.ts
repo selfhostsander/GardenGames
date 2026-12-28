@@ -1,3 +1,4 @@
+import { DRIVE_SHARE } from '../sim/raceCar';
 import { Look } from './look';
 import { TouchPad } from './touchPad';
 
@@ -216,6 +217,18 @@ export class Controls {
       moveZ: limit((-cos * forward - sin * right) / length),
       sprint: walk?.sprint ?? SPRINT.some((k) => this.held.has(k)),
     };
+  }
+
+  /** Gas en stuur in een race, los van waar de camera heen kijkt. Met de joystick geef je gas, tenzij je hem naar je toe trekt. */
+  driving(): { moveX: number; moveZ: number; sprint: boolean } {
+    if (!this.active) return { moveX: 0, moveZ: 0, sprint: false };
+    const pressed = (keys: string[]) => Number(keys.some((k) => this.held.has(k)));
+    const { walk } = this.pad;
+    const pushed = walk !== null && Math.hypot(walk.forward, walk.right) > 0;
+    const gas = walk ? (pushed ? (walk.forward < -0.5 ? -1 : 1) : 0) : pressed(FORWARD) - pressed(BACK);
+    const right = walk?.right ?? pressed(RIGHT) - pressed(LEFT);
+    // Samen nooit meer dan 1, want dat weigert de host. De auto rekent dit weer terug.
+    return { moveX: right / DRIVE_SHARE, moveZ: -gas / DRIVE_SHARE, sprint: false };
   }
 
   private keyDown(event: KeyboardEvent): void {

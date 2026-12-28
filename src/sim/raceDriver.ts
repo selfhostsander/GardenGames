@@ -1,6 +1,6 @@
 import type { RaceMap } from '../maps/types';
 import { alongRoute, routeFrom, type Route } from './raceCourse';
-import { TOP_SPEED, isBoosted, isSafe, maySet, type Driving } from './raceCar';
+import { DRIVE_SHARE, TOP_SPEED, isBoosted, isSafe, maySet, type Driving } from './raceCar';
 import { NO_INPUT, STEP, wrapAngle, type PigeonInput } from './pigeon';
 import { isDropped } from './raceItems';
 
@@ -78,7 +78,7 @@ export class RaceDriver {
     const steer = Math.min(1, Math.max(-1, off * 2.4));
     // Staat hij met zijn neus tegen iets aan, dan rijdt hij een stukje terug.
     const gas = Math.abs(off) > 1.9 && speed < 1.5 ? -0.6 : Math.abs(off) > 0.8 ? 0.6 : this.skill;
-    return { ...NO_INPUT, yaw: self.yaw, moveX: (gas < 0 ? steer : -steer) / 1.45, moveZ: -gas / 1.45, peck: this.uses(self, map, sight, off) };
+    return { ...NO_INPUT, yaw: self.yaw, moveX: (gas < 0 ? steer : -steer) / DRIVE_SHARE, moveZ: -gas / DRIVE_SHARE, peck: this.uses(self, map, sight, off) };
   }
 
   /** Na 1 tot 4 seconden zoekt hij een goed moment, en daarna wacht hij niet meer lang. */

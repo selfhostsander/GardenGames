@@ -64,6 +64,10 @@ const SHORTER: readonly (readonly [RegExp, string])[] = [
   // Red light, green light
   [/^Je bewoog bij rood\. .*/, 'Je bent af'],
   [/^Je bent (\d+)e over de finish! .*/, 'Je bent $1e!'],
+  // De race
+  [/^Je bent (\d+)e! .*/, 'Je bent $1e!'],
+  [/^Gas geven! .*/, 'Gas geven!'],
+  [/^Hier kun je niets neerleggen: .*/, 'Leg het iets verderop'],
   // Hide & seek
   [/^(.+) is de zoeker\. Ren het huis in .*/, '$1 zoekt: verstop je!'],
   [/^Zoeken maar! .*/, 'Zoeken maar!'],

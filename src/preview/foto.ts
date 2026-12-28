@@ -20,6 +20,9 @@ import { animalPortraits } from '../render/portraits';
 import { SceneView, type AnimalView } from '../render/scene';
 import { grainOf, surface } from '../render/surface';
 import { recipes, type SurfaceName } from '../render/surfaces';
+import { CARS } from '../sim/cars';
+import type { RaceInfo } from '../sim/race';
+import { freshCar } from '../sim/raceCar';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import type { Emote } from '../sim/emotes';
 import { groundHeight } from '../sim/pigeon';
@@ -82,6 +85,16 @@ const onTrack = (...spots: readonly (readonly [at: number, aside: number])[]): S
   return [x, z, yaw];
 }));
 const raceGrid = (): Spot[] => crowd(race.track.slots.map(({ x, z, yaw }) => [x, z, yaw]).reverse() as [number, number, number][]);
+
+/** Een race zoals in het spel: elke auto met een eigen dier, met wat er dan op de baan ligt. */
+const RACERS: readonly AnimalKind[] = ['rabbit-brown', 'rooster', 'frog', 'chicken-white', 'hedgehog', 'pigeon', 'rabbit-lop', 'chicken-black'];
+const racer = (i: number, { x, z, yaw }: { x: number; z: number; yaw: number }): Spot => ({ kind: RACERS[i]!, x, z, yaw, speed: 6, doing: () => ({ car: { ...freshCar(), ...(i === 1 ? { laken: 3, steer: 0.5 } : i === 2 ? { pot: 5 } : i === 3 ? { accu: 1 } : {}) } }) });
+const driving = (first: number, at: number, asides: readonly number[]): Spot[] => asides.map((aside, i) => racer(first + i, spotAt(race.track.line, at + i * 1.7, aside)));
+const raceNow = (): RaceInfo => ({
+  mode: 'race', phase: 'playing', bodyId: 1, animals: [], countdown: 0, timeLeft: null, taken: [], back: null, winner: null,
+  racers: RACERS.map((_, i) => ({ body: i, player: null, car: CARS[i % CARS.length]!.kind, color: i, lap: 1, time: null, left: 100 })),
+  things: ([['slak', 61.5, 0.7], ['kabouter', 56, 0.1], ['mol', 55, -1.1]] as const).map(([kind, at, aside], id) => ({ id, kind, owner: 0, ...spotAt(race.track.line, at, aside), age: 0, short: false, from: at, aside })),
+});
 
 const wheatRow = (): Spot[] => {
   const { slots, yaw } = wheat.start;
@@ -330,6 +343,9 @@ export const SHOTS: Record<string, Shot> = {
   'race-binnen': { map: race, follow: { pitch: 0.1, side: 1 }, animals: crowd([[3, 4, Math.PI], [2, 5.4, Math.PI], [4.2, 5.4, Math.PI]]) },
   'race-huis': { map: race, from: [5, 2.4, -5], to: [15, 1.6, -11], view: 62, animals: onTrack([112, 0]) },
   'race-bomen': { map: race, from: [8.8, 1.3, 7.5], to: [11.5, 1.1, -3], view: 62, animals: onTrack([128, 0]) },
+  'race-spel': { map: race, follow: { pitch: 0.36, side: 0 }, animals: driving(0, 57, [0.3, -0.7, 0.9, -0.2]), happens: (view) => view.showRace(raceNow(), race) },
+  'race-items': { map: race, from: [-8.6, 1.5, -10.4], to: [-10.9, 0.25, -13.4], view: 58, animals: driving(0, 43, [-0.9, 0.2, 1]), happens: (view) => view.showRace(raceNow(), race) },
+  'race-startvak': { map: race, from: [-8.5, 1.7, 9.5], to: [-3.5, 0.3, 13], view: 60, animals: RACERS.map((_, i) => ({ ...racer(i, race.track.slots[i]!), speed: 0 })), happens: (view) => view.showRace(raceNow(), race) },
   'race-podium': { map: race, from: [-12.2, 1.4, 14], to: [-9, 0.6, 10.6], view: 60, animals: [] },
   'tarwe-start': { map: wheat, follow: { pitch: 0.1, side: 1 }, animals: wheatRow() },
   'tarwe-baan': { map: wheat, follow: { pitch: 0.12, side: 1 }, open: true, animals: [animal('pigeon', 8, 1, Math.PI / 2, 1.7), ...crowd([[3, -3, 1.4], [5, 4.5, 1.7], [-2, 1.8, 1.5], [1, -6, 1.6], [6, -1.4, 1.6]])] },

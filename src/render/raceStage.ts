@@ -41,6 +41,8 @@ interface Driver {
 /** Zo hoog wipt een mol je op. */
 const MOLE_JUMP = 0.42;
 const BLINKS = 6;
+/** Zoveel meter van tevoren krijg je een waarschuwing. */
+const MOLE_WARNING = 16;
 
 /** De auto's met hun rijders, de nestkastjes en alles wat er op de baan ligt. Er staat alleen iets als er een race is. */
 export class RaceStage {
@@ -149,6 +151,15 @@ export class RaceStage {
     // Knipperen begint als het effect van de treffer voorbij is.
     const blinks = state.safe > 0 && state.hitLeft === 0 && !isCalm;
     car.root.visible = !blinks || (state.safe * BLINKS) % 1 < 0.62;
+  }
+
+  /** Of er vlak achter deze auto een mol van een ander aankomt. */
+  hasMoleBehind({ id, x, z, yaw }: { id: number; x: number; z: number; yaw: number }): boolean {
+    return [...this.things.values()].some(({ view, info }) => {
+      if (info.kind !== 'mol' || info.owner === id || view.isLeaving) return false;
+      const [dx, dz] = [view.root.position.x - x, view.root.position.z - z];
+      return Math.hypot(dx, dz) < MOLE_WARNING && Math.sin(yaw) * dx + Math.cos(yaw) * dz > 0;
+    });
   }
 
   /** Waar een auto staat, voor een naam erboven. */

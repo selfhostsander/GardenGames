@@ -333,6 +333,10 @@ export class SceneView {
     this.stage.show(race, map);
   }
 
+  hasMoleBehind(car: { id: number; x: number; z: number; yaw: number }): boolean {
+    return this.stage.hasMoleBehind(car);
+  }
+
   setShedDoor(open: boolean): void {
     this.roundGarden?.setDoor(open);
   }
