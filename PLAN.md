@@ -39,7 +39,7 @@ De vijfde map is de Valkentuin, ook tussen de achtertuin en de boomgaard in qua 
 
 De zesde map is de Tarwetuin: een lange, lege baan van droog zand, 60 meter van startlijn tot finishlijn en 18 meter breed. Eromheen staat een strook goudgeel graan met witte torentjes met rode puntdaken. De hoge muren daarachter zijn beschilderd met lucht, wolken en bomen, en dat mag je zien: de panelen sluiten niet helemaal aan en de verf bladdert af. Aan de overkant staat een grote kale boom, naast een wit huisje met een rood dak, onder een klok aan de muur. Bij de boom staat het meisje: een pop van ruim zes meter in een oranje overgooier, met twee staartjes. Ze staat met haar gezicht naar de boom op een draaischijf en kan zich omdraaien naar de baan. Dan komt eerst haar hoofd en daarna haar lijf, en kunnen haar ogen gaan branden. Iedereen begint naast elkaar achter een laag hek bij de startlijn, dat in de grond zakt. Dekking is er nergens. Er hangt hier bijna geen nevel, zodat je vanaf de startlijn meteen ziet welke kant ze op kijkt. Hier speel je Red light, green light.
 
-De zevende map is de Zeiltuin: een langwerpige achtertuin van 12 bij 20 meter. Vooraan staat een huis van rode baksteen met een schuifpui, dakramen en een lage aanbouw. Daarvoor ligt een houten vlonder, een klein sprongetje hoger dan het gras. Het gras glooit zacht, met links struiken en rechts een haag met bomen erachter. Een rij van negen lichte loopstenen loopt van de vlonder naar achteren. Daar ligt over de hele breedte een terras van grijze tegels. In de hoek hangt een groot wit driehoekig schaduwdoek strak tussen drie palen, boven een houten tafel met zes stoelen. Je kunt eronderdoor lopen, en wie er kan komen, kan er ook bovenop staan. Elke ronde begint op de vlonder, achter een laag hek dat in de grond zakt.
+De zevende map is de Zeiltuin: een langwerpige achtertuin van 12 bij 20 meter. Vooraan staat een huis van rode baksteen met een schuifpui, dakramen en een lage aanbouw. Daarvoor ligt een houten vlonder, een klein sprongetje hoger dan het gras. Het gras glooit zacht, met links struiken en rechts een haag met bomen erachter. Een rij van negen lichte loopstenen loopt van de vlonder naar achteren. Daar ligt over de hele breedte een terras van grijze tegels. In de hoek hangt een groot wit driehoekig schaduwdoek strak tussen drie palen, boven een houten tafel met zes stoelen. Je kunt eronderdoor lopen, en wie er kan komen, kan er ook bovenop staan. Elke ronde begint op de vlonder, achter een laag hek dat in de grond zakt. Hier speel je Parkour.
 
 Van de vlonder naar het terras slingert een parkourbaan van 44 dingen die in een tuin horen: van zak potgrond, krat en tuintafel via bloempotten, een kruiwagen, een konijnenhok en smalle palen naar een speeltoren van 3 meter hoog. Dat is de finish. De baan begint laag en gaat steeds hoger, met af en toe een laag ding ertussen, zoals de kliko of de barbecue. Er zijn zes controlepunten met een rode vlag. Witte krijtpijlen wijzen de veilige weg, gele pijlen vier verre sprongen die alleen rennend lukken. Alles is zo hoog dat je alleen bij het begin vanaf de grond op de baan kunt komen.
 
@@ -83,6 +83,7 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | Tikkertje | Warm oranje | `#C97A3A` |
 | Red light, green light | Blauwgroen | `#2F7F7A` |
 | RC-race | Olijfgroen | `#7C7D33` |
+| Parkour | Donkerblauw | `#3D4B7C` |
 | Toernooi | Bordeauxrood | `#7A2E3E` |
 
 Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
@@ -164,7 +165,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
   [groen buurhuis]             [poort]
  +--------- schuur, raam ------+-----+
  |   plant    HANGMAT    plant       |
- S                                   |
+ S                    o Parkour      |
  C  rieten                  statafel |
  H  stoel  o Red light o RC lantaarns| HUIS
  U      o FFA            o Hide      | raam
@@ -187,14 +188,14 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Zonnig weer met een blauwe lucht
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje, met Toernooi in het midden en Red light, green light en RC-race achteraan. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat in het midden. Links daarvan staan de gamemodes als een los groepje, met Toernooi in het midden en Red light, green light, RC-race en Parkour achteraan. Parkour staat voor de hangmat. Dier staat rechts. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
 
-Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. De borden van Red light, green light en RC-race staan op hogere palen, zodat je ze over de andere heen leest. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
+Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. De borden van Red light, green light, RC-race en Parkour staan op hogere palen, zodat je ze over de andere heen leest. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
-| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All**, **voerbak Tikkertje**, **voerbak Red light, green light** en **voerbak RC-race** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
+| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All**, **voerbak Tikkertje**, **voerbak Red light, green light**, **voerbak RC-race** en **voerbak Parkour** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
 | **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en welke 3 of 5 spellen. Gasten zien de regels en wat er gekozen is. Daarna moet iedereen opnieuw klaar zijn. Kiest de host een gewone gamemode, dan is het toernooi weer uit |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
@@ -223,7 +224,7 @@ Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond men
 ## Gamemodes
 
 ### Begin van elke ronde
-Dit geldt voor iedere gamemode, behalve drie die geen schuur hebben. Hide & seek begint op het kleed in de tuin, Red light, green light achter het hek bij de startlijn, en RC-race in het startvak.
+Dit geldt voor iedere gamemode, behalve vier die geen schuur hebben. Hide & seek begint op het kleed in de tuin, Red light, green light achter het hek bij de startlijn, RC-race in het startvak, en Parkour achter het hek op de vlonder.
 
 1. De gamemode is gekozen en iedereen is klaar.
 2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
@@ -250,6 +251,7 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 | **RC-race** | Je rijdt met een RC-auto 5 rondes over een racebaan door de tuin, en dwarsboomt de anderen met items uit nestkastjes; de regels staan hieronder | Wie als eerste over de finish is |
 | **Tikkertje** | Eén speler is de tikker; wie getikt wordt, is de nieuwe tikker. Zonder AI-dieren; de regels staan hieronder | Wie het kortst tikker was |
 | **Red light, green light** | Ren bij groen licht naar de finish en sta stil bij rood licht. Beweeg je bij rood, dan ben je af; de regels staan hieronder | Wie als eerste over de streep is |
+| **Parkour** | Spring over een baan van tuinspullen naar de speeltoren. Val je op de grond, dan ga je terug naar je laatste controlepunt. Zonder AI-dieren; de regels staan hieronder | Wie als eerste op de speeltoren staat |
 | **Hide & seek** | Eén speler zoekt, de anderen verstoppen zich in het huis; de regels staan hieronder | De zoeker als iedereen gevonden is, anders de verstoppers die over zijn |
 
 ### Impostor Finder
@@ -347,6 +349,19 @@ De hal ligt achter de keuken en komt uit op alle andere kamers. Tussen de woonka
 | **Slaapkamer** | Onder het bed, in de kledingkast, onder het bureau, achter de grote knuffelbeer, boven op de ladekast (via het bed) |
 | **Badkamer** | In de wasmand, in het bad, achter het douchegordijn, boven op de linnenkast (via de krat en de wasmachine) |
 
+### Parkour
+- **De springers:** je bent het dier dat je bij de voerbak Dier gekozen hebt, en springt door de Zeiltuin. Er doen geen AI-dieren mee. Niets is geheim: boven iedereen staat zijn naam. Spelers botsen niet met elkaar, en pikken doet hier niets.
+- **Het begin:** iedereen staat op de vlonder achter het hek. Na 8 seconden aftellen zakt het hek. Op de vlonder mag je rondlopen tot je op de baan springt.
+- **Controlepunten:** er zijn er zes, met een rode vlag. Ze tellen alleen op volgorde. Een verre sprong mag een stuk van de baan overslaan, maar nooit een controlepunt.
+- **Vallen:** raakt je dier de grond, dan staat het na een halve seconde weer op zijn laatste controlepunt, of bij de start als het er nog geen had. Je ziet dan een wolkje en je dier knippert even. Een tuinstoel, de tafel en het schaduwdoek tellen ook als grond, net als de vlonder zodra je op de baan was. Na een val sta je nog heel even stil, zodat je er niet meteen weer af loopt.
+- **Winnen:** wie als eerste op de speeltoren staat, met alle controlepunten. Wie binnen is, mag op de toren rondkijken en juichen, en kan er niet meer af vallen.
+- **Einde:** als de eerste binnen is, heeft de rest nog 30 seconden. Langer dan 3 minuten duurt een ronde nooit, en als iedereen binnen is, stopt hij meteen.
+- **De volgorde:** eerst wie binnen is, op volgorde van binnenkomst. Daarna wie de meeste controlepunten heeft, en bij gelijk wie dat controlepunt het eerst had. Wie nog geen controlepunt heeft, deelt de laatste plaats.
+- **In beeld:** de tijd die er nog is, je controlepunt, je plaats en hoelang je onderweg bent. In de uitslag staat ieders tijd.
+- **Een speler vertrekt:** zijn dier verdwijnt en de ronde gaat door.
+- **Alleen oefenen:** je speelt tegen je eigen beste tijd. Die staat alleen in je eigen browser.
+- **Een andere tuin:** de regels lezen de baan uit de map, dus elke tuin met een baan werkt.
+
 ### Items voor de RC-race
 Een race duurt ongeveer 2 minuten. Je rijdt door een nestkastje, krijgt één item en gebruikt het met één knop. Er zitten zes items in het spel: Volle accu, Bloempot, Wapperlaken, Slakkenspoor, Boze kabouter en Mollengang. De andere vijf in deze tabellen komen later.
 
@@ -414,7 +429,7 @@ Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de 
 
 **Kort of lang**
 - **Kort:** 3 spellen. De host kiest welke.
-- **Lang:** 5 spellen. Er zijn nu 7 spellen, dus ook hier kiest de host welke. Komen er meer spellen bij, dan blijft een lang toernooi 5 spellen.
+- **Lang:** 5 spellen. Er zijn nu 8 spellen, dus ook hier kiest de host welke. Komen er meer spellen bij, dan blijft een lang toernooi 5 spellen.
 - **Volgorde:** die is altijd willekeurig. Pas bij de tussenstand zie je welk spel er volgt.
 
 **Punten per spel**
@@ -435,6 +450,8 @@ Bij een gelijke plaats krijgt iedereen de punten van die plaats, en de volgende 
 | **Hide & seek** | Van de verstoppers: wie niet gevonden is, en daarna wie het laatst gevonden is. De zoeker staat hier los van: die krijgt 5 punten als alle spelers gevonden zijn, en anders 1 punt per gevonden speler, met een maximum van 3 |
 | **Free for All** | Wie het langst overblijft. Is de tijd op, dan tellen eerst de harten en dan de rake pikken |
 | **Red light, green light** | De volgorde over de finish, en daarna wie het verst kwam. Op dezelfde afstand deel je een plaats |
+| **RC-race** | De volgorde over de finish, en daarna wie het verst kwam |
+| **Parkour** | De volgorde op de speeltoren, en daarna wie de meeste controlepunten heeft. Het podium staat in dezelfde tuin, zonder de baan |
 | **Impostor Finder** | Wie het langst overblijft. Alleen in een toernooi stopt dit spel na 5 minuten; wie dan nog leeft, deelt de 1e plaats |
 
 Eindigt een spel zonder winnaar, of winnen de AI-dieren, dan worden de spelers onderling gewoon gerangschikt. Gaat bij Hide & seek de zoeker weg, dan stopt dat spel: wie nog niet gevonden was, deelt de 1e plaats. Een spel met 5 punten telt als gewonnen, ook voor de zoeker.
@@ -459,7 +476,7 @@ Eindigt een spel zonder winnaar, of winnen de AI-dieren, dan worden de spelers o
 - De host kan het toernooi tussendoor stoppen. Valt de host weg, dan is het toernooi voorbij.
 
 ## Stamina bij het rennen
-Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All, Tikkertje en Red light, green light. Voor de andere gamemodes is het nog een voorstel.
+Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All, Tikkertje, Red light, green light en Parkour. Voor de andere gamemodes is het nog een voorstel.
 
 **De basis, voor elke gamemode**
 - Je hebt een balkje onder in beeld, en op een telefoon bovenaan zolang het niet vol is. Alleen jij ziet je eigen balkje. Je ziet het alleen als je zelf loopt, dus niet in de lobbytuin, in de schuur, na afloop, als je meekijkt of als je als zoeker nog moet wachten.
@@ -479,6 +496,7 @@ Dit zit in Impostor Finder, Petryk, Hide & seek, Free for All, Tikkertje en Red 
 | **Hide & seek** | De zoeker kan 7 seconden rennen, verstoppers en AI-dieren 4. Verstoppers beginnen vol en worden niet bijgevuld als het zoeken begint; de zoeker begint het zoeken met een vol balkje. Wie te laat is en op een plek wordt gezet, houdt zijn balkje | Verstoppen moet beter werken dan wegrennen, en wie zijn plek op tijd kiest, is uitgerust als de zoeker komt |
 | **Free for All** | De basis, maar het balkje vult half zo snel: 16 seconden als je loopt en 10 als je stilstaat. Dat geldt ook voor AI-dieren | Je hebt maar één leven, dus wegrennen moet een echte keuze zijn |
 | **Tikkertje** | De tikker kan 7 seconden rennen, de anderen 5. Wie getikt wordt, begint met een vol balkje | Iedereen rent even hard, dus anders haalt de tikker niemand in die gewoon wegrent. Zo blijft niet steeds dezelfde speler de tikker |
+| **Parkour** | De basis. De veilige weg heeft één sprong waar je voor moet rennen, en je balkje vult gewoon weer bij als je stilstaat | Rennen is een keuze voor de verre sprongen, en je zit nooit vast |
 | **RC-race** | Geen stamina. Losse accu's op de baan geven 1 seconde vaart | Een auto wordt niet moe |
 | **Red light, green light** | De basis, maar bij rood licht vult het balkje niet. Dat geldt ook voor AI-dieren | Anders is stilstaan gratis uitrusten; nu verdeel je je krachten |
 

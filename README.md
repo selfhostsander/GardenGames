@@ -21,6 +21,8 @@ Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, door de Val
 
 Een nieuw item voor de RC-race zet je in `src/sim/raceItems.ts`; daar staat ook waar je vertelt wat het doet. De race leest de baan uit de map, dus elke tuin met een baan werkt.
 
+Parkour leest zijn baan ook uit de map. Maak van een andere tuin een parkourtuin met `parkourMap` uit `src/maps/course.ts`; de baan van de Zeiltuin in `src/maps/parkourCourse.ts` is het voorbeeld. Welke tuin het spel gebruikt, kies je in `src/maps/rounds.ts`.
+
 ## Andere opdrachten
 
 | Opdracht | Wat het doet |
