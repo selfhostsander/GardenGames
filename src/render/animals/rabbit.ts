@@ -396,7 +396,7 @@ export class RabbitModel extends AnimalModel {
   }
 
   protected animate(motion: Readonly<Motion>): void {
-    const { air, jump, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime } = motion;
+    const { air, jump, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime, ride } = motion;
     // Een konijn huppelt: afzetten, zweven en op de voorpoten landen.
     const hop = hopPhase(distance, 1.9);
     const lift = Math.sin(hop * Math.PI) * walking;
@@ -421,6 +421,13 @@ export class RabbitModel extends AnimalModel {
     const step = Math.sin(beat * Math.PI) * dance;
     this.front[0]!.rotation.x += Math.max(0, step);
     this.front[1]!.rotation.x += Math.max(0, -step);
+    // In een auto rechtop, met de voorpoten aan het stuur en de achterpoten naar voren.
+    if (ride) {
+      this.body.rotation.x += 0.5 * ride;
+      this.head.rotation.x -= 0.5 * ride;
+      this.hind.forEach((leg) => (leg.rotation.x -= 0.4 * ride));
+      this.front.forEach((leg) => (leg.rotation.x += 0.2 * ride));
+    }
     // Alleen naar buiten, want naar binnen gaan de oren door elkaar of door de kop.
     this.ears.forEach((ear, i) => {
       const side = i ? 1 : -1;

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auto's bekijken - Garden Games</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+      #bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; width: max-content; max-width: calc(100% - 24px); padding: 9px 12px; background: #fbf3df; border: 3px solid #8b5636; color: #3a2a1c; font: bold 15px 'Trebuchet MS', Verdana, sans-serif; }
+      #about { flex-basis: 100%; text-align: center; font-weight: normal; }
+      button, select { font: inherit; color: inherit; background: #ecdcb8; border: 2px solid #8b5636; padding: 5px 10px; cursor: pointer; }
+      button[aria-pressed='true'] { background: #8b5636; color: #fbf3df; }
+      #colors { display: flex; gap: 5px; }
+      #colors button { width: 28px; height: 28px; padding: 0; }
+    </style>
+  </head>
+  <body>
+    <canvas id="game" aria-label="Een RC-auto met een dier erin"></canvas>
+    <div id="bar">
+      <span id="about" aria-live="polite"></span>
+      <label>Auto <select id="car"></select></label>
+      <label>Dier <select id="animal"></select></label>
+      <span id="colors" role="group" aria-label="Kleur"></span>
+      <button id="drive" type="button">Rijden</button>
+      <button id="left" type="button">Links</button>
+      <button id="right" type="button">Rechts</button>
+      <button id="boost" type="button">Turbo</button>
+      <button id="brake" type="button">Remmen</button>
+      <button id="hop" type="button">Hobbel</button>
+    </div>
+    <script type="module" src="/src/preview/cars.ts"></script>
+  </body>
+</html>

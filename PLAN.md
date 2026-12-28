@@ -467,4 +467,4 @@ Deze ideeën worden nu nog niet gemaakt. De code houdt er wel rekening mee, zoda
 - **Rondes:** hoe lang duurt een ronde Deathmatch?
 - **Weinig spelers:** vullen AI-agenten ook een ronde Deathmatch aan?
 - **Gamemodes:**
-  - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B.
+  - **Race met RC-auto's:** je racet met RC-auto's over een baan van A naar B. Je kiest uit zes speelgoedauto's: Zandhaas (buggy), Stamper (monstertruck), Opoe (oldtimer), Flits (raceauto), Sjouwer (pick-up) en Knol (tractor). Ze zijn allemaal even groot, dus het uiterlijk geeft geen voordeel, en elk dier past in elke auto. Elke speler heeft een eigen kleur en een startnummer.

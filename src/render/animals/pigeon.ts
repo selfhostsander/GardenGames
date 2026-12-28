@@ -202,10 +202,10 @@ export class PigeonModel extends Bird {
   }
 
   protected animate(motion: Readonly<Motion>): void {
-    const { air, jump, flying, time, peck, look, walking, distance, dance, beat, trick, trickTime } = motion;
+    const { air, jump, flying, time, peck, look, walking, distance, dance, beat, trick, trickTime, ride } = motion;
     const { body, neck, tail } = this;
     const stride = distance * 11;
-    body.position.y = 0.19 + Math.abs(Math.cos(stride)) * 0.008 * walking - peck * 0.045;
+    body.position.y = 0.19 + Math.abs(Math.cos(stride)) * 0.008 * walking - peck * 0.045 - ride * 0.06;
     body.rotation.x = -peck * 0.92 + air * 0.35 + jump * 0.18 + trick * 0.22;
     body.rotation.z = Math.sin(stride) * walking * 0.03;
     neck.rotation.x = -peck * 1.18 - air * 0.2;
@@ -222,6 +222,8 @@ export class PigeonModel extends Bird {
     if (flying > 0.01 || Math.abs(lift) > 0.01) {
       [lift, -lift].forEach((up, i) => this.step(i, flying * 0.045 + Math.max(0, up) * 0.02, flying * 0.05 + Math.max(0, up) * 0.035, flying * 0.9 + Math.max(0, up) * 0.6));
     }
+    // In een auto zit hij met opgevouwen poten.
+    if (ride) for (const i of [0, 1]) this.step(i, ride * 0.02, 0, 0);
     const calm = 1 - flying;
     this.spread(
       flying + calm * (trick * 0.9 + dance * (0.35 + Math.sin(beat * Math.PI * 2) * 0.2)),

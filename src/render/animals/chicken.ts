@@ -341,12 +341,12 @@ export class ChickenModel extends Bird {
   }
 
   protected animate(motion: Readonly<Motion>): void {
-    const { air, jump, flying, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime } = motion;
+    const { air, jump, flying, time, peck, look, walking, distance, bath, shake, dance, beat, trick, trickTime, ride } = motion;
     const { body, neck, tail } = this;
     const stride = distance * 9;
     const pace = walking * (1 - bath);
     const swing = Math.sin(stride) * pace;
-    body.position.y = PLAN.body[1] + Math.abs(Math.cos(stride)) * 0.008 * pace - peck * 0.06 - bath * SINK + shake * Math.sin(time * 31) * 0.006;
+    body.position.y = PLAN.body[1] + Math.abs(Math.cos(stride)) * 0.008 * pace - peck * 0.06 - Math.max(bath, ride * 0.75) * SINK + shake * Math.sin(time * 31) * 0.006;
     body.rotation.x = -peck * 0.95 + air * 0.3 + jump * 0.15 + trick * 0.2;
     body.rotation.z = swing * 0.04 + shake * Math.sin(time * 27) * 0.2;
     neck.rotation.x = -peck * 0.92 - air * 0.15 - shake * 0.35;
@@ -371,6 +371,8 @@ export class ChickenModel extends Bird {
         this.step(i, flying * 0.03 + high * 0.02 + bath * 0.03, flying * 0.045 + high * 0.04 - bath * TOE_SINK, flying * 0.9 + high * 0.6);
       });
     }
+    // In een auto zit ze met opgevouwen poten.
+    if (ride) for (const i of [0, 1]) this.step(i, ride * 0.03, 0, 0);
     const calm = 1 - flying;
     this.spread(
       clamp(flying + bath * 0.1 + shake * 0.45 + calm * (trick + dance * (0.45 + Math.sin(beat * Math.PI * 2) * 0.2))),
