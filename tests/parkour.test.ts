@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { floorOf, obstacleOf, respawnAt, standsOn, topOf } from '../src/maps/course';
 import { parkourCourse as course } from '../src/maps/parkourCourse';
+import { parkourGarden, sail } from '../src/maps/sail';
 import type { GameMap } from '../src/maps/types';
 import { emptyField, parkourField } from '../src/preview/parkourField';
 import { CameraRig } from '../src/sim/cameraRig';
@@ -11,7 +12,7 @@ import { findGaps } from './gaps';
 import { hop, play } from './runner';
 
 /** Alle tuinen met een baan. */
-const GARDENS = [{ name: 'testveld', empty: emptyField, map: parkourField }];
+const GARDENS = [{ name: 'testveld', empty: emptyField, map: parkourField }, { name: 'de Zeiltuin', empty: sail.start.open, map: parkourGarden.start.open }];
 
 const at = (map: GameMap, x: number, y: number, z: number, yaw = 0): PigeonState => ({ ...spawnPigeon(map, 0), x, y, z, yaw });
 const isShortcut = (from: string, to: string) => course.shortcuts.some((s) => s.from === from && s.to === to);
@@ -133,9 +134,10 @@ describe.each(GARDENS)('parkourbaan in $name', ({ empty, map }) => {
         queue.push(open.get(next)!);
       }
     }
-    // Laat overal een dier vallen, ook naast en tussen de spullen.
+    // Laat overal waar je vanaf de baan kunt vallen een dier los, ook naast en tussen de spullen.
     const stuck: string[] = [];
     for (let x = -5.8; x < 5.9; x += 0.1) for (let z = -9.8; z < 9.9; z += 0.1) {
+      if (!course.obstacles.some((o) => Math.hypot(Math.max(0, Math.abs(x - o.x) - o.w / 2), Math.max(0, Math.abs(z - o.z) - o.d / 2)) < 1.5)) continue;
       let state = at(map, x, 3.2, z);
       for (let i = 0; i < 60; i++) state = stepPigeon(state, idle(state), map);
       const floor = floorOf(empty, state.x, state.z);

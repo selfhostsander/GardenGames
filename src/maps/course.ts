@@ -73,8 +73,8 @@ export const thingOf = (obstacle: Obstacle): Thing => ({ name: obstacle.kind, x:
 export const floorOf = (map: GameMap, x: number, z: number): number => groundHeight(x, z, map.terrain(x, z) + 0.3, map);
 
 /** Zet een baan in een tuin. Alles staat op de grond, ook als die glooit. */
-export function withCourse<M extends GameMap>(map: M, course: Course): M {
-  return { ...map, colliders: [...map.colliders, ...course.obstacles.flatMap((o) => collidersOf(thingOf(o), floorOf(map, o.x, o.z)))] };
+export function withCourse<M extends GameMap>(map: M, course: Course): M & { course: Course } {
+  return { ...map, course, colliders: [...map.colliders, ...course.obstacles.flatMap((o) => collidersOf(thingOf(o), floorOf(map, o.x, o.z)))] };
 }
 
 export function obstacleOf(course: Course, id: string): Obstacle {

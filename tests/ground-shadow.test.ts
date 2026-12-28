@@ -5,7 +5,7 @@ import { garden } from '../src/maps/garden';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchard } from '../src/maps/orchard';
 import type { GameMap } from '../src/maps/types';
-import { sail } from '../src/maps/sail';
+import { parkourGarden } from '../src/maps/sail';
 import { wheat } from '../src/maps/wheat';
 import { yard } from '../src/maps/yard';
 import { SHADOW_REACH, groundShadowMaterial } from '../src/render/groundShadow';
@@ -124,7 +124,7 @@ describe('de schaduw onder een dier', () => {
     ['de schuurtjestuin', yard, ['yard']],
     ['de Valkentuin', falcon, ['falcon']],
     ['de Tarwetuin', wheat, ['wheat']],
-    ['de Zeiltuin', sail, ['sail']],
+    ['de Zeiltuin', parkourGarden, ['sail']],
   ] as const)('verdwijnt in %s nergens onder een kleed, tegel of helling', (_, map, names) => {
     expect(lightSpots(map, names.map((name) => roots[name]!))).toEqual([]);
   });

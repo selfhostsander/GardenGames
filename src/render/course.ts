@@ -230,7 +230,7 @@ function stool(made: Made): void {
 
 function roundTable({ add, o: { w, h }, random, look }: Made): void {
   const r = w / 2;
-  add(lathe([[0, -0.03], [r * 0.45, -0.03], [r * 0.45, 0.004], [r * 0.3, 0.014], [0.05, 0.02], [0.04, 0.1], [0.036, h - 0.18], [0.06, h - 0.1], [0.12, h - 0.045]], 32), surface('gietijzer'));
+  add(lathe([[0, -0.03], [0.145, -0.03], [0.145, 0.05], [0.13, 0.06], [0.06, 0.075], [0.04, 0.1], [0.036, h - 0.18], [0.06, h - 0.1], [0.12, h - 0.045]], 32), surface('gietijzer'));
   add(joined(roundBoards(r - 0.012, h, 0.03, 8, random)), look.fresh);
   add(new THREE.TorusGeometry(r - 0.006, 0.011, 8, 48).scale(1, 1, 1.4).rotateX(Math.PI / 2), surface('gietijzer'), 0, h - 0.02, 0);
 }

@@ -46,6 +46,6 @@ export const sailLayout = {
   ],
   /** Potten langs de aanbouw. */
   pots: [{ x: 5.55, z: -9.6, r: 0.2, height: 0.36 }, { x: 5.62, z: -9.05, r: 0.15, height: 0.27 }],
-  /** Het hek voor het terras, hoger dan je kunt springen. Hij zakt in de grond als de ronde begint. */
-  gate: { z: 6.06, height: 0.95, thick: 0.08 },
+  /** Het hek om de start, links op de vlonder. Hoger dan je kunt springen. Hij zakt in de grond als de ronde begint. */
+  gate: { minX: -2.94, maxX: -0.32, minZ: -9.96, maxZ: -6.56, height: 1.1, thick: 0.08 },
 } as const;

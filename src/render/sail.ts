@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { parkourCourse } from '../maps/parkourCourse';
+import { fences, sail } from '../maps/sail';
 import { sailLayout } from '../maps/sailLayout';
 import { bakeGarden } from './bake';
+import { buildCourse } from './course';
 import { buildCloth } from './sailCloth';
 import { buildGreen } from './sailGreen';
 import { buildGround } from './sailGround';
@@ -16,19 +19,26 @@ export interface SailView {
   /** Laat het hek zakken, of zet het weer neer. */
   setDoor(open: boolean): void;
   update(dt: number): void;
+  /** Zet de parkourbaan neer of haalt hem weg, bijvoorbeeld voor het podium. */
+  setCourse(shown: boolean): void;
 }
 
 /** De Zeiltuin, met alles wat stilstaat samengevoegd. */
 export function buildSail(): SailView {
-  const { fence, ...view } = buildSailParts();
+  const { fence, course, ...view } = buildSailParts();
+  // De baan moet in één keer weg kunnen, dus die gaat apart.
+  course.removeFromParent();
   bakeGarden(view.root, [fence]);
+  bakeGarden(course, []);
   slice(view.root);
+  slice(course);
   lighten(view.root, [fence]);
+  view.root.add(course);
   return view;
 }
 
 /** Elk voorwerp nog los en met zijn naam, voor de tests. */
-export function buildSailParts(): SailView & { fence: THREE.Group } {
+export function buildSailParts(): SailView & { fence: THREE.Group; course: THREE.Group } {
   const root = new THREE.Group();
   root.name = 'Zeiltuin';
   buildGround(root);
@@ -36,11 +46,15 @@ export function buildSailParts(): SailView & { fence: THREE.Group } {
   buildCloth(root);
   buildGreen(root);
   const fence = buildGate(root);
+  const course = buildCourse(sail, parkourCourse);
+  course.visible = false;
+  root.add(course);
 
   let wanted = 0;
   let sunk = 0;
   return {
-    root, fence,
+    root, fence, course,
+    setCourse: (shown) => (course.visible = shown),
     setDoor: (open) => (wanted = Number(open)),
     update: (dt) => {
       if (sunk === wanted) return;
@@ -51,22 +65,26 @@ export function buildSailParts(): SailView & { fence: THREE.Group } {
   };
 }
 
-/** Een laag hek van latjes, over de hele breedte voor het terras. */
+/** Een laag hek van latjes om de start, op de vlonder. */
 function buildGate(root: THREE.Object3D): THREE.Group {
-  const { bounds: { minX, maxX }, gate: { z, height } } = sailLayout;
+  const { gate: { height }, deck } = sailLayout;
   const random = randomFrom(83);
-  const fence = group(root, 'hek voor het terras', 0, 0, z);
+  const fence = group(root, 'hek om de start', 0, 0, 0);
   const parts: THREE.BufferGeometry[] = [];
-  const add = (w: number, h: number, d: number, x: number, y: number, at: number) =>
-    parts.push(toned(timber(w, h, d, w > h ? 'long' : 'up', 0.004), between(random, 0.85, 1.1)).translate(x, y, at));
-  for (let x = minX + 0.05; x < maxX; x += 0.115) {
-    const tall = height - 0.03 + between(random, -0.012, 0.012);
-    add(0.07, tall, 0.018, x, tall / 2, -0.022);
+  const high = height - deck.height;
+  for (const { minX, maxX, minZ, maxZ } of fences) {
+    const isAcross = maxX - minX > maxZ - minZ;
+    const long = Math.max(maxX - minX, maxZ - minZ);
+    const add = (w: number, h: number, d: number, along: number, y: number, at: number) =>
+      parts.push(toned(timber(w, h, d, w > h ? 'long' : 'up', 0.004), between(random, 0.85, 1.1)).translate(along, y + deck.height, at)
+        .rotateY(isAcross ? 0 : Math.PI / 2).translate((minX + maxX) / 2, 0, (minZ + maxZ) / 2));
+    for (let along = -long / 2 + 0.06; along < long / 2 - 0.03; along += 0.115) {
+      const tall = high - 0.03 + between(random, -0.012, 0.012);
+      add(0.07, tall, 0.018, along, tall / 2, -0.022);
+    }
+    for (const y of [0.24, 0.72]) add(long - 0.01, 0.06, 0.028, 0, y, 0.002);
+    for (const share of [-0.5, 0, 0.5]) add(0.07, high, 0.05, share * (long - 0.07), high / 2, 0.012);
   }
-  const bays = 6;
-  const wide = (maxX - minX) / bays;
-  for (let i = 0; i < bays; i++) for (const y of [0.24, 0.72]) add(wide - 0.004, 0.06, 0.028, minX + (i + 0.5) * wide, y, 0.002);
-  for (let i = 0; i <= bays; i++) add(0.07, height, 0.05, Math.min(maxX - 0.04, Math.max(minX + 0.04, minX + i * wide)), height / 2, 0.012);
   put(fence, mergeGeometries(parts), wood()).name = fence.name;
   return fence;
 }

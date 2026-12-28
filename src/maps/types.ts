@@ -1,3 +1,4 @@
+import type { Course } from './course';
 import type { GameMode } from '../sim/modes';
 import type { Terrain } from './terrain';
 
@@ -42,6 +43,8 @@ export interface GameMap {
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
+  /** De parkourbaan die er nu in staat. Zijn botsvormen zitten al bij `colliders`. */
+  course?: Course;
   /** Waar na een toernooi het erepodium staat. Elke tuin waar je een ronde speelt heeft er een, zie src/maps/rounds.ts. */
   podium?: PodiumSpot;
   /** Alleen als er Petryk gespeeld wordt: waar het slablaadje begint en waar het kindje nu staat. */
@@ -85,6 +88,8 @@ export interface RoundMap extends GameMap {
   start: {
     /** Eén plek in de schuur voor elk dier. */
     slots: readonly { x: number; z: number }[];
+    /** Hoogte van die plekken, als ze niet op de grond zijn maar bijvoorbeeld op een vlonder. */
+    y?: number;
     yaw: number;
     /** Punten waar iedereen langs loopt om buiten te komen. */
     exit: readonly { x: number; z: number }[];

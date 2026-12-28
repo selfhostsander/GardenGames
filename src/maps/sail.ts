@@ -1,5 +1,7 @@
 import { sailLayout } from './sailLayout';
 import { createTerrain } from './terrain';
+import { withCourse, type Course } from './course';
+import { parkourCourse } from './parkourCourse';
 import type { Collider, RoundMap } from './types';
 
 const { bounds, house, deck, hedge, shrubs, pots, gate, sail: cloth } = sailLayout;
@@ -93,21 +95,35 @@ const colliders: Collider[] = [
 ];
 
 const base = {
-  id: 'sail', bounds, terrain, interactables: [], spawn: { x: -2.5, z: 8, radius: 1, yaw: 0 },
+  id: 'sail', bounds, terrain, interactables: [], spawn: { x: 1.6, z: 7.4, radius: 1, yaw: 0 },
   // Voor de vlonder, met het huis op de achtergrond.
   podium: { x: -0.2, z: -5.1, yaw: Math.PI },
 };
 
-/** De Zeiltuin. Iedereen begint op het terras, achter een hek. */
+/** De drie kanten van het hek om de start. Achter de vierde staat het huis. */
+export const fences = [
+  { minX: gate.maxX - gate.thick / 2, maxX: gate.maxX + gate.thick / 2, minZ: gate.minZ, maxZ: gate.maxZ },
+  { minX: gate.minX - gate.thick / 2, maxX: gate.minX + gate.thick / 2, minZ: gate.minZ, maxZ: gate.maxZ },
+  { minX: gate.minX, maxX: gate.maxX, minZ: gate.maxZ - gate.thick / 2, maxZ: gate.maxZ + gate.thick / 2 },
+];
+
+/** De Zeiltuin zonder baan. Iedereen begint op de vlonder, achter een hek. */
 export const sail: RoundMap = {
   ...base,
-  colliders: [...colliders, between(bounds.minX, bounds.maxX, gate.z - gate.thick / 2, gate.z + gate.thick / 2, gate.height)],
+  colliders: [...colliders, ...fences.map(({ minX, maxX, minZ, maxZ }) => between(minX, maxX, minZ, maxZ, gate.height))],
   start: {
-    // Twee rijen, om en om.
-    slots: Array.from({ length: 15 }, (_, i) => (i < 8 ? { x: (i - 3.5) * 1.3, z: 7 } : { x: (i - 11) * 1.3, z: 8.2 })),
-    // Met de kop naar het huis.
-    yaw: 0,
-    exit: [{ x: 0, z: gate.z + 0.4 }, { x: 0, z: gate.z - 0.9 }],
+    // Drie rijen van vijf.
+    slots: Array.from({ length: 15 }, (_, i) => ({ x: -0.7 - (i % 5) * 0.48, z: -7.2 - Math.floor(i / 5) * 1.05 })),
+    y: deck.height,
+    // Met de kop naar de baan.
+    yaw: -Math.PI / 2,
+    exit: [{ x: -1, z: -8.25 }, { x: -0.6, z: -8.25 }],
     open: { ...base, colliders },
   },
+};
+
+/** De Zeiltuin met de parkourbaan erin. Voor het podium na een toernooi is `sail` zelf: dan is de baan weg en is er plek. */
+export const parkourGarden: RoundMap & { course: Course } = {
+  ...withCourse(sail, parkourCourse),
+  start: { ...sail.start, open: withCourse(sail.start.open, parkourCourse) },
 };

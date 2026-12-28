@@ -57,7 +57,7 @@ export const parkourCourse: Course = {
     box('plank2', 'plank', 2.75, 4.3, 1.9, 0.24, 1.4),
     disc('ton2', 'regenton', 0.95, 4.35, 0.28, 1.45),
     box('vogelhuisje', 'vogelhuisje', 0, 3.75, 0.4, 0.4, 1.55),
-    box('tuinkast', 'tuinkast', -1.35, 4.6, 0.9, 0.7, 1.6),
+    box('tuinkast', 'tuinkast', -1.3, 4.6, 0.9, 0.7, 1.58),
     // Omhoog, naar de speeltoren op het terras.
     box('kratten2', 'krat', -2.6, 5.3, 0.5, 0.5, 1.8),
     disc('stam4', 'boomstam', -3.75, 5.95, 0.2, 2),
