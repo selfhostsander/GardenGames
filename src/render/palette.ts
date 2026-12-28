@@ -11,6 +11,7 @@ export const PALETTE = {
   orange: '#c97a3a',
   burgundy: '#7a2e3e',
   teal: '#2f7f7a',
+  olive: '#7c7d33',
 } as const;
 
 /** Voor borden en vlakken samen. Zolang het lettertype nog laadt, of voor tekens die er niet in zitten, neemt de browser het volgende. */

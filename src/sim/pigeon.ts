@@ -1,5 +1,6 @@
 import type { Collider, GameMap } from '../maps/types';
 import { NO_EMOTE, stepEmote, type Emote, type EmoteState } from './emotes';
+import type { CarState } from './raceCar';
 import { isOver, toLocal, toWorld } from './shape';
 import { canRun, stepStamina, type Stamina } from './stamina';
 
@@ -80,6 +81,8 @@ export interface PigeonState extends EmoteState {
   life: number;
   /** Hoe lang het dier nog kan rennen. Null is onbeperkt. Alleen de host en de speler zelf weten dit. */
   stamina: Stamina | null;
+  /** Alleen in een race: hoe het autootje eraan toe is waar het dier in zit. */
+  car?: CarState;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };

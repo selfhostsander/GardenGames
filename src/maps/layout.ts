@@ -35,6 +35,7 @@ export const layout = {
     tag: { x: -3.91, z: 0.34, turn: 0.75, reach: 0.55 },
     // Achteraan, met een bordje op hoge palen: zo lees je het over de andere heen.
     light: { x: -4.14, z: -3.04, turn: 0.51, reach: 0.55, lift: 0.5 },
+    race: { x: -2.9, z: -2.9, turn: 0.45, reach: 0.55, lift: 0.5 },
     // Langs de schutting, tussen het bord met de kamercode en het bankje. Je kunt er aan alle kanten langs.
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
     // In het midden en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.

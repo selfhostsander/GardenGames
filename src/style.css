@@ -172,6 +172,27 @@ kbd {
 .red-edge[hidden] { display: none; }
 .touch .red-edge { position: fixed; box-shadow: inset 0 0 0 6px rgb(200 40 25 / 0.85), inset 0 0 50px rgb(200 40 25 / 0.4); }
 
+/* --- RC-race: je plaats bovenaan, je item onderaan --- */
+.race .time { font-size: 40px; }
+.race-slot, .race-choice {
+  position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; font-weight: bold;
+  background: var(--paper); border: 3px solid var(--wood); border-radius: var(--round); box-shadow: var(--shadow);
+}
+.race-slot { bottom: 20px; }
+.race-slot[hidden], .race-choice[hidden], .race-alert[hidden] { display: none; }
+.race-item { display: grid; place-items: center; width: 58px; height: 58px; color: var(--ink); background: #ffd84a; border-radius: 10px; }
+.race-item .icon { width: 38px; height: 38px; stroke-width: 2.2; }
+.race-slot.empty { color: var(--ink-soft); }
+.race-slot.empty .race-item { color: var(--ink-soft); background: rgb(46 34 24 / 0.12); }
+.race-slot.empty kbd { visibility: hidden; }
+.race-choice { bottom: 20px; flex-direction: column; gap: 4px; padding: 10px 22px; white-space: nowrap; }
+.race-choice strong { font-size: 28px; line-height: 1.1; }
+.race-alert { position: absolute; top: 27%; left: 50%; transform: translateX(-50%); padding: 7px 18px; font-size: 24px; font-weight: bold; white-space: nowrap; color: #fff; background: var(--red-ink); border-radius: var(--round); }
+.touch .race-choice { bottom: var(--edge); padding: 6px 16px; font-size: 14px; }
+.touch .race-choice strong { font-size: 21px; }
+.touch .race-alert { font-size: 17px; padding: 5px 14px; }
+.touch .thumb.empty { color: var(--ink-soft); background: rgb(190 184 176 / 0.8); }
+
 /* --- Tikkertje: rood zolang jij de tikker bent --- */
 .petryk.it { border-color: var(--red); color: var(--red-ink); }
 .tag-shout {
@@ -344,6 +365,7 @@ html:not(.touch) :is(.crowd, .phone-top) { display: none !important; }
 @media (orientation: portrait) {
   .touch .emotes { width: min(320px, 84vw); }
   /* Boven de knoppen, en niet over je eigen dier heen. */
+  .touch .race-choice { bottom: 172px; }
   .touch .prompt { bottom: 172px; max-width: calc(100% - 2 * var(--edge)); }
   .touch .slow { bottom: 228px; }
   /* Tussen de knoppen links en rechts. Wat dringend is, komt eronder. */

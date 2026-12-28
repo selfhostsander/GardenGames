@@ -27,6 +27,9 @@ import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { FullScreen } from './fullScreen';
 import { icon, type IconName } from './icons';
 import { HideHud } from './hideHud';
+import { RaceHud, ownRacer, racePlace, racerName, racerNote } from './raceHud';
+import type { RaceInfo } from '../sim/race';
+import type { RaceItem } from '../sim/raceItems';
 import { LightHud, ownRunner, placeOf, runnerName, runnerNote } from './lightHud';
 import { SEARCHING, problems, readingTime, shortMessage, together, tripText } from './messages';
 import { PetrykHud, ranking, type Directions } from './petrykHud';
@@ -195,6 +198,7 @@ export class Ui {
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
   private readonly light = new LightHud();
+  private readonly race = new RaceHud();
   private readonly impostor = new ImpostorClock();
   private readonly phone = new PhoneHud(this.corner);
   readonly touch = new TouchHud(() => this.open('menu'));
@@ -221,7 +225,7 @@ export class Ui {
     root.append(
       this.labelLayer, this.light.edge,
       this.phone.chip, this.corner, this.phone.top,
-      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.light.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
+      this.prompt, this.hint, this.stamina.root, this.spectator, this.slow, this.petryk.root, this.hide.root, this.ffa.root, this.tag.root, this.light.root, this.race.root, this.impostor.root, this.tag.shout, this.trip, this.rush, this.race.choice, this.race.slot, this.race.alert, this.countdown, this.shed, this.touch.root, this.emotes.root, this.toasts, this.dialog,
     );
     this.dialog.addEventListener('cancel', (event) => {
       event.preventDefault();
@@ -332,8 +336,9 @@ export class Ui {
     this.ffa.update(round?.mode === 'ffa' ? round : null);
     this.tag.update(round?.mode === 'tag' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.light.update(round?.mode === 'light' ? round : null);
+    this.race.update(round?.mode === 'race' ? round : null);
     this.impostor.update(round?.mode === 'impostor' ? round : null);
-    const waits = round?.mode === 'light' && round.phase === 'counting';
+    const waits = (round?.mode === 'light' || round?.mode === 'race') && round.phase === 'counting';
     this.countdown.hidden = lobby.phase !== 'countdown' && !waits;
     setText(this.countdown, String(waits ? round.countdown : lobby.countdown));
     const waiting = shouldRush(lobby, state.selfId);
@@ -367,7 +372,8 @@ export class Ui {
     }
     this.shed.hidden = !inShed && !blind;
     const steers = isControlling(round, state.selfId);
-    this.touch.update(round === null || steers || spectates || round.phase === 'playing', isWatching(round, state.selfId));
+    const chooses = round?.mode === 'race' && round.phase === 'counting';
+    this.touch.update(round === null || steers || spectates || chooses || round.phase === 'playing', isWatching(round, state.selfId), chooses ? 'choosing' : round?.mode === 'race' ? 'driving' : null);
     this.current?.panel.update(state);
   }
 
@@ -392,6 +398,13 @@ export class Ui {
   setStamina(stamina: Stamina | null): void {
     this.stamina.update(stamina);
     this.phone.setStamina(stamina);
+  }
+
+  /** Je item in een race, en of er een mol aankomt. */
+  setRace(item: RaceItem | null, mole: boolean): void {
+    this.race.setItem(item);
+    this.race.setMole(mole);
+    this.touch.setItem(item);
   }
 
   setFrameRate(fps: number): void {
@@ -955,7 +968,7 @@ export class Ui {
         const { round } = state;
         if (!round) return;
         const result = round.mode === 'petryk' ? petrykResult(state, round) : round.mode === 'hide' ? hideResult(state, round)
-          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : round.mode === 'light' ? lightResult(state, round) : impostorResult(state, round);
+          : round.mode === 'ffa' ? freeForAllResult(state, round) : round.mode === 'tag' ? tagResult(state, round) : round.mode === 'light' ? lightResult(state, round) : round.mode === 'race' ? raceResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
         list.replaceChildren(...result.rows);
@@ -997,6 +1010,10 @@ function activeRows(state: UiState): HTMLElement[] {
   if (round?.mode === 'light') {
     return round.runners.filter(({ player }) => player !== null)
       .map((runner) => playerRow(state, runner.player!, runnerNote(round, runner), runner.state === 'safe' ? 'ready' : runner.state === 'out' ? 'out' : ''));
+  }
+  if (round?.mode === 'race') {
+    return round.racers.map((racer, i) => row(`${i + 1}. ${racerName(racer, round, (id) => nameOf(state, id))}${racer.body === round.bodyId ? ' (jij)' : ''}`,
+      racer.time === null ? `ronde ${racer.lap}` : racerNote(racer), racer.body === round.bodyId ? 'holder' : ''));
   }
   if (state.trip) return lobby.players.map(({ id }) => playerRow(state, id, ''));
   return (round ? participants(lobby) : lobby.players).map(({ id, ready }) => {
@@ -1070,6 +1087,20 @@ function lightResult(state: UiState, round: LightInfo): Result {
   };
 }
 
+/** Iedereen op volgorde: eerst wie binnen is, met zijn tijd. */
+function raceResult(state: UiState, round: RaceInfo): Result {
+  const { winner, racers, bodyId } = round;
+  const name = (racer: RaceInfo['racers'][number]) => racerName(racer, round, (id) => nameOf(state, id));
+  const first = racers.find(({ body }) => body === winner);
+  const own = ownRacer(round);
+  const place = own && racePlace(round, own);
+  return {
+    title: !first ? 'Niemand haalt de finish' : first.body === bodyId ? 'Jij wint!' : `${name(first)} wint!`,
+    intro: `${place && place > 1 ? `Je bent ${place}e. ` : ''}De uitslag:`,
+    rows: racers.map((racer, i) => row(`${i + 1}. ${name(racer)}${racer.body === bodyId ? ' (jij)' : ''}`, racerNote(racer), racer.body === winner ? 'ready' : '')),
+  };
+}
+
 function petrykResult(state: UiState, round: PetrykInfo): Result {
   const { winners, scores } = round;
   const names = winners.map((id) => (id === state.selfId ? 'jij' : nameOf(state, id)));
@@ -1121,9 +1152,10 @@ function signsOf({ round, open }: UiState): (readonly [IconName, string])[] {
     hide: [['hidden', 'nog verstopt']],
     ffa: [['people', 'nog in het spel']],
     tag: [['tag', 'de tikker'], ['wait', 'even wachten']],
+    race: [['cup', 'jouw plaats'], ['flag', 'de ronde'], ['turn', 'terug op de baan'], ['box', 'geen item']],
     light: [['run', 'groen: rennen'], ['hand', 'rood: sta stil'], ['flag', 'nog tot de finish'], ['cup', 'jouw plaats']],
   };
-  return [...own[round.mode], ['run', 'zo lang kun je rennen'], ['eye', 'je kijkt mee']];
+  return [...own[round.mode], ...(round.mode === 'race' ? [] : [['run', 'zo lang kun je rennen']] as const), ['eye', 'je kijkt mee']];
 }
 
 function controlsList(): HTMLElement {
@@ -1139,6 +1171,7 @@ function controlsList(): HTMLElement {
       row(['Q'], 'andere schouder'),
       row(['F'], 'emote kiezen'),
       row(['Esc'], 'menu'),
+      el('li', {}, 'In de RC-race: W gas, S remmen, A en D sturen, E of klik je item en Spatie terug op de baan.'),
     ),
     el('ul', { className: 'controls for-touch' },
       row(['Linkerduim'], 'lopen'),
@@ -1147,6 +1180,7 @@ function controlsList(): HTMLElement {
       row(['Pik'], 'of tik rechts: pikken en gebruiken'),
       row(['Spring'], 'springen'),
       row(['Emote'], 'emote kiezen'),
+      el('li', {}, 'In de RC-race geef je met de joystick gas, en stuur je door hem opzij te duwen.'),
     ),
   );
 }
