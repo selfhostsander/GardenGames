@@ -73,11 +73,11 @@ export class GameHen {
   /** Een punt opzij van een andere kip, om er met een boogje omheen te lopen. */
   private dodge: Spot | null = null;
   /** De kant waar ze langs gaat: 1 is rechts. Dat blijft zo tot ze elkaar zoveel seconden niet meer in de weg lopen. */
-  private side = 1;
-  private aside = 0;
+  private passing = 1;
+  private meets = 0;
   /** Zoveel seconden houdt ze nog in voor een andere kip, en zo lang heeft ze daar nog geduld voor. */
   private holds = 0;
-  private patience = 0;
+  private calmness = 0;
   /** Zoveel ruimte neemt ze in, van haar midden naar opzij. De auto is breder, en die zoekt zelf zijn weg. */
   readonly girth: number;
   private seenReady = 0;
@@ -247,7 +247,7 @@ export class GameHen {
     this.where = chosen ? 'start' : 'kooi';
     this.clock = chosen ? 0 : 10 + this.random() * 5;
     this.walker.put(chosen ? this.spot : this.inside);
-    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, aside: 0, patience: 2.5, seenReady: w.ready, seenCount: w.count });
+    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, meets: 0, calmness: 2.5, seenReady: w.ready, seenCount: w.count });
     this.y = this.floorAt(w, this.walker);
     this.door.wants = chosen;
     this.door.snap?.();
@@ -330,7 +330,7 @@ export class GameHen {
       path.shift();
       this.dodge = null;
     }
-    this.aside -= w.dt;
+    this.meets -= w.dt;
     const { walker: you } = other;
     // De auto kan niet zomaar opzij: die gaat altijd voor.
     const goesFirst = other.id === 'race' ? false : this.where === other.where ? CHOICES.indexOf(this.id) < CHOICES.indexOf(other.id) : this.where === 'terug';
@@ -353,10 +353,10 @@ export class GameHen {
     // Op de drempel van haar kooi kan ze nergens heen, en vlak bij elkaar is een boogje te laat.
     if (this.inLane || (Math.hypot(dx, dz) < room * 1.15 && you.speed > 0.1)) return wait();
     // Eén keer kiezen welke kant, en daar dan bij blijven.
-    if (this.aside <= 0) this.side = nearX * rx + nearZ * rz > 0.05 ? -1 : 1;
-    this.aside = 0.6;
+    if (this.meets <= 0) this.passing = nearX * rx + nearZ * rz > 0.05 ? -1 : 1;
+    this.meets = 0.6;
     const at = { x: you.x + ux * soon, z: you.z + uz * soon };
-    for (const side of this.dodge ? [this.side] : [this.side, -this.side]) {
+    for (const side of this.dodge ? [this.passing] : [this.passing, -this.passing]) {
       const spot = { x: at.x + rx * side * room * 1.15, z: at.z + rz * side * room * 1.15 };
       const [sx, sz] = [spot.x - me.x, spot.z - me.z];
       // Bijna opzij of terug: dan is wachten rustiger.
@@ -364,7 +364,7 @@ export class GameHen {
       if (!isClear(me, spot, w.map) || (!isClear(spot, goal, w.map) && isClear(me, goal, w.map))) continue;
       if (this.dodge) path.shift();
       path.unshift((this.dodge = spot));
-      this.side = side;
+      this.passing = side;
       return;
     }
     wait();
