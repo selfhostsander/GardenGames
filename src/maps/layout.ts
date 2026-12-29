@@ -89,6 +89,11 @@ export const layout = {
    * kleed ziet zwiepen. Hij spuit over het hele gazon, `lawn`, dus ook bij de kooien en bij Start.
    */
   hose: { by: [[3.42, -4.45], [3.38, -4], [3.05, -3.6], [2.6, -3.5], [2.3, -3.1], [2.22, -2.5], [2.45, -1.9]], end: { x: 3.3, z: -0.75 }, lawn: { x: -0.3, z: -0.3, halfW: 4.6, halfD: 2.9 } },
+  /**
+   * De palen van de waslijn, vlak achter de zandbak. Schuin, zodat je de was vanaf het kleed recht van voren ziet. Verder naar
+   * links hangt hij achter het bordje van Start, en verder naar achteren zwiept de slang erdoorheen.
+   */
+  washline: { left: { x: 2.8, z: -0.15 }, right: { x: 4.31, z: 0.79 } },
   /** Langs de rechterkant, met de keuken erin. */
   house,
 } as const;

@@ -32,6 +32,8 @@ import { Ceremony } from '../sim/podium';
 import { CAR_SHOTS } from './autos';
 import { GREEN } from './groen';
 import { PARKOUR } from './parkourShots';
+import { WASH_SHOTS, type WashShot } from './washShots';
+import { dress } from '../render/wash/tailor';
 
 type Place = readonly [x: number, y: number, z: number];
 interface Spot {
@@ -47,7 +49,7 @@ interface Spot {
 /** Wat een dier op de foto doet. */
 interface Act { pecks?: number; attacks?: number; head?: number; emote?: Emote; carries?: boolean; up?: number; dead?: boolean }
 
-interface Shot {
+interface Shot extends Pick<WashShot, 'wash' | 'wears'> {
   map: GameMap;
   /** Zoals een speler het ziet: de camera volgt het eerste dier. Anders staat de camera vrij. */
   follow?: { pitch: number; side: -1 | 0 | 1 };
@@ -573,6 +575,8 @@ for (const [name, shot] of Object.entries(GREEN)) SHOTS[name] = { map: garden, a
 Object.assign(SHOTS, PARKOUR satisfies Record<string, Shot>);
 for (const [name, shot] of Object.entries(CAR_SHOTS)) SHOTS[name] = { map: garden, animals: [], ...shot };
 
+for (const [name, shot] of Object.entries(WASH_SHOTS)) SHOTS[name] = { map: garden, animals: [], ...shot };
+
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
@@ -604,6 +608,8 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     return { ...now, ...doing?.(passed) };
   });
   view.updateAnimals(poses, dt);
+  view.showWash(shot.wash ?? { weather: 'sun', wearer: null }, dt);
+  for (const { model, kind } of shot.wears ? view['animals'].values() : []) if (!model.root.getObjectByName(`kleren ${shot.wears!}`)) dress(model, kind, shot.wears!);
   if (shot.hose !== undefined) {
     spray ??= new Spray(garden, { seed: Number(query.get('straal') ?? 5), time: 0, until: SPRAY_TIME });
     spray.time = Math.max(0, passed - SETTLED + shot.hose);
@@ -639,7 +645,7 @@ function showPortraits(): HTMLElement {
 
 const api = {
   view,
-  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla|auto|nat)-/.test(name)), PORTRAITS],
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla|auto|nat|kleren)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     grid?.remove();

@@ -171,6 +171,8 @@ export const hopPhase = (distance: number, hopsPerMetre: number) => THREE.MathUt
 
 /** Alles wat voor elk dier hetzelfde is: plek, landen, eten, looptempo en schaduw. */
 export abstract class AnimalModel {
+  /** Heeft een jas aan. Vleugels blijven daar onder. */
+  coated = false;
   readonly root = new THREE.Group();
   private readonly shadow: THREE.Mesh;
   private readonly motion: Motion = { air: 0, jump: 0, flying: 0, time: 0, peck: 0, attack: 0, look: 0, walking: 0, distance: 0, bath: 0, shake: 0, dance: 0, beat: 0, trick: 0, trickTime: 0, ride: 0 };

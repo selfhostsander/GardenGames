@@ -101,15 +101,15 @@ const turnTo = (from: Looker, x: number, z: number) => Math.abs(wrapAngle(Math.a
  * Of een pik van dit dier een schot is. De bal gaat voor een ander dier: wie om de bal speelt, stuurt elkaar niet steeds
  * terug naar het kleed. Een kooi gaat voor de bal als je daar ongeveer naar kijkt, en Start en de kraan altijd: een spel kiezen en je klaar
  * melden kan dus waar de bal ook ligt. Bij de andere bakken wint waar je het rechtst naar kijkt, en anders de bal. Zo gaat er
- * tijdens het voetballen geen menu open.
+ * tijdens het voetballen geen menu open. `wash` is hoeveel je langs de was aan de waslijn kijkt.
  */
-export function canShoot(map: GameMap, from: Looker, ball: Spot): boolean {
+export function canShoot(map: GameMap, from: Looker, ball: Spot, wash = Infinity): boolean {
   if (ball.mode === 'goal' || isComingOut(ball)) return false;
   if (ball.y > from.y + PIGEON_HEIGHT || ball.y + 2 * BALL_RADIUS < from.y) return false;
   const away = Math.hypot(ball.x - from.x, ball.z - from.z);
   if (away > PIGEON_RADIUS + BALL_RADIUS + SHOT_REACH) return false;
   const off = away < BALL_RADIUS ? 0 : turnTo(from, ball.x, ball.z);
-  if (off > SHOT_ANGLE) return false;
+  if (off > SHOT_ANGLE || wash <= off) return false;
   const near = nearestInteractable(map, from.x, from.z);
   if (!near) return true;
   if (near.id === 'start' || near.id === 'tap') return false;
@@ -366,8 +366,8 @@ export class Football {
   }
 
   /** Een dier pikt. Geeft terug of dat een schot was. */
-  peck(from: Mover): boolean {
-    if (!canShoot(this.map, from, this.ball)) return false;
+  peck(from: Mover, wash?: number): boolean {
+    if (!canShoot(this.map, from, this.ball, wash)) return false;
     this.ball = shoot(this.ball, from);
     return true;
   }

@@ -21,11 +21,12 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, type TournamentInfo, type TournamentPhase } from '../sim/tournament';
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
+import { isWeather } from '../sim/weather';
 import { WET_TIME } from '../sim/wet';
 import { parseBounce, parseHighJump, type HighJump } from '../sim/trampoline';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 41;
+export const PROTOCOL_VERSION = 42;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -178,6 +179,7 @@ function parseLobby(data: unknown): LobbyState | null {
   if (!isObject(data) || !isCount(data.hostId) || !isCount(data.countdown)) return null;
   if (!isOneOf<Phase>(['garden', 'countdown', 'started'], data.phase) || !isGameMode(data.mode)) return null;
   if (data.tournament !== null && !isSelection(data.tournament)) return null;
+  if (!isWeather(data.weather) || (data.wearer !== null && !isCount(data.wearer))) return null;
   if (!Array.isArray(data.players) || data.players.length > 50) return null;
   const players: LobbyPlayer[] = [];
   for (const player of data.players as unknown[]) {
@@ -185,7 +187,7 @@ function parseLobby(data: unknown): LobbyState | null {
     if (!isAnimalKind(player.animal)) return null;
     players.push({ id: player.id, name: player.name, ready: player.ready, animal: player.animal, watching: player.watching });
   }
-  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, tournament: data.tournament, players };
+  return { hostId: data.hostId, countdown: data.countdown, phase: data.phase, mode: data.mode, tournament: data.tournament, players, weather: data.weather, wearer: data.wearer };
 }
 
 function parseTournament(data: unknown): TournamentInfo | null {

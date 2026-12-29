@@ -31,6 +31,7 @@ describe('alles is solide', () => {
   let houseRoot: THREE.Object3D;
   let innerDoor: THREE.Object3D;
   let hose: THREE.Object3D;
+  let wash: THREE.Object3D;
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
@@ -42,6 +43,8 @@ describe('alles is solide', () => {
     orchardRoot = buildOrchardParts().root;
     const { HoseView } = await import('../src/render/hose');
     hose = new HoseView(new BowlGlow()).root;
+    const { WashView } = await import('../src/render/wash/washView');
+    wash = new WashView(new BowlGlow()).root;
   }, 30000);
   afterAll(() => vi.unstubAllGlobals());
 
@@ -53,6 +56,12 @@ describe('alles is solide', () => {
     hose.updateMatrixWorld(true);
     for (const map of [garden, hideHouse]) expect(findGaps(hose, map).join('\n')).toBe('');
     expect(findGaps(hose, { ...garden, colliders: [] }).join()).toContain('kraan is niet solide');
+  });
+
+  it('van de waslijn zijn alleen de palen solide', () => {
+    wash.updateMatrixWorld(true);
+    for (const map of [garden, hideHouse]) expect(findGaps(wash, map).join('\n')).toBe('');
+    expect(findGaps(wash, { ...garden, colliders: [] }).join()).toContain('paal van de waslijn is niet solide');
   });
 
   it('groeit er geen gras door de voerbakken en de zandbak', () => {
@@ -165,7 +174,7 @@ describe('alles is solide', () => {
     const used = new Set<unknown>();
     // Een vlam hoort bij een auto en een nestkastje bij een race, dus die staan niet in een tuin.
     const car = new RaceCar({ kind: 'racer', color: '#ffffff', number: 1 });
-    for (const part of [root, orchardRoot, hose, car.root, new NestBox().root]) part.traverse((object) => used.add(object.userData.loose));
+    for (const part of [root, orchardRoot, hose, wash, car.root, new NestBox().root]) part.traverse((object) => used.add(object.userData.loose));
     for (const why of Object.keys(LOOSE)) expect(used, `"${why}" kan weg uit src/maps/loose.ts`).toContain(why);
   });
 

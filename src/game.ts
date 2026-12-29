@@ -59,6 +59,10 @@ import { FullScreen } from './ui/fullScreen';
 import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { FootballShow } from './footballShow';
+import { WashShow } from './washShow';
+import { glowOf } from './render/wash/washView';
+import { aimAtWash, missing } from './sim/washing';
+import type { Weather } from './sim/weather';
 import { canShoot } from './sim/football';
 import { PodiumShow } from './podiumShow';
 import { placeOf, runnerName } from './ui/lightHud';
@@ -99,6 +103,9 @@ export class Game {
   private readonly podium: PodiumShow;
   private readonly football: FootballShow;
   private readonly hose: HoseShow;
+  private readonly wash: WashShow;
+  /** Het weer dat je nu ziet, en in welke tuin dat was. */
+  private seen: { weather: Weather; room: Room } | null = null;
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
   private readonly trial = new QualityTrial(this.tab);
@@ -183,6 +190,7 @@ export class Game {
     this.podium = new PodiumShow(this.view, this.sounds);
     this.football = new FootballShow(this.view, this.sounds);
     this.hose = new HoseShow(this.view, this.sounds.water);
+    this.wash = new WashShow(this.view, this.sounds);
     this.controls = new Controls(canvas);
     this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
@@ -787,6 +795,7 @@ export class Game {
     this.gardenSounds.clear();
     this.sounds.hens.clear();
     this.hose.clear();
+    this.wash.clear();
     this.view.clearAnimals();
     this.arriving = this.view.isIn(map) ? null : map;
     this.isWaitShown = false;
@@ -824,6 +833,7 @@ export class Game {
     if (now - this.simulated >= STEP_MS) this.tick(now);
     this.steerCar(dt);
     if (this.arriving) return this.buildNext(this.arriving);
+    this.showWeather();
     const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
     this.turnGirl(dt);
     const names = this.podium.frame(this.room, this.ui.freeSpace, dt);
@@ -852,7 +862,9 @@ export class Game {
     this.life = self.life;
     this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch + (races ? RACE_VIEW.pitch : 0), races ? 0 : this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(races ? 0 : self.speed, dt, self.car && isBoosted(self.car) ? RACE_VIEW.boost : 0);
-    this.view.showNearBowl(round ? null : this.nearby(self), dt);
+    const near = round ? null : this.nearby(self);
+    const cloth = near ? null : this.reachable(self);
+    this.view.showNearBowl(near ?? (cloth && glowOf(cloth)), dt);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.football.update(this.room.ball(now / 1000, alpha), ear, dt);
     this.drawFrame(now, dt);
@@ -863,7 +875,7 @@ export class Game {
     if (round?.mode === 'race') this.feelCar(round, self);
 
     if (this.ui.emotes.isOpen && !this.mayEmote) this.ui.emotes.close();
-    this.ui.setPrompt(this.nearby(self));
+    this.ui.setPrompt(this.nearby(self) ?? cloth);
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.touch.showStick(this.controls.pad.stick);
     this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && !races && round?.phase !== 'shed' && !isBlind(round, selfId));
@@ -875,6 +887,7 @@ export class Game {
     this.gardenSounds.update(animals.filter(({ car }) => !car), self.id, ear, map, dt);
     this.updateCoop(poses, ear, dt);
     this.hose.update(this.room, alpha, poses, ear, dt);
+    this.wash.update(this.room, poses, ear, dt);
   }
 
   /** De kippen in de kooien en bij Start. Welke er los is volgt uit de lobby, en de rest rekent iedereen zelf uit. */
@@ -889,6 +902,17 @@ export class Game {
       play: (sound, at, strength, later) => hens.play(sound, heardFrom(ear, at), strength, later),
       motor: (speed, at) => hens.motor(speed, heardFrom(ear, at)),
     }, dt);
+  }
+
+  /** Het weer geldt overal: in de lobby, in elke ronde en bij het podium. Wie een tuin binnenkomt, ziet het er meteen zoals het is. */
+  private showWeather(): void {
+    const { room, seen } = this;
+    const { weather } = room.lobby;
+    if (seen?.weather === weather && seen.room === room) return;
+    const instant = seen?.room !== room;
+    this.seen = { weather, room };
+    // TIJDELIJK: hier komt `this.view.setWeather(weather, instant)`.
+    if (import.meta.env.DEV && !instant) this.ui.toast(`Weer: ${weather}`);
   }
 
   private drawFrame(now: number, dt: number): void {
@@ -993,6 +1017,12 @@ export class Game {
 
   private nearby(self: Pose): InteractableId | null {
     return nearestInteractable(this.room.map, self.x, self.z)?.id ?? null;
+  }
+
+  /** Waar je naar kijkt aan de waslijn, als je er iets van af kunt trekken. */
+  private reachable(self: Pose): Weather | null {
+    const { map, round, lobby } = this.room;
+    return round ? null : (aimAtWash(map, self, missing(lobby))?.weather ?? null);
   }
 
   private usePeck(): void {

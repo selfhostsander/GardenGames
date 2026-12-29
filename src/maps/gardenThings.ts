@@ -1,6 +1,7 @@
 import { footballThings } from './football';
 import { CAGE, NAME_BOARD, beforeCage, layout } from './layout';
 import { block, bush, round, shell, type Part, type Thing } from './thing';
+import { washThings } from './washline';
 
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
 export type GardenLook =
@@ -269,6 +270,7 @@ export const gardenThings: readonly Thing<GardenLook>[] = [
   ...cages,
   ...nameBoards,
   ...footballThings,
+  ...washThings,
   ...fencePosts,
   sign,
   shedWindow,

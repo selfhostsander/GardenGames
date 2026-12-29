@@ -93,7 +93,7 @@ export class HostRoom implements Room {
   constructor(private readonly garden: GameMap, name: string, animal?: AnimalKind) {
     this.rules = new Lobby(HOST_ID, name, animal);
     this.lobby = this.rules.state();
-    this.visitors = new Visitors(garden);
+    this.visitors = new Visitors(garden, this.rules.washing);
     this.tap = new Tap(garden);
     this.visitors.add(HOST_ID);
     this.previous = this.current = this.visitors.get(HOST_ID).state;
@@ -196,6 +196,7 @@ export class HostRoom implements Room {
       if (this.tap.step(this.visitors.all, this.visitors.football)) this.publishHose();
       this.current = this.visitors.get(HOST_ID).state;
       this.publishHighest();
+      this.publishWash();
     }
     // Geraakt of verplaatst: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
     if (this.current.life !== this.previous.life) this.previous = this.current;
@@ -348,6 +349,12 @@ export class HostRoom implements Room {
     if (!highest || highest.height === this.highest?.height) return;
     this.highest = { name: this.lobby.players.find(({ id }) => id === highest.id)?.name ?? '', height: highest.height };
     for (const { channel } of this.guests.values()) send(channel, { type: 'highest', highest: this.highest });
+  }
+
+  /** Er is net iets van de waslijn gehaald, of er weer aan gehangen. */
+  private publishWash(): void {
+    const { weather, wearer } = this.rules.washing;
+    if (weather !== this.lobby.weather || wearer !== this.lobby.wearer) this.publishLobby();
   }
 
   private publishHose(): void {

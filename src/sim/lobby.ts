@@ -1,6 +1,7 @@
 import { DEFAULT_ANIMAL, type AnimalKind } from './animals';
 import { DEFAULT_MODE, minPlayers, type GameMode } from './modes';
 import { TOURNAMENT_PLAYERS, isSelection } from './tournament';
+import { Washing, type WashState } from './washing';
 
 export const MAX_PLAYERS = 8;
 export const COUNTDOWN_SECONDS = 5;
@@ -19,7 +20,7 @@ export interface LobbyPlayer {
   watching: boolean;
 }
 
-export interface LobbyState {
+export interface LobbyState extends WashState {
   hostId: number;
   phase: Phase;
   /** De gamemode die de host gekozen heeft. */
@@ -54,6 +55,8 @@ export class Lobby {
   private mode: GameMode = DEFAULT_MODE;
   private tournament: GameMode[] | null = null;
   private timeLeft = 0;
+  /** Het weer hoort bij de tuin, en blijft dus door elke ronde heen zo. */
+  readonly washing = new Washing();
 
   constructor(private readonly hostId: number, hostName: string, hostAnimal: AnimalKind = DEFAULT_ANIMAL) {
     this.add(hostId, hostName, hostAnimal);
@@ -75,6 +78,7 @@ export class Lobby {
   remove(id: number): void {
     const index = this.players.findIndex((p) => p.id === id);
     if (index >= 0) this.players.splice(index, 1);
+    this.washing.drop(id);
     // Blijf je alleen over, dan begint er niet vanzelf een oefenronde.
     if (this.players.length === 1) this.players[0]!.ready = false;
     this.check();
@@ -141,6 +145,8 @@ export class Lobby {
       tournament: this.tournament && [...this.tournament],
       countdown: this.phase === 'countdown' ? Math.ceil(this.timeLeft) : 0,
       players: this.players.map((p) => ({ ...p })),
+      weather: this.washing.weather,
+      wearer: this.washing.wearer,
     };
   }
 

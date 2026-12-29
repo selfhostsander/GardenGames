@@ -212,6 +212,21 @@ export class Sounds {
     this.noise(0.045, 1300, 0.2, output);
   }
 
+  /** Twee wasknijpers die openspringen. */
+  pegSnap(heard: Heard): void {
+    const output = this.place(heard);
+    for (const [delay, pitch] of [[0, 1900], [0.055, 2350]] as const) {
+      this.tone(pitch, pitch * 0.7, 0.028, 0.13, 'triangle', delay, output);
+      this.noise(0.022, 3200, 0.22, output, delay);
+    }
+  }
+
+  /** Een lap stof die uitslaat, van 0 (zacht) tot 1. */
+  clothFlap(heard: Heard, strength: number): void {
+    const output = this.place(heard);
+    for (const [delay, frequency, share] of [[0.03, 520, 1], [0.13, 380, 0.65], [0.24, 300, 0.35]] as const) this.noise(0.1, frequency, 0.42 * strength * share, output, delay);
+  }
+
   /** De bal raakt iets, van 0 (zacht) tot 1. Een bloempot galmt een beetje na. */
   ballTap(heard: Heard, strength: number, isClay: boolean): void {
     const output = this.place(heard);

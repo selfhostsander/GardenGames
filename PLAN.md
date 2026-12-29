@@ -213,13 +213,23 @@ Bijna alles staat langs de rand, zodat het midden open is: je loopt van het klee
 - Een veldje met een bal, twee omgevallen bloempotten en een krijtbord
 - Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Een konijn dat er stilstaat, gaat graven: neus omlaag, krabben met de voorpoten, en het zand vliegt naar achteren. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
 - Een messing kraan aan de schuur, tussen de rechter plant en de poort, met een groene tuinslang die om de stoel heen naar het gazon loopt
-- Zonnig weer met een blauwe lucht
+- Een waslijn tussen twee houten palen, vlak achter de zandbak. Daarmee kies je het weer
+- Zonnig weer met een blauwe lucht, tot iemand iets anders van de lijn pikt
 
 **De tuinslang** is een grap om de tijd te doden tot iedereen er is. Pik je op de kraan, dan komt er druk op de slang: hij zwiept zeven seconden lang wild heen en weer en spuit over het gazon. Daarna doet de kraan vijf seconden niets. Nog eens pikken draait hem eerder dicht. Hij spuit overal en raakt iedereen, ook bij Start en tijdens het aftellen: wie klaar was, blijft klaar. Pas als de ronde begint is hij weg. Wie geraakt wordt, glijdt ongeveer een meter met de straal mee over het natte gras, houdt een beetje controle, en is zeven seconden drijfnat: donker, glimmend en druipend. Op het eind schudt het dier zich droog. Na een straal heb je 2,5 seconde rust, zodat niemand vast blijft zitten. Wie op de hangmat veert, wordt opzij geduwd en valt hooguit naast het doek. De straal spoelt ook de voetbal weg; die rolt daarna vanzelf terug.
 
 - De host stuurt alleen een getal en een tijd rond. Daaruit rekent elke computer dezelfde straal uit (`src/sim/hose.ts`), en de host beslist wie er geraakt is. Met `Spray.pushAt` vraag je waar de straal tegenaan duwt en hoe hard, bijvoorbeeld voor een bal
 - Glijden zit in `stepPigeon`, zodat een gast het zelf vooruit rekent (`src/sim/wet.ts`)
 - Water, spetters, nevel met een regenboog en het natte gras zijn alleen beeld (`src/render/hose.ts`). Op Laag en met minder beweging zijn het er minder
+
+**De waslijn** kiest het weer. Er hangen vijf dingen aan knijpers: zonnebril is zon, regenjas is regen, sjaal is mist, paraplu is storm en slaapmuts is nacht. Pik je er een, dan vliegt hij van de lijn, heb je hem meteen aan en krijgt de hele tuin dat weer. Twee lege knijpers laten zien wat er weg is. Pakt iemand iets anders, dan vliegt het vorige stuk terug.
+
+- Iedereen in de tuin mag kiezen. Na een wissel is er drie seconden rust; de was zwaait dan alleen.
+- Het weer blijft, ook in elke ronde en in een heel toernooi, tot iemand in de lobby iets anders kiest. De kleren zie je alleen in de lobby: in een ronde zouden ze je verraden. Na de ronde heb je ze weer aan.
+- Gaat de drager weg of wordt hij geraakt, dan vliegt het stuk terug naar de lijn en blijft het weer. Wie van dier verandert, houdt het aan.
+- Een pik is voor wat je het rechtst bekijkt: de was, de bal of een ander dier. Bij een voerbak, een kooi of de kraan is hij altijd daarvoor.
+- Alleen de palen zijn hard. Onder de was loop je door, en elk dier kan er vanaf de grond bij.
+- De host kiest uit een gewone pik en stuurt het weer en de drager mee met de lobby (`src/sim/washing.ts`, `room.lobby.weather`). De kleren worden op maat genaaid om het dier heen (`src/render/wash/tailor.ts`) en buigen mee met zijn botten.
 
 ### De rij kooien
 Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de schuur. In elke kooi woont een kip die bij dat spel hoort, zodat je het spel al van ver herkent. De naam staat op een bord achter op het dak, met een lijst in de kleur van het spel. Vanaf het kleed is het ruim acht meter, dus de letters zijn zo groot als het bord toelaat: een lange naam staat op twee regels. Geen bord staat achter het bordje van Start of voor een kip. Een kooi is gezellig: stro, voer en een voerbakje in de kleur van het spel.

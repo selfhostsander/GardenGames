@@ -104,8 +104,10 @@ export abstract class Bird extends AnimalModel {
 
   /** `open` van 0 (dicht) tot 1 (helemaal uitgeslagen), `flap` is de hoek omhoog of omlaag. */
   protected spread(open: number, flap: number): void {
-    this.mesh.morphTargetInfluences![0] = clamp(open);
-    SIDES.forEach((side, i) => (this.wings[i]!.rotation.z = side * flap * open));
+    this.mesh.morphTargetInfluences![0] = this.coated ? 0 : clamp(open);
+    // Onder een jas blijven ze dicht. Ze wippen een beetje op, en de jas wappert mee.
+    const lift = this.coated ? 0.28 + flap * 0.3 : flap;
+    SIDES.forEach((side, i) => (this.wings[i]!.rotation.z = side * lift * open));
   }
 
   /**
@@ -141,6 +143,7 @@ export abstract class Bird extends AnimalModel {
   }
 
   protected override stretch(reach: number): void {
+    if (this.coated) return;
     const i = reach > 0 ? 1 : 0;
     this.wings[i]!.rotation.z += SIDES[i]! * Math.abs(reach) * 1.15;
   }

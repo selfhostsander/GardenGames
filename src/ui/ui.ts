@@ -48,6 +48,7 @@ import { TagHud, tagSeconds } from './tagHud';
 import { podiumPanel } from './podium';
 import { ImpostorClock, standingsPanel, tournamentPanel } from './tournament';
 import { pageVersion } from '../version';
+import { isWeather, type Weather } from '../sim/weather';
 import { TouchHud, keepAboveKeyboard, resetZoom } from './touchHud';
 
 export type PanelId = 'welcome' | 'menu' | 'controls' | 'sign' | 'friends' | 'gardens' | 'guests' | 'rules' | 'tournament' | 'animal' | 'settings' | 'home' | 'nearby' | 'over' | 'standings';
@@ -160,8 +161,16 @@ const shortPrompts: Record<Other, (state: UiState) => string> = {
   tap: () => 'Kraan',
   start: (state) => (!state.trip && needsPlayers(state.lobby) ? 'Vanaf 2 spelers' : prompts.start(state)),
 };
-const promptFor = (id: InteractableId, state: UiState, isShort: boolean): PromptText =>
-  id === 'tournament' || isGameMode(id) ? cagePrompt(id, state.lobby, state.isHost, state.trip !== null) : { text: (isShort ? shortPrompts : prompts)[id](state) };
+/** Wat je van de waslijn kunt trekken, en wat er dan gebeurt. */
+const washPrompts: Record<Weather, Required<PromptText>> = {
+  sun: { name: 'Zonnebril', text: 'Laat de zon schijnen' },
+  rain: { name: 'Regenjas', text: 'Laat het regenen' },
+  mist: { name: 'Sjaal', text: 'Laat het misten' },
+  storm: { name: 'Paraplu', text: 'Laat het stormen' },
+  night: { name: 'Slaapmuts', text: 'Maak het nacht' },
+};
+const promptFor = (id: InteractableId | Weather, state: UiState, isShort: boolean): PromptText =>
+  isWeather(id) ? washPrompts[id] : id === 'tournament' || isGameMode(id) ? cagePrompt(id, state.lobby, state.isHost, state.trip !== null) : { text: (isShort ? shortPrompts : prompts)[id](state) };
 
 const selfOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.selfId);
 export const hostName = ({ trip, lobby }: UiState): string =>
@@ -398,7 +407,7 @@ export class Ui {
     return top > innerHeight * 0.4 ? { ...all, bottom: top } : all;
   }
 
-  setPrompt(id: InteractableId | null): void {
+  setPrompt(id: InteractableId | Weather | null): void {
     this.prompt.hidden = id === null || this.current !== null;
     if (!id) return;
     const { name, text } = promptFor(id, this.state, this.usesTouch);

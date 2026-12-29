@@ -9,6 +9,8 @@ import type { RaceInfo } from '../sim/race';
 import type { CarState } from '../sim/raceCar';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
+import type { WashState } from '../sim/washing';
+import type { Weather } from '../sim/weather';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal, shapeAnimals } from './animals';
 import { crowdAt } from './animals/closeUp';
@@ -46,6 +48,7 @@ import { SandSpray } from './sandSpray';
 import { drawsFloats } from './sky';
 import { Sharpness } from './sharpness';
 import { MOST_FEET, WORLD } from './surface';
+import { WashView } from './wash/washView';
 import { buildWheat } from './wheat';
 import { buildYard } from './yard';
 
@@ -166,6 +169,8 @@ export class SceneView {
   private readonly spray: SandSpray;
   /** De kraan en de tuinslang in de lobbytuin. */
   readonly hose: HoseView;
+  /** De waslijn in de lobbytuin, en wat iemand daarvan aanheeft. */
+  readonly wash: WashView;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
   private readonly stage = new RaceStage();
@@ -225,7 +230,8 @@ export class SceneView {
     bakeGarden(innerDoor as THREE.Group, []);
     this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translate(hen));
     this.hose = new HoseView(this.garden.bowlGlow);
-    this.garden.root.add(this.hose.root);
+    this.wash = new WashView(this.garden.bowlGlow);
+    this.garden.root.add(this.hose.root, this.wash.root);
     this.scene.add(this.garden.root, this.coop.root, this.hose.water);
     // Eén keer per beeld is genoeg, zie `render`. Anders gebeurt het voor elk spiegelbeeld opnieuw.
     this.scene.matrixWorldAutoUpdate = false;
@@ -366,6 +372,15 @@ export class SceneView {
   /** De auto's, de nestkastjes en wat er op de baan ligt. Null ruimt alles op. */
   showRace(race: RaceInfo | null, map: RaceMap): void {
     this.stage.show(race, map);
+  }
+
+  /** De was, en wie er iets van aanheeft. Na `updateAnimals`. Geeft terug wat er net aan de lijn is teruggekomen. */
+  showWash(state: WashState, dt: number): Weather[] {
+    return this.wash.update(state, (id) => {
+      const animal = this.animals.get(id);
+      // Wie aan het veranderen is, krijgt zijn kleren aan zodra het nieuwe dier er staat.
+      return animal && (animal.changing === null || animal.swapped) ? { model: animal.model, kind: animal.kind } : null;
+    }, dt, this.calm.matches);
   }
 
   /** De voetbal in de lobbytuin en de stand op het krijtbord. Zonder bal is er een ronde bezig. */
@@ -560,6 +575,7 @@ export class SceneView {
     this.puffs = [];
     this.spray.clear();
     this.hose.clear();
+    this.wash.clear();
   }
 
   /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */

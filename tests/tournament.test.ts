@@ -478,7 +478,7 @@ describe('een heel toernooi', () => {
 describe('berichten over het toernooi', () => {
   const score = { player: 0, points: 8, gained: 3, wins: 1, place: 1, moved: -1 };
   const good = { phase: 'standings', size: 3, game: 2, left: 12, next: 'tag', scores: [score] };
-  const lobby = { hostId: 0, phase: 'garden', mode: 'petryk', tournament: ['tag', 'ffa', 'hide'], countdown: 0, players: [] };
+  const lobby = { hostId: 0, phase: 'garden', mode: 'petryk', tournament: ['tag', 'ffa', 'hide'], countdown: 0, players: [], weather: 'mist', wearer: 2 };
 
   it('laat goede berichten door, zonder extra velden', () => {
     expect(parseHostMessage({ type: 'tournament', tournament: { ...good, order: ['tag'], scores: [{ ...score, extra: 1 }] } })).toEqual({ type: 'tournament', tournament: good });
