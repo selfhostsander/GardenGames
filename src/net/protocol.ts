@@ -26,7 +26,7 @@ import { WET_TIME } from '../sim/wet';
 import { parseBounce, parseHighJump, type HighJump } from '../sim/trampoline';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 42;
+export const PROTOCOL_VERSION = 43;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -81,6 +81,14 @@ export const FINE: Condition = { attacks: 0, angry: false, dead: false };
 export interface PigeonEntry extends Omit<PigeonState, 'stamina'>, Condition {
   id: number;
 }
+
+/**
+ * Een dier zoals het over de lijn gaat, in de volgorde van `packPigeon`. De host stuurt er vijftien, vijftien keer per seconde en
+ * naar elke gast. Zonder namen erbij en met hele getallen scheelt dat twee derde.
+ */
+export type PackedPigeon = readonly [id: number, ...rest: unknown[]];
+/** Wat de host verstuurt. `parseHostMessage` maakt er bij de gast een `HostMessage` van. */
+export type SentMessage = Exclude<HostMessage, { type: 'positions' }> | (Omit<Extract<HostMessage, { type: 'positions' }>, 'pigeons'> & { pigeons: readonly PackedPigeon[] });
 
 // Berichten komen van een andere computer. Daarom controleren we alles voordat we het gebruiken.
 
@@ -331,8 +339,9 @@ const LONGEST = 60;
 
 /** Undefined bij onzin. */
 function parseCar(data: unknown): CarState | undefined {
-  if (!isObject(data)) return undefined;
-  const { item, steer, accu, laken, pot, hit, hitLeft, safe } = data;
+  if (!isList(data) || data.length !== 8) return undefined;
+  const [item, hit] = data;
+  const [steer, accu, laken, pot, hitLeft, safe] = data.slice(2).map(unfold);
   const isTime = (value: unknown): value is number => isNumber(value) && value >= 0 && value <= LONGEST;
   if ((item !== null && !isRaceItem(item)) || (hit !== null && !isThing(hit)) || !isNumber(steer) || Math.abs(steer) > 1) return undefined;
   if (!isTime(accu) || !isTime(laken) || !isTime(pot) || !isTime(hitLeft) || !isTime(safe)) return undefined;
@@ -378,54 +387,48 @@ function parseHide({ seeker, timeLeft, found, caught, hidden, outside, placed, n
   return parsed;
 }
 
+/** Kleiner verschil dan een tiende millimeter gaat niet over de lijn, en een heel getal is korter dan een met een komma. */
+const FINEST = 1e4;
+const fold = (value: number): number => Math.round(value * FINEST);
+/** Terug naar het echte getal. NaN bij onzin, en dat keurt elke controle af. */
+const unfold = (value: unknown): number => (Number.isSafeInteger(value) ? (value as number) / FINEST : NaN);
+
+/** Wat er verder nog aan een dier te zien kan zijn. In een ronde heeft iedereen hetzelfde: alleen in een race een auto. */
+interface PackedExtra { car?: readonly unknown[]; bounce?: PigeonState['bounce']; wet?: number }
+
 function parsePigeon(data: unknown): PigeonEntry | null {
-  if (!isObject(data)) return null;
-  const { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime } = data;
-  if (!isCount(id) || !isCount(pecks) || !isCount(life)) return null;
-  if (!isNumber(y) || !isNumber(vy) || !isNumber(slowLeft) || !isCount(attacks)) return null;
-  if (typeof angry !== 'boolean' || typeof dead !== 'boolean' || typeof carries !== 'boolean') return null;
-  if (!isNumber(x) || !isNumber(z) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(peckLeft)) return null;
+  if (!isList(data) || (data.length !== 18 && data.length !== 19)) return null;
+  const [id, marks, pecks, life, attacks, emotes, emote] = data;
+  const [x, z, y, yaw, head, vx, vz, vy, peckLeft, slowLeft, emoteTime] = data.slice(7, 18).map(unfold);
+  const extra = data.length === 19 ? data[18] : {};
+  if (!isCount(id) || !isCount(pecks) || !isCount(life) || !isCount(attacks) || !isCount(marks) || marks > 7) return null;
+  if (!isNumber(x) || !isNumber(z) || !isNumber(y) || !isNumber(yaw) || !isNumber(vx) || !isNumber(vz) || !isNumber(vy)) return null;
+  if (!isNumber(peckLeft) || !isNumber(slowLeft) || !isObject(extra)) return null;
   if (!isCount(emotes) || (emote !== 0 && !isEmote(emote)) || !isNumber(emoteTime) || emoteTime < 0) return null;
   // Verder draait geen enkel dier zijn kop.
   if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
-  const { wet } = data;
+  const wet = extra.wet === undefined ? undefined : unfold(extra.wet);
   if (wet !== undefined && (!isNumber(wet) || wet <= 0 || wet > WET_TIME)) return null;
-  const car = data.car === undefined ? undefined : parseCar(data.car);
-  if (data.car !== undefined && !car) return null;
-  const bounce = data.bounce === undefined ? undefined : parseBounce(data.bounce);
-  if (data.bounce !== undefined && !bounce) return null;
-  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }), ...(bounce && { bounce }), ...(wet !== undefined && { wet }) };
-}
-
-/** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
-export function packPigeon(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): PigeonEntry {
-  const round = (value: number) => Math.round(value * 1e4) / 1e4;
+  const car = extra.car === undefined ? undefined : parseCar(extra.car);
+  if (extra.car !== undefined && !car) return null;
+  const bounce = extra.bounce === undefined ? undefined : parseBounce(extra.bounce);
+  if (extra.bounce !== undefined && !bounce) return null;
   return {
-    id,
-    x: round(state.x),
-    z: round(state.z),
-    y: round(state.y),
-    yaw: round(state.yaw),
-    head: round(state.head),
-    vx: round(state.vx),
-    vz: round(state.vz),
-    vy: round(state.vy),
-    peckLeft: round(state.peckLeft),
-    pecks: state.pecks,
-    slowLeft: round(state.slowLeft),
-    carries: state.carries,
-    life: state.life,
-    attacks,
-    angry,
-    dead,
-    emotes: state.emotes,
-    emote: state.emote,
-    emoteTime: round(state.emoteTime),
-    ...(state.car && { car: packCar(state.car, round) }),
-    ...(state.bounce && { bounce: state.bounce }),
-    ...(state.wet && round(state.wet) > 0 && { wet: round(state.wet) }),
+    id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries: (marks & 1) > 0, attacks, angry: (marks & 2) > 0, dead: (marks & 4) > 0, emotes, emote, emoteTime,
+    ...(car && { car }), ...(bounce && { bounce }), ...(wet !== undefined && { wet }),
   };
 }
 
-const packCar = ({ item, steer, accu, laken, pot, hit, hitLeft, safe }: CarState, round: (value: number) => number): CarState =>
-  ({ item, steer: round(steer), accu: round(accu), laken: round(laken), pot: round(pot), hit, hitLeft: round(hitLeft), safe: round(safe) });
+/** Een dier voor over de lijn. `parsePigeon` leest dezelfde volgorde. */
+export function packPigeon(id: number, state: PigeonState, { attacks, angry, dead }: Condition = FINE): PackedPigeon {
+  const { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, emotes, emote, emoteTime, car, bounce } = state;
+  const wet = fold(state.wet ?? 0);
+  const extra: PackedExtra = { ...(car && { car: packCar(car) }), ...(bounce && { bounce }), ...(wet > 0 && { wet }) };
+  return [
+    id, Number(carries) + 2 * Number(angry) + 4 * Number(dead), pecks, life, attacks, emotes, emote,
+    ...[x, z, y, yaw, head, vx, vz, vy, peckLeft, slowLeft, emoteTime].map(fold),
+    ...(car || bounce || wet > 0 ? [extra] : []),
+  ];
+}
+
+const packCar = ({ item, hit, steer, accu, laken, pot, hitLeft, safe }: CarState) => [item, hit, ...[steer, accu, laken, pot, hitLeft, safe].map(fold)];

@@ -19,7 +19,7 @@ import { Visitors } from '../sim/visitors';
 import { BallPost, BallSight, type BallView } from './ball';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
-import { FINE, PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type Condition, type HostMessage } from './protocol';
+import { FINE, PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type Condition, type SentMessage } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, STEPS_PER_UPDATE, blendPose, toPose, type Channel, type Pose, type Room } from './room';
 
 const HOST_ID = 0;
@@ -455,13 +455,13 @@ export class HostRoom implements Room {
       const visible = game?.visibleTo?.(id).map((animal) => animal.id);
       send(channel, {
         type: 'positions', ack, stamina: game?.bodyOf(id)?.state.stamina ?? null,
-        pigeons: visible ? pigeons.filter((pigeon) => visible.includes(pigeon.id)) : pigeons,
+        pigeons: visible ? pigeons.filter(([animal]) => visible.includes(animal)) : pigeons,
       });
     }
   }
 }
 
-function send(channel: Channel, message: HostMessage): void {
+function send(channel: Channel, message: SentMessage): void {
   channel.send(message);
 }
 

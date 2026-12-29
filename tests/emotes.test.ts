@@ -6,7 +6,7 @@ import { garden } from '../src/maps/garden';
 import { layout } from '../src/maps/layout';
 import { GuestRoom } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
-import { packPigeon, parseClientMessage, parseHostMessage } from '../src/net/protocol';
+import { parseClientMessage, parseHostMessage } from '../src/net/protocol';
 import { toPose, type Channel } from '../src/net/room';
 import { createAnimal } from '../src/render/animals';
 import type { AnimalModel, AnimalPose } from '../src/render/animals/animal';
@@ -15,6 +15,7 @@ import { EMOTES, EMOTE_PAUSE, EMOTE_TIME, trickOf, type Emote } from '../src/sim
 import { NO_INPUT, STEP, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
 import { isBathing, restInSand } from '../src/sim/sandBath';
 import { fakeCanvas } from './fakeCanvas';
+import { tampered } from './packed';
 
 const film = (state: PigeonState, input: Partial<PigeonInput>, seconds: number) => {
   for (let t = 0; t < seconds - 1e-9; t += STEP) state = stepPigeon(state, { ...NO_INPUT, ...input }, garden);
@@ -83,7 +84,7 @@ describe('emotes over het netwerk', () => {
   });
 
   it('een gast weigert onzin van de host', () => {
-    const positions = (change: object) => parseHostMessage({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), ...change }] });
+    const positions = (change: object) => parseHostMessage(tampered(spawnPigeon(garden, 1), { ...change }));
     expect(positions({ emotes: 2, emote: 4, emoteTime: 0.1 })).toMatchObject({ pigeons: [{ emotes: 2, emote: 4, emoteTime: 0.1 }] });
     for (const wrong of [{ emotes: -1 }, { emotes: undefined }, { emote: 5 }, { emote: '1' }, { emoteTime: -1 }, { emoteTime: null }]) expect(positions(wrong)).toBeNull();
   });

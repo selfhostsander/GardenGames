@@ -19,6 +19,7 @@ import { NO_BODY } from '../src/sim/round';
 import { FULL, freshStamina } from '../src/sim/stamina';
 import { seeded } from './seeded';
 import { openSpots } from './spots';
+import { received, tampered } from './packed';
 
 /** Een nagebootste lijn. Berichten komen pas aan bij `deliver`, zoals op een echt netwerk. */
 class FakeChannel implements Channel {
@@ -166,7 +167,7 @@ describe('Hide & seek met host en gasten', () => {
     expect(hideInfo(seeker).names).toEqual([]);
     for (const hider of hiders) {
       expect(hider.poses(FakeChannel.time, 1)).toHaveLength(3);
-      for (const text of heard.filter((message) => message.includes('"positions"'))) expect(text).not.toContain(`"id":${hider.bodyId}`);
+      for (const text of heard.filter((message) => message.includes('"positions"'))) expect((JSON.parse(text) as { pigeons: [number][] }).pigeons.map(([id]) => id)).not.toContain(hider.bodyId);
     }
     if (index >= 0) expect(heard.some((message) => message.includes('"positions"'))).toBe(true);
   });
@@ -598,7 +599,8 @@ describe('ronde Impostor Finder', () => {
     run(18, [[host, NO_INPUT], [guest, { ...NO_INPUT, moveX: 0.5 }]]);
     const positions = sent.filter((m) => m.type === 'positions');
     expect(positions.length).toBeGreaterThan(100);
-    for (const { pigeons } of positions) expect(new Set(pigeons!.map((p) => Object.keys(p).join())).size).toBe(1);
+    // Van elk dier dezelfde soort gegevens, en dus ook even veel.
+    for (const { pigeons } of positions) expect(new Set(pigeons!.map((p) => JSON.stringify(p, (_, value) => (typeof value === 'number' ? 0 : value)))).size).toBe(1);
     const rounds = sent.filter((m) => m.type === 'round');
     expect(rounds.length).toBeGreaterThan(0);
     // Het nummer van het dier van de host komt alleen in de lijst van alle dieren voor.
@@ -1160,9 +1162,14 @@ describe('berichten controleren', () => {
 
   it('laat een kop op zijn uiterste stand door, ook na het afronden', () => {
     for (const head of [HEAD_LIMIT, -HEAD_LIMIT]) {
-      const pigeon = packPigeon(1, { ...spawnPigeon(garden, 1), head });
-      expect(parseHostMessage({ type: 'positions', ack: 0, stamina: null, pigeons: [pigeon] })).toMatchObject({ pigeons: [{ head }] });
+      expect(received({ ...spawnPigeon(garden, 1), head })!.head).toBe(head);
     }
+  });
+
+  it('pakt een dier in en weer uit, op een tiende millimeter na', () => {
+    const car = { item: 'mol', steer: -0.123456, accu: 1.5, laken: 0, pot: 2.25, hit: 'slak', hitLeft: 0.5, safe: 59.9999 } as const;
+    const { stamina: _, ...state } = { ...spawnPigeon(garden, 1), x: -12.345678, y: 0.5, z: 3.5, yaw: 900.00004, vy: -0.00001, pecks: 7, carries: true, car };
+    expect(received({ ...state, stamina: freshStamina() })).toEqual({ ...state, id: 1, attacks: 0, angry: false, dead: false, x: -12.3457, yaw: 900, vy: 0, car: { ...car, steer: -0.1235 } });
   });
 
   it('laat een goed bericht over Petryk door, zonder extra velden', () => {
@@ -1189,8 +1196,14 @@ describe('berichten controleren', () => {
     { type: 'positions', ack: 0, stamina: null, pigeons: [{ id: 1 }] },
     ...[undefined, 3, {}, { ...freshStamina(), left: -1 }, { ...freshStamina(), left: FULL + 1 }, { ...freshStamina(), left: 0.5 }, { ...freshStamina(), tired: 1 }, { ...freshStamina(), runTime: 0 }, { ...freshStamina(), refillPace: 0 }, { ...freshStamina(), refillPace: '1' }]
       .map((stamina) => ({ type: 'positions', ack: 0, stamina, pigeons: [] })),
-    ...[HEAD_LIMIT + 0.01, -2, NaN, '1', undefined].map((head) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), head }] })),
-    ...[-1, 0.5, '1', undefined].map((life) => ({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, spawnPigeon(garden, 1)), life }] })),
+    ...[HEAD_LIMIT + 0.01, -2, NaN, '1', undefined].map((head) => tampered(spawnPigeon(garden, 1), { head })),
+    ...['id', 'life', 'pecks', 'attacks', 'emotes'].flatMap((name) => [-1, 0.5, '1', undefined].map((value) => tampered(spawnPigeon(garden, 1), { [name]: value }))),
+    ...['x', 'z', 'y', 'yaw', 'vx', 'vz', 'vy', 'peckLeft', 'slowLeft'].flatMap((name) => ['1', null, NaN, Infinity].map((value) => tampered(spawnPigeon(garden, 1), { [name]: value }))),
+    ...[-1, 8, 0.5, true].map((marks) => tampered(spawnPigeon(garden, 1), { marks })),
+    ...[null, {}, [], ['pion', null, 0, 0, 0, 0, 0, 0], [null, null, 10001, 0, 0, 0, 0, 0], [null, null, 0, -1, 0, 0, 0, 0], [null, null, 0, 0, 0, 0, 0]].map((car) => tampered(spawnPigeon(garden, 1), { car })),
+    { type: 'positions', ack: 0, stamina: null, pigeons: [[...packPigeon(1, spawnPigeon(garden, 1)), {}, 1]] },
+    { type: 'positions', ack: 0, stamina: null, pigeons: [[...packPigeon(1, spawnPigeon(garden, 1)), null]] },
+    { type: 'positions', ack: 0, stamina: null, pigeons: [packPigeon(1, spawnPigeon(garden, 1)).slice(0, 17)] },
     { type: 'lobby', lobby: { hostId: 0, phase: 'feest', mode: 'petryk', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', mode: 'schaken', countdown: 0, players: [] } },
     { type: 'lobby', lobby: { hostId: 0, phase: 'garden', countdown: 0, players: [] } },

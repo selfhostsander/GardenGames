@@ -14,6 +14,7 @@ import { isOver } from '../src/sim/shape';
 import { BOUNCE_LIMIT, clothUnder } from '../src/sim/trampoline';
 import { SAFE_TIME, Visitors } from '../src/sim/visitors';
 import { SLIP_TIME, WET_TIME, gripOf, shakeOff, soak, soaked } from '../src/sim/wet';
+import { received, tampered } from './packed';
 
 const steps = (seconds: number) => Math.round(seconds / STEP);
 const peck: PigeonInput = { ...NO_INPUT, peck: true };
@@ -483,14 +484,17 @@ describe('over het netwerk', () => {
     expect(parseHostMessage({ type: 'hose', hose: good })).toEqual({ type: 'hose', hose: good });
     const bad = [null, 3, {}, { ...good, seed: -1 }, { ...good, seed: 1.5 }, { ...good, seed: 2 ** 31 }, { ...good, time: -1 }, { ...good, time: 60 }, { ...good, time: NaN }, { ...good, until: SPRAY_TIME + 1 }, { ...good, until: '7' }];
     for (const hose of bad) expect(parseHostMessage({ type: 'hose', hose }), JSON.stringify(hose)).toBeNull();
-    const state = packPigeon(1, spawnPigeon(garden, 0));
-    const parse = (wet?: unknown) => parseHostMessage({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...state, ...(wet !== undefined && { wet }) }] });
+    const parse = (wet?: unknown) => parseHostMessage(tampered(spawnPigeon(garden, 0), wet === undefined ? {} : { wet }));
     expect(parse()).not.toBeNull();
     expect(parse(3)).toMatchObject({ pigeons: [{ wet: 3 }] });
     for (const wet of [0, -1, WET_TIME + 1, '3', null, NaN]) expect(parse(wet), String(wet)).toBeNull();
   });
 
   it('wie droog is, stuurt niets extra', () => {
-    expect(packPigeon(1, spawnPigeon(garden, 0))).not.toHaveProperty('wet');
+    const state = spawnPigeon(garden, 0);
+    expect(packPigeon(1, state)).toHaveLength(18);
+    expect(packPigeon(1, { ...state, wet: 1e-6 })).toHaveLength(18);
+    expect(received(state)).not.toHaveProperty('wet');
+    expect(received({ ...state, wet: 2.5 })).toMatchObject({ wet: 2.5 });
   });
 });

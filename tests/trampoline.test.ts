@@ -5,12 +5,13 @@ import { roundMaps } from '../src/maps/rounds';
 import type { Trampoline } from '../src/maps/types';
 import { GuestRoom } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
-import { packPigeon, parseHostMessage } from '../src/net/protocol';
+import { parseHostMessage } from '../src/net/protocol';
 import type { Channel } from '../src/net/room';
 import { JUMP_HEIGHT, NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
 import { isOver } from '../src/sim/shape';
 import { BOUNCE_LIMIT, SAG_STEPS, apexOf, clothUnder } from '../src/sim/trampoline';
 import { Visitors } from '../src/sim/visitors';
+import { received, tampered } from './packed';
 
 const spot = garden.trampoline!;
 const { sin, cos } = { sin: Math.sin(spot.turn ?? 0), cos: Math.cos(spot.turn ?? 0) };
@@ -416,12 +417,13 @@ describe('in een ronde', () => {
 });
 
 describe('berichten', () => {
-  const positions = (bounce: unknown) => parseHostMessage({ type: 'positions', ack: 0, stamina: null, pigeons: [{ ...packPigeon(1, lying()), bounce }] });
+  const positions = (bounce: unknown) => parseHostMessage(tampered(lying(), { bounce }));
   const good = { sag: 3, pressed: 2, down: true, rushed: false, from: 1.2, pushed: 0, high: false };
 
   it('laat een goede sprong door, zonder extra velden', () => {
     const state = { ...lying(), bounce: good };
-    expect(positions({ ...good, meer: 1 })).toMatchObject({ pigeons: [packPigeon(1, state)] });
+    expect(positions({ ...good, meer: 1 })).toMatchObject({ pigeons: [received(state)] });
+    expect(received(state)!.bounce).toEqual(good);
     expect(parseHostMessage({ type: 'highest', highest: { name: 'Sam', height: 2.4, meer: 1 } })).toEqual({ type: 'highest', highest: { name: 'Sam', height: 2.4 } });
   });
 
