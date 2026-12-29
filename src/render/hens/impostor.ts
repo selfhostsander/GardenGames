@@ -395,10 +395,12 @@ export class ImpostorHen extends GameHen {
     if (this.tashIs === 'gras') {
       const gap = gapTo(walker, position);
       if (this.pickClock < 0) {
-        if (gap > 1.4) this.stick();
         const heading = headingTo(walker, position);
         const near = { x: position.x + Math.sin(heading) * PICK, z: position.z + Math.cos(heading) * PICK };
-        const isThere = gap < PICK + 0.035 ? walker.face(heading, w.dt) : (walker.go([near], w.dt, 0.75), false);
+        // Ligt hij te ver weg of tegen een voerbak aan, of moet ze in de rij, dan zit hij in één veeg weer vast.
+        if (gap > 1.4 || !isFree(near, w.map) || (this.isExtra && w.count !== null)) this.stick();
+        // Binnen negen centimeter vindt een lopende kip zichzelf al aangekomen, dus dan reikt ze het laatste stukje.
+        const isThere = gap < PICK + 0.095 ? walker.face(heading, w.dt) : (walker.go([near], w.dt, 0.75), false);
         pose.nod = 0.4;
         if (!isThere) return false;
         this.pickClock = 0;

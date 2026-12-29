@@ -615,7 +615,7 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     camera.position.set(...shot.from!);
     camera.lookAt(...shot.to!);
   }
-  view.updateCoop({ choice: 'tag', ready: 0, count: null, round: shot.caged ? raceNow() : null, guests: [] }, { play: () => {}, motor: () => {} }, dt);
+  view.updateCoop({ choice: 'tag', games: [], ready: 0, count: null, round: shot.caged ? raceNow() : null, guests: [] }, { play: () => {}, motor: () => {} }, dt);
   const before = camera.fov;
   if (shot.view) {
     camera.fov = shot.view;

@@ -467,7 +467,7 @@ export class LightHen extends GameHen {
   }
 
   protected override travel(w: HenWorld, path: Spot[], pace: number): boolean {
-    if (this.where === 'heen') {
+    if (this.where === 'heen' && !(this.isExtra && w.count !== null)) {
       this.halt -= w.dt;
       // Alleen als ze er nog lang niet is, en als het eenmaal oranje is, wordt het ook rood.
       const far = this.lamp === 'oranje' || (path.length > 0 && gapTo(this.walker, path.at(-1)!) > 0.9);

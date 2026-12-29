@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { layout } from '../../maps/layout';
 import { wrapAngle } from '../../sim/pigeon';
 import { LID_ANGLE } from '../animals/bareParts';
 import { JOINT } from '../animals/bird';
@@ -139,6 +140,8 @@ export class PetrykHen extends GameHen {
       const spot = { x: this.between(FIELD.minX, FIELD.maxX), z: this.between(FIELD.minZ, FIELD.maxZ) };
       const far = gapTo(spot, walker);
       if (far < 0.7 || far > 2 || gapTo(spot, this.spot) > FIELD.far || !isFree(spot, w.map, 0.2)) continue;
+      // Bij een toernooi blijft ze weg bij Start: daar staat de gouden kip.
+      if (this.isExtra && spot.x > layout.henSpot.x - 0.8) continue;
       const path = this.around(spot, w);
       if (!path) continue;
       const score = Math.min(1.3, gapTo(spot, child.walker)) + this.random() * 0.7 - (w.others.some((other) => gapTo(other, spot) < 0.6) ? 1 : 0);
@@ -381,13 +384,17 @@ export class PetrykHen extends GameHen {
     this.child.settle(w, chosen ? { ...spot, yaw: headingTo(spot, this.spot) } : null);
   }
 
+  /** Hij staat vaak pal naast haar als ze naar huis gaat: eerst om hem heen. */
+  override leave(...[w, ...how]: Parameters<GameHen['leave']>): void {
+    super.leave(w, ...how);
+    const [first, ...rest] = this.path;
+    if (first && !this.inLane) this.path = [...(this.around(first, w) ?? [first]), ...rest];
+  }
+
   override update(w: HenWorld, chosen: boolean): void {
     this.bites = false;
     this.shut = 0;
-    const { where } = this;
     super.update(w, chosen);
-    // Hij staat vaak pal naast haar als ze naar huis gaat: eerst om hem heen.
-    if (this.where === 'terug' && where !== 'terug' && !this.inLane) this.path = [...(this.around(this.path[0]!, w) ?? [this.path[0]!]), ...this.path.slice(1)];
     this.ruffle(w.dt);
     const shut = clamp(this.shutting.update(this.shut, w.dt));
     // Knipperen doet ze zelf al. Dit komt er alleen bovenop.

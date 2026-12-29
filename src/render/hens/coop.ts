@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { HenSound } from '../../audio/henSounds';
 import type { GameMap, RoundMap } from '../../maps/types';
-import { CHOICES, type GameChoice, type RoundInfo } from '../../sim/modes';
+import { CHOICES, type GameChoice, type GameMode, type RoundInfo } from '../../sim/modes';
 import { groundHeight } from '../../sim/pigeon';
 import { allHens } from '../animals/chicken';
 import { quality } from '../quality';
@@ -12,6 +12,7 @@ import { ImpostorHen } from './impostor';
 import { LightHen } from './light';
 import { gapTo } from '../../sim/walker';
 import { ParkourHen } from './parkour';
+import { Party } from './party';
 import { PetrykHen } from './petryk';
 import { RaceHen } from './race';
 import { RunAhead } from './runAhead';
@@ -28,6 +29,8 @@ export const HENS: Record<GameChoice, new (door: CageDoor) => GameHen> = {
 /** Wat de kippen van het spel moeten weten. */
 export interface CoopState {
   choice: GameChoice;
+  /** De spellen van het toernooi, als dat gekozen is. Zonder volgorde, zie `Party`. */
+  games: readonly GameMode[];
   /** Zoveel spelers zijn er klaar, en zoveel seconden is het nog tot de start. */
   ready: number;
   count: number | null;
@@ -62,6 +65,9 @@ const UNSEEN = [6, 10] as const;
 const LONGEST_STEP = 0.05;
 /** Zoveel seconden na het binnenkomen staat een andere keuze nog meteen goed: die hoort bij de tuin waar je net landt. */
 const LANDING = 1;
+/** Zo hard is wie rondrent bij een toernooi, naast de kip bij Start. Zo blijft te horen wat er gekozen is. */
+const SOFTER = 0.55;
+const NONE: readonly GameMode[] = [];
 
 /** Alle tuinen waar de kooien staan: de lobby, en dezelfde tuin met het hele huis erbij. */
 export const hasCages = ({ id }: GameMap): boolean => id === 'garden' || id === 'house';
@@ -75,6 +81,8 @@ export class Coop {
   readonly hens = new Map<GameChoice, GameHen>();
   /** Het kabaal als iemand langs de tralies rent. Een voetbal kan het ook: `uproar.wave('tag')`. */
   readonly uproar = new Uproar();
+  /** Wie er los mag, en wat ze samen doen als er een toernooi gekozen is. */
+  private readonly party = new Party();
   private readonly ahead = new RunAhead();
   /** Kippen waarvan de browser de shaders vertaald heeft. Eerder tekenen zou het beeld even stilzetten. */
   private readonly drawable = new Set<GameHen>();
@@ -84,9 +92,10 @@ export class Coop {
   private readonly pecks = new Map<number, number>();
   private time = 0;
   private frames = 0;
-  /** Seconden sinds je in deze tuin kwam, en welke kip er toen los was: null als er een ronde bezig is. */
+  /** Seconden sinds je in deze tuin kwam, en wat er toen gekozen was: null als er een ronde bezig is. */
   private landed = 0;
   private out: GameChoice | null = null;
+  private games = NONE;
   private isNew = true;
 
   /** `prepare` maakt een nieuwe kip klaar om te tekenen. */
@@ -125,13 +134,18 @@ export class Coop {
     const atHome = hasCages(map);
     // Tijdens een ronde zit iedereen in zijn kooi, ook de gekozen kip. Buiten de lobbytuin zie je alleen haar, en alleen aan het begin.
     const out = round ? null : choice;
+    const games = out === 'tournament' ? state.games : NONE;
+    const isOther = out !== this.out || games.length !== this.games.length || games.some((id) => !this.games.includes(id));
+    const { party } = this;
     if (this.isNew) this.landed = 0;
-    if (atHome && (this.isNew || (out === null) !== (this.out === null) || (out !== this.out && this.landed < LANDING))) {
-      for (const [id, hen] of this.hens) hen.settle(world, id === out);
-    }
+    if (this.isNew || (out === null) !== (this.out === null) || (isOther && this.landed < LANDING)) {
+      party.reset(this.hens, out, games, world.count);
+      if (atHome) for (const [id, hen] of this.hens) hen.settle(world, party.out.has(id));
+    } else if (atHome) party.update({ ...world, dt }, this.hens, out, games);
     this.isNew = false;
     this.out = out;
-    this.hatch(choice, out, world);
+    this.games = games;
+    this.hatch(choice, world);
 
     let shows = false;
     for (const [id, hen] of this.hens) {
@@ -147,25 +161,30 @@ export class Coop {
     else this.uproar.update({ ...world, dt }, this.hens, this.doors, ears);
     if (!atHome) return;
     const loose = [...this.hens.values()].filter(({ where }) => where !== 'kooi');
+    const extras = loose.filter(({ isExtra }) => isExtra).map((hen) => ({ hen, guest: party.asGuest(world, hen) }));
+    const { guests, play } = world;
+    const softly: HenWorld['play'] = (sound, at, strength = 1) => play(sound, at, strength * SOFTER);
     for (const [id, hen] of this.hens) {
       // In haar kooi hoeft ze na een hapering niets in te halen.
       const waited = Math.min((this.waited.get(id) ?? 0) + dt, hen.where === 'kooi' ? 2 * LONGEST_STEP : Infinity);
-      if (hen.where === 'kooi' && id !== out && (this.frames + CHOICES.indexOf(id)) % this.pauseOf(hen, view, world.simple) !== 0) {
+      const isOut = party.out.has(id);
+      if (hen.where === 'kooi' && !isOut && (this.frames + CHOICES.indexOf(id)) % this.pauseOf(hen, view, world.simple) !== 0) {
         this.waited.set(id, waited);
         continue;
       }
       this.waited.set(id, 0);
       const steps = Math.ceil(waited / LONGEST_STEP);
       world.dt = waited / Math.max(1, steps);
+      world.guests = hen.isExtra ? [...guests, ...extras.filter((other) => other.hen !== hen).map(({ guest }) => guest)] : guests;
+      world.play = hen.isExtra ? softly : play;
       if (loose.length > 0) world.others = loose.filter((other) => other !== hen).map(({ walker }) => walker);
       for (let i = 0; i < steps; i++) {
         for (const other of loose) if (other !== hen) hen.meet(world, other);
-        hen.update(world, id === out);
+        hen.update(world, isOut);
       }
     }
-    world.dt = dt;
-    const chosen = this.hens.get(choice);
-    if (!round && chosen) this.ahead.inLobby(world, chosen);
+    Object.assign(world, { dt, guests, play });
+    if (!round) this.ahead.inLobby(world, [...party.out].flatMap((id) => this.hens.get(id) ?? []));
     this.scare(state.guests, world);
   }
 
@@ -209,21 +228,23 @@ export class Coop {
   }
 
   /** Maakt per beeld één kip, zodra hun veren berekend zijn. Zo hapert er niets. */
-  private hatch(choice: GameChoice, out: GameChoice | null, world: HenWorld): void {
+  private hatch(choice: GameChoice, world: HenWorld): void {
     if (this.hens.size === CHOICES.length) return;
+    const { party: { out } } = this;
     // Is ze er nog niet, dan staat haar deurtje wel alvast goed.
     for (const id of CHOICES) {
       const door = this.doors[id];
-      if (this.hens.has(id) || door.wants === (id === out)) continue;
-      door.wants = id === out;
+      if (this.hens.has(id) || door.wants === out.has(id)) continue;
+      door.wants = out.has(id);
       door.snap?.();
     }
     if (!allHens.every(({ isMade }) => isMade)) return;
     // Wie bij Start hoort, is er het eerst.
-    const next = [choice, ...CHOICES].find((id) => !this.hens.has(id))!;
+    const next = [choice, ...out, ...CHOICES].find((id) => !this.hens.has(id))!;
     const hen = new this.make[next](this.doors[next]);
     this.hens.set(next, hen);
-    hen.settle(world, next === out);
+    this.party.seat(hen);
+    hen.settle(world, out.has(next));
     const both = new THREE.Group().add(hen.rig.stand, hen.props);
     this.root.add(both);
     if (this.prepare) void this.prepare(both).then(() => this.drawable.add(hen));

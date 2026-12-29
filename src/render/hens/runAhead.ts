@@ -2,7 +2,7 @@ import { beforeCage, layout } from '../../maps/layout';
 import type { GameMap, RoundMap } from '../../maps/types';
 import type { RoundInfo } from '../../sim/modes';
 import type { GameHen } from './hen';
-import type { Spot } from '../../sim/walker';
+import { gapTo, type Spot } from '../../sim/walker';
 import { HEN_RADIUS, OUTSIDE, isFree, route } from './route';
 import type { HenWorld } from './world';
 
@@ -40,6 +40,8 @@ const SHOWS: Record<string, Show> = {
 const AJAR = 0.4;
 /** Zo lang blijft ze weg als het aftellen stopt. Wie te gast is, hoort soms iets later dan dat er een ronde begint. */
 const PATIENCE = 0.6;
+/** Bij een toernooi vertrekt er om de zoveel seconden één. */
+const QUEUE = 0.13;
 /** Bij de poort naast de schuur, achter in de lobbytuin. */
 const GATE: Spot = { x: 4.9, z: -4.55 };
 
@@ -54,18 +56,26 @@ export class RunAhead {
   private away: readonly Stretch[] | null = null;
   /** Zoveel seconden staat de deur open, of is het aftellen gestopt. */
   private clock = 0;
+  /** Zoveel seconden is het de laatste tel. */
+  private leaving = 0;
 
-  /** In de lobby. Roep dit aan na `update` van de kip, dan heeft ze de laatste tel ook gehoord. */
-  inLobby(w: HenWorld, hen: GameHen): void {
+  /** In de lobby, met de kippen die los zijn. Roep dit aan na hun `update`, dan hebben ze de laatste tel ook gehoord. */
+  inLobby(w: HenWorld, hens: readonly GameHen[]): void {
     this.last = this.hen = null;
-    if (hen.where !== 'weg') {
-      this.clock = 0;
-      if (w.count === 1 && hen.isLoose) hen.dash(hen.id === 'hide' ? route(hen.walker, beforeCage(layout.cages.hide, OUTSIDE), w.map) : route(hen.walker, GATE, w.map));
-      return;
+    const isLast = w.count === 1;
+    // Het aftellen is gestopt en er begint niets: dan komen ze terug.
+    this.clock = isLast ? 0 : this.clock + w.dt;
+    if (!isLast && this.clock > PATIENCE) for (const hen of hens) if (hen.where === 'weg') hen.comeBack(w);
+    this.leaving = isLast ? this.leaving + w.dt : 0;
+    if (!isLast) return;
+    // Bij een toernooi gaan ze in een sliert, met voorop wie het dichtst bij de poort staat.
+    const isAlone = hens.length === 1;
+    const waiting = hens.filter((hen) => hen.where !== 'weg' && hen.isLoose).sort((a, b) => gapTo(a.walker, GATE) - gapTo(b.walker, GATE));
+    const gone = hens.filter(({ where }) => where === 'weg').length;
+    for (const [i, hen] of waiting.entries()) {
+      if (this.leaving < (gone + i) * QUEUE) break;
+      hen.dash(route(hen.walker, isAlone && hen.id === 'hide' ? beforeCage(layout.cages.hide, OUTSIDE) : GATE, w.map));
     }
-    // Het aftellen is gestopt en er begint niets: dan komt ze terug.
-    this.clock = w.count === 1 ? 0 : this.clock + w.dt;
-    if (this.clock > PATIENCE) hen.comeBack(w);
   }
 
   /** In de tuin van een ronde. Geeft true terug zolang ze te zien is. */

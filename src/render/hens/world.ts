@@ -14,6 +14,8 @@ export interface HenGuest extends Spot {
   wet?: number;
   /** Heeft zich klaar gemeld bij Start. */
   ready: boolean;
+  /** Bij een toernooi zien de losse kippen elkaar ook als bezoek. Wie een kip tikt, laat haar zo schrikken. */
+  poke?(from: Spot): void;
 }
 
 /** Alles wat een kip in dit beeld van de tuin weet. */

@@ -31,6 +31,8 @@ interface Play {
   /** Welk spel er gekozen is. `other` is een kip die er niets mee te maken heeft. */
   choice(time: number, hen: GameChoice, other: GameChoice): GameChoice;
   guests?(time: number, hen: { x: number; z: number }): readonly Partial<HenGuest>[];
+  /** De spellen van het toernooi, als dat gekozen is. Zonder dit komt alleen de gouden kip naar buiten. */
+  games?(time: number): readonly GameMode[];
   count?(time: number): number | null;
   from(hen: GameChoice): Place;
   to(hen: GameChoice): Place;
@@ -50,6 +52,9 @@ const atSpot = { from: (): Place => [henSpot.x - 0.35, 0.62, henSpot.z + 1.55], 
 const front = { from: (id: GameChoice): Place => cage(id, 1.75, 0.62), to: (id: GameChoice): Place => cage(id, 0, 0.38), view: 40 };
 /** De hele rij, zoals je hem vanaf het kleed ziet. */
 const rug = { from: (): Place => [0.1, 0.95, 4.1], to: (): Place => [-0.4, 0.3, -1], view: 62 };
+
+/** De spellen van een toernooi. Met `--vraag "spellen=tag,race"` andere. */
+const chosenGames = (): readonly GameMode[] => (query.get('spellen') ?? 'impostor,petryk,ffa,tag,race').split(',').filter((id): id is GameMode => isGameMode(id as GameChoice));
 
 const PLAYS: Record<string, Play> = {
   /** In haar kooi. */
@@ -77,6 +82,11 @@ const PLAYS: Record<string, Play> = {
   /** Elke 0,7 seconde een ander spel. */
   wissel: { choice: (t, hen, other) => (Math.floor(t / 0.7) % 2 ? other : hen), ...rug },
   rij: { choice: (_, hen) => hen, ...rug },
+  /** Een toernooi: `toernooi` vanaf het kiezen, `toernooirij` met iedereen al los, dan het aftellen, en `toernooiuit` is een gewoon spel erna. */
+  toernooi: { choice: (t, hen, other) => (t < 0 ? other : hen), ...rug, games: chosenGames },
+  toernooilos: { choice: (_, hen) => hen, ...rug, games: chosenGames },
+  toernooitel: { choice: (_, hen) => hen, ...rug, games: chosenGames, count: (t) => (t < 0 ? null : t < 5 ? 5 - Math.floor(t) : null) },
+  toernooiuit: { choice: (t, hen, other) => (t < 0 ? hen : other), ...rug, games: chosenGames },
 };
 
 const query = new URLSearchParams(location.search);
@@ -143,7 +153,7 @@ function stateOf({ kip, stuk, ander }: Order, dt: number) {
   });
   const round = play.round ? playRound(kip, dt) : null;
   const guests = round ? round.poses.map((pose): HenGuest => ({ ...pose, ready: false })) : (standing ?? play.guests?.(time, hen?.walker ?? henSpot) ?? []).map((guest, id): HenGuest => ({ id, x: 0, y: 0, z: 3, yaw: 0, pecks: 0, ready: false, ...guest }));
-  return { play, hen, round, state: { choice: play.choice(time, kip, ander ?? (kip === 'tag' ? 'ffa' : 'tag')), ready: guests.filter(({ ready }) => ready).length, count: play.count?.(time) ?? null, round: round?.info ?? null, guests } };
+  return { play, hen, round, state: { choice: play.choice(time, kip, ander ?? (kip === 'tag' ? 'ffa' : 'tag')), games: play.games?.(time) ?? [], ready: guests.filter(({ ready }) => ready).length, count: play.count?.(time) ?? null, round: round?.info ?? null, guests } };
 }
 
 /** Eén stap verder. Alleen met `draws` komt er een beeld. */
@@ -242,7 +252,7 @@ const api = {
       job();
       return performance.now() - from;
     };
-    const { state } = stateOf(order, DT);
+    let { state } = stateOf(order, DT);
     const move = (choice: GameChoice) => {
       const all = Array.from({ length: 600 }, () => timed(() => view.updateCoop({ ...state, choice }, ears, DT)));
       const total = all.reduce((sum, ms) => sum + ms, 0) / all.length;
@@ -268,6 +278,15 @@ const api = {
     };
     draw('zonder kippen', false);
     draw('met kippen', true);
+    if (kip === 'tournament') {
+      // Het langste toernooi: zes kippen die rondrennen.
+      state = { ...state, games: chosenGames() };
+      lines.push(`bewegen, toernooi: ${move(kip)}`);
+      draw('toernooi, iedereen rent rond', true);
+      state = { ...state, games: [] };
+      move(kip);
+      draw('en weer rustig', true);
+    }
     renderer.info.autoReset = true;
     allHens.forEach((shapes, i) => {
       const again = new Gradual(shapes['make'] as () => Steps<unknown>);

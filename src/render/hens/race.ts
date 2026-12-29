@@ -83,6 +83,11 @@ export class RaceHen extends GameHen {
     this.props.add(this.plank.root, this.turf.mesh);
   }
 
+  override seat(spot: Stance): void {
+    super.seat(spot);
+    this.planner.start = behind(spot);
+  }
+
   // --- Rijden ---
 
   private players({ guests }: HenWorld): Block[] {
@@ -90,8 +95,10 @@ export class RaceHen extends GameHen {
   }
 
   private blocks(w: HenWorld): Block[] {
-    // Heeft ze lang genoeg gewacht, dan let ze alleen nog op de andere kippen.
-    return [...(this.pushes ? [] : this.players(w)), ...w.others.map(({ x, z }) => ({ x, z, r: PERSON }))];
+    // Heeft ze lang genoeg gewacht, dan let ze alleen nog op de andere kippen. Bij een toernooi zijn dat er zoveel dat ze ook voor
+    // hen niet eindeloos blijft staan, en bij het aftellen helemaal niet.
+    if (this.isExtra && w.count !== null) return [];
+    return [...(this.pushes ? [] : this.players(w)), ...(this.pushes && this.isExtra ? [] : w.others.map(({ x, z }) => ({ x, z, r: PERSON })))];
   }
 
   /** Is haar geduld op? */
@@ -383,6 +390,11 @@ export class RaceHen extends GameHen {
     if (w.calm || this.where !== 'kooi') return;
     this.rig.kick('lift', 0.6 * strength);
     this.ride.heave.speed += 0.25 * strength;
+  }
+
+  protected override hush(...what: Parameters<GameHen['hush']>): void {
+    super.hush(...what);
+    this.wish = 0;
   }
 
   /** Kijken doet ze vanuit haar stoel: de auto blijft staan. */

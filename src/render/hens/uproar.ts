@@ -280,8 +280,8 @@ export class Uproar {
     if (wild) this.due.push({ id, left: AGAIN * (0.75 + 0.75 * Math.random()), strength: 0.7 + 0.3 * Math.random(), guest });
     if (!hen || (this.mood !== 'rustig' && !wild)) return;
     if (hen.where !== 'kooi') {
-      // Haar kooi is leeg. Pas als iedereen gilt, roept ze vanaf Start mee.
-      if (!wild || hen.where !== 'start') return;
+      // Haar kooi is leeg. Pas als iedereen gilt, roept ze vanaf Start mee, en bij een toernooi ook als ze rondrent.
+      if (!wild || (hen.where !== 'start' && !hen.isExtra)) return;
       hen.rig.kick('nod', 4);
       return ears.play(`gil-${id}`, this.beakOf(hen), strength * 0.8);
     }

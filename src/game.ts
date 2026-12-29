@@ -883,7 +883,7 @@ export class Game {
     const ready = new Set(lobby.players.filter((player) => player.ready).map(({ id }) => id));
     const { hens } = this.sounds;
     this.view.updateCoop({
-      choice: choiceOf(lobby), ready: ready.size, count: lobby.phase === 'countdown' ? lobby.countdown : null, round,
+      choice: choiceOf(lobby), games: lobby.tournament ?? [], ready: ready.size, count: lobby.phase === 'countdown' ? lobby.countdown : null, round,
       guests: poses.map(({ id, x, y, z, yaw, speed, pecks, wet }) => ({ id, x, y, z, yaw, speed, pecks, wet, ready: ready.has(id) })),
     }, {
       play: (sound, at, strength, later) => hens.play(sound, heardFrom(ear, at), strength, later),

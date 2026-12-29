@@ -59,12 +59,13 @@ export class CoopTest {
   readonly sounds: { time: number; sound: HenSound }[] = [];
   map: GameMap = garden;
   time = 0;
+  calm = false;
   state: CoopState;
 
   constructor(choice: GameChoice, state: Partial<CoopState> = {}) {
     vi.stubGlobal('document', { createElement: () => fakeCanvas() });
     for (const shapes of allHens) while (!shapes.advance());
-    this.state = { choice, ready: 0, count: null, round: null, guests: [], ...state };
+    this.state = { choice, games: [], ready: 0, count: null, round: null, guests: [], ...state };
     this.coop = new Coop(this.doors);
   }
 
@@ -76,7 +77,7 @@ export class CoopTest {
   step(dt = 1 / 60): void {
     this.time += dt;
     for (const door of Object.values(this.doors)) door.update(dt);
-    this.coop.update(this.state, { map: this.map, dt, calm: false, camera: { x: 0.4, y: 0.8, z: 4.9 }, sees: () => true }, {
+    this.coop.update(this.state, { map: this.map, dt, calm: this.calm, camera: { x: 0.4, y: 0.8, z: 4.9 }, sees: () => true }, {
       play: (sound) => this.sounds.push({ time: this.time, sound }), motor: () => {},
     });
   }

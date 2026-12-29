@@ -213,9 +213,9 @@ export class Planner {
   private readonly cage: CageSpot = layout.cages.race;
   /** Per tuin: de voorwerpen zonder haar eigen kooi, en per vierkante centimeter hoeveel ruimte de auto daar tekortkomt. */
   private readonly known = new WeakMap<GameMap, { rest: GameMap; short: Map<number, number> }>();
-  /** Zo staat de achteras in de kooi, en bij Start. */
+  /** Zo staat de achteras in de kooi, en op haar plek op het gras. */
   readonly home: Stance;
-  readonly start: Stance;
+  start: Stance;
 
   constructor() {
     this.home = this.lane(-0.02);

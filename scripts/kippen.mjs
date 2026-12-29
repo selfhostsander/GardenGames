@@ -4,7 +4,8 @@
 //   npm run kippen -- race:heen --begin 1 --stap 0.05 --aantal 16 --kolommen 4
 //   npm run kippen -- race:start --uit /tmp/kip --breed 600 --maat 960x640 --beeld laag --vraag "van=0,1,3&naar=0,0,0&hoek=40"
 // De stukken staan in src/preview/hens.ts: kooi, deur, heen, start, startwijd, boven, langs, terug, thuis, schrik, klaar, tellen, wissel, rij,
-// weg (de laatste tellen voor een spel) en ronde (het begin van een ronde; met --vraag "spel=tag" in de tuin van een ander spel).
+// weg (de laatste tellen voor een spel), ronde (het begin van een ronde; met --vraag "spel=tag" in de tuin van een ander spel) en
+// tournament:toernooi, :toernooilos, :toernooitel en :toernooiuit (met --vraag "spellen=tag,race" andere spellen).
 //   npm run kippen -- race:heen --vraag "spelers=slot;0.5,1.2"   met spelers die stilstaan: bij haar slotje, en op x 0,5 en z 1,2
 //   npm run kippen -- tag:heen:ffa                  tag gaat naar buiten terwijl ffa naar huis loopt
 //   npm run kippen -- impostor:meten --beeld laag    wat de kippen kosten: rekentijd, tekenopdrachten, driehoeken en laadtijd

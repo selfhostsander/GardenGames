@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { beforeCage, layout } from '../../maps/layout';
+import type { GameChoice } from '../../sim/modes';
 import { wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth, type V3 } from '../animals/flesh';
 import { GameHen } from './hen';
 import { gapTo, headingTo, type Spot } from '../../sim/walker';
-import { isClear } from './route';
-import { Cape, Crown, Cup, Flakes } from './tournamentGear';
+import { route } from './route';
+import { Cape, Crate, Crown, Cup, Flakes } from './tournamentGear';
 import type { CageDoor, HenGuest, HenWorld } from './world';
 
 /** Dezelfde feestkleuren als op het podium. */
@@ -14,11 +16,14 @@ const CUP: { shut: V3; open: V3 } = { shut: [-0.014, -0.004, -0.03], open: [-0.0
 /** Zo houdt ze de beker voor zich. */
 const GRIP = { open: 0.75, flap: -0.12, reach: 1.45 } as const;
 
-type Act = 'zwaai' | 'buig' | 'beker' | 'poets' | 'ronde' | 'confetti' | 'kroon' | 'kijk';
-/** Zo lang duurt elk ding. De ronde stopt vanzelf. */
-const LASTS: Record<Act, number> = { zwaai: 3.2, buig: 2.7, beker: 3, poets: 5.6, ronde: 30, confetti: 2.3, kroon: 1.5, kijk: 3 };
-/** Haar programma bij Start. Tussendoor staat ze gewoon voornaam te zijn. */
-const SHOW: readonly Act[] = ['zwaai', 'kijk', 'beker', 'ronde', 'buig', 'kijk', 'confetti', 'poets', 'kijk'];
+type Act = 'zwaai' | 'buig' | 'beker' | 'poets' | 'confetti' | 'kroon';
+/** Zo lang duurt elk ding. */
+const LASTS: Record<Act, number> = { zwaai: 3.2, buig: 2.7, beker: 3, poets: 5.6, confetti: 2.3, kroon: 1.5 };
+/** Haar programma op het kistje bij Start. Tussendoor staat ze met de beker in de lucht, zodat je van ver ziet wat er gekozen is. */
+const SHOW: readonly Act[] = ['confetti', 'beker', 'zwaai', 'confetti', 'buig', 'beker'];
+
+/** Zo hard rent ze langs de rij, zo ver voor een kooi staat ze stil, en zo lang duurt een tik tegen het slotje. */
+const ROUNDS = { pace: 3.3, away: 0.74, taps: 0.3, hit: 0.15 } as const;
 
 /** Gaat vlot op, blijft, en gaat rustig weer weg. */
 const swell = (t: number, whole: number, rise = 0.35, fall = 0.45) => smooth(0, rise, t) * smooth(whole, whole - fall, t);
@@ -38,14 +43,55 @@ export class TournamentHen extends GameHen {
   /** Hoe hoog de beker nog is van de laatste tel. */
   private toast = 0;
   private readonly from = new THREE.Vector3();
+  private readonly crate = new Crate();
+  /** Kooien die ze nog open moet tikken, van links naar rechts, en wat er dan gebeurt. */
+  private todo: readonly GameChoice[] = [];
+  private opens: (id: GameChoice) => void = () => {};
+  /** Met welk slotje ze bezig is en hoelang nog, en of ze een nieuwe weg moet zoeken. */
+  private taps: { id: GameChoice; left: number } | null = null;
+  private strays = false;
 
   constructor(door: CageDoor) {
     super('tournament', 'gold', door);
     this.crown = new Crown(this.rig);
     this.cape = new Cape(this.rig);
     this.cup = new Cup(this.rig, 'L');
-    this.confetti = new Flakes({ count: 110, colors: PARTY, size: [0.018, 0.026], falls: 0.44, sways: 0.42, lasts: 6.5 }, this.random);
-    this.props.add(this.cape.mesh, this.confetti.mesh);
+    this.confetti = new Flakes({ count: 170, colors: PARTY, size: [0.026, 0.038], falls: 0.44, sways: 0.42, lasts: 6.5 }, this.random);
+    this.props.add(this.cape.mesh, this.confetti.mesh, this.crate.mesh);
+  }
+
+  // --- Langs de kooien ---
+
+  /** Laat haar eerst deze kooien opentikken, in deze volgorde. Mag elk beeld opnieuw: ze gaat gewoon door als er niets verandert. */
+  makeRounds(todo: readonly GameChoice[], opens: (id: GameChoice) => void): void {
+    this.opens = opens;
+    if (todo[0] !== this.todo[0]) this.strays = true;
+    this.todo = todo;
+    if (todo.length > 0 && this.where === 'start') this.become('heen');
+  }
+
+  /** Rent naar de volgende kooi en tikt met haar beker het slotje open. */
+  private openNext(w: HenWorld): void {
+    const { walker, rig: { pose } } = this;
+    if (!this.taps) {
+      const id = this.todo[0]!;
+      const at = beforeCage(layout.cages[id], ROUNDS.away);
+      if (this.strays || this.path.length === 0) this.path = route(walker, at, w.map);
+      this.strays = false;
+      if (gapTo(walker, at) > 0.16) return void super.travel(w, this.path, ROUNDS.pace);
+      this.taps = { id, left: ROUNDS.taps };
+    }
+    const { taps } = this;
+    const before = taps.left;
+    taps.left -= w.dt;
+    if (taps.left <= 0) this.taps = null;
+    walker.face(layout.cages[taps.id].turn, w.dt);
+    const down = taps.left < ROUNDS.hit ? 1 : 0;
+    Object.assign(pose, { open: 0.95, flapL: 1.1 - 0.75 * down, reachL: 0.2 + 1.2 * down, bow: -0.1 + 0.3 * down, ahead: 0.05 * down, nod: 0.1 * down, look: 0 });
+    if (before < ROUNDS.hit || taps.left >= ROUNDS.hit) return;
+    this.cup.gleam();
+    this.say(w, 'beker', 1);
+    this.opens(taps.id);
   }
 
   private begin(act: Act): void {
@@ -56,7 +102,7 @@ export class TournamentHen extends GameHen {
     this.act = null;
     this.host = null;
     // In de kooi heeft ze alle tijd: daar zit meer rust tussen.
-    this.rest = this.where === 'kooi' ? 5 + this.random() * 6 : 1.1 + this.random() * 1.6;
+    this.rest = this.where === 'kooi' ? 5 + this.random() * 6 : 1.4 + this.random() * 1.6;
   }
 
   // --- Bij Start ---
@@ -64,8 +110,10 @@ export class TournamentHen extends GameHen {
   protected override atStart(w: HenWorld): void {
     if (this.airborne) return void this.walker.stop(w.dt);
     if (this.act) return this.perform(w);
-    if (!this.settled(w)) return this.proud(w);
+    const stands = this.settled(w);
     this.proud(w);
+    if (!stands) return;
+    this.raise(w);
     const guest = this.nearest(w, 3);
     if (guest) this.gaze(guest.x, guest.y + 0.3, guest.z);
     else this.rig.pose.look = Math.sin(w.time * 0.6) * 0.45;
@@ -74,28 +122,14 @@ export class TournamentHen extends GameHen {
     if (this.crown.isCrooked) return this.begin('kroon');
     const act = SHOW[this.turns++ % SHOW.length]!;
     if (act === 'confetti' && w.calm) return;
-    if (act === 'ronde') {
-      const round = this.round(w);
-      if (!round) return;
-      this.path = round;
-    }
     this.host = this.nearest(w, 5);
     this.begin(act);
   }
 
-  /** Een rondje over het gras voor haar, en weer terug. Null als er iets of iemand in de weg staat. */
-  private round(w: HenWorld): Spot[] | null {
-    const { x, z, yaw } = this.spot;
-    const size = 0.46;
-    const [front, right] = [{ x: -Math.sin(yaw), z: -Math.cos(yaw) }, { x: Math.cos(yaw), z: -Math.sin(yaw) }];
-    // Rechtsom, het open gras op: links van haar staat de voerbak.
-    const path = Array.from({ length: 12 }, (_, i) => {
-      const turn = ((i + 1) / 12) * Math.PI * 2;
-      const [ahead, aside] = [Math.sin(turn) * size, (1 - Math.cos(turn)) * size];
-      return { x: x + front.x * ahead + right.x * aside, z: z + front.z * ahead + right.z * aside };
-    });
-    const free = path.every((spot, i) => isClear(i ? path[i - 1]! : this.walker, spot, w.map) && [...w.guests, ...w.others].every((other) => gapTo(other, spot) > 0.38));
-    return free ? path : null;
+  /** De beker in de lucht, en af en toe pompt ze ermee. */
+  private raise(w: HenWorld): void {
+    const pump = w.calm ? 0 : Math.max(0, Math.sin(w.time * 1.4)) ** 3 * Math.sin(w.time * 15) * 0.13;
+    Object.assign(this.rig.pose, { open: 0.95, flapL: 1.08 + pump, reachL: 0.25, flapR: -0.05, reachR: 0.3, lean: -0.06, lift: 0.008 + pump * 0.05 });
   }
 
   /** Borst vooruit, kin omhoog. */
@@ -117,14 +151,12 @@ export class TournamentHen extends GameHen {
     const at = (moment: number) => before < moment && t >= moment;
     const { pose } = rig;
     this.proud(w);
-    if (act !== 'ronde') {
-      // Naar wie ze het doet, maar nooit zo ver dat ze met haar rug naar de rest staat.
-      const base = this.where === 'kooi' ? this.inside.yaw : this.spot.yaw;
-      const off = this.host ? clamp(wrapAngle(headingTo(walker, this.host) - base), -0.9, 0.9) : 0;
-      walker.face(base + off * (this.where === 'kooi' ? 0.4 : 1), w.dt);
-      if (this.host) this.gaze(this.host.x, this.host.y + 0.3, this.host.z);
-      else pose.look = 0;
-    }
+    // Naar wie ze het doet, maar nooit zo ver dat ze met haar rug naar de rest staat.
+    const base = this.where === 'kooi' ? this.inside.yaw : this.spot.yaw;
+    const off = this.host ? clamp(wrapAngle(headingTo(walker, this.host) - base), -0.9, 0.9) : 0;
+    walker.face(base + off * (this.where === 'kooi' ? 0.4 : 1), w.dt);
+    if (this.host) this.gaze(this.host.x, this.host.y + 0.3, this.host.z);
+    else pose.look = 0;
     switch (act) {
       case 'zwaai': {
         // De koninklijke zwaai: de vleugel hoog, en dan alleen een beetje uit de pols.
@@ -170,15 +202,12 @@ export class TournamentHen extends GameHen {
         if (at(4.5)) { cup.gleam(); this.say(w, 'beker', 0.8); }
         break;
       }
-      case 'ronde':
-        if (this.travel(w, this.path, 0.46)) this.end();
-        return;
       case 'confetti': {
         // Uithalen naar beneden, en dan met een zwaai omhoog.
         const back = swell(t, 0.62, 0.3, 0.16);
         const up = smooth(0.5, 0.66, t) * smooth(whole, whole - 0.7, t);
         Object.assign(pose, { open: Math.max(back, up) * 0.95, flapR: -0.45 * back + 1.15 * up, reachR: -0.2 * back + 0.35 * up, flapL: 0.1 * up, reachL: 1.1 * Math.max(back, up), lift: -0.022 * back + 0.014 * up, bow: 0.16 * back - 0.14 * up, nod: 0.1 * back - 0.45 * up });
-        if (at(0.58)) this.party(w, 40);
+        if (at(0.58)) this.party(w, 60);
         break;
       }
       case 'kroon': {
@@ -186,11 +215,6 @@ export class TournamentHen extends GameHen {
         const on = swell(t, whole, 0.4, 0.4);
         Object.assign(pose, { open: 0.95 * on, flapR: 1.3 * on, reachR: 0.62 * on, flapL: -0.1 * on, reachL: 1.1 * on, cock: 0.42 * on * smooth(1, 0.7, t), nod: 0.06 * on, look: 0 });
         if (at(0.75)) { this.crown.straighten(); this.say(w, 'tok', 0.5); }
-        break;
-      }
-      case 'kijk': {
-        // Rustig de tuin overzien.
-        if (!this.host) pose.look = Math.sin((t / whole) * Math.PI * 2) * 0.7;
         break;
       }
     }
@@ -203,7 +227,7 @@ export class TournamentHen extends GameHen {
     const { rig, walker } = this;
     const right = { x: Math.cos(walker.yaw), z: -Math.sin(walker.yaw) };
     this.from.set(walker.x + right.x * 0.16, rig.floor + rig.air + 0.44, walker.z + right.z * 0.16);
-    this.confetti.toss(w.simple ? Math.ceil(count / 2) : count, this.from, [-right.x * 0.5 - Math.sin(walker.yaw) * 0.5, 3.1, -right.z * 0.5 - Math.cos(walker.yaw) * 0.5], 1.25);
+    this.confetti.toss(count, this.from, [-right.x * 0.5 - Math.sin(walker.yaw) * 0.5, 3.1, -right.z * 0.5 - Math.cos(walker.yaw) * 0.5], 1.25);
     this.say(w, 'confetti');
   }
 
@@ -228,15 +252,26 @@ export class TournamentHen extends GameHen {
   protected override travel(w: HenWorld, path: Spot[], pace: number): boolean {
     this.proud(w);
     // Door het deurtje bukt ze, anders stoot ze haar kroon.
-    if (this.inLane) Object.assign(this.rig.pose, { nod: 0.42, bow: 0.12, lift: -0.012, look: 0 });
-    return super.travel(w, path, pace);
+    if (this.inLane && this.where !== 'start') Object.assign(this.rig.pose, { nod: 0.42, bow: 0.12, lift: -0.012, look: 0 });
+    if (this.where !== 'heen' || this.inLane) return super.travel(w, path, pace);
+    if (this.todo.length > 0 || this.taps) {
+      this.openNext(w);
+      return false;
+    }
+    if (this.strays) this.path = route(this.walker, this.spot, w.map);
+    this.strays = false;
+    return super.travel(w, this.path, pace);
   }
 
   protected override become(where: typeof this.where): void {
     super.become(where);
     this.act = null;
     this.host = null;
-    this.rest = where === 'kooi' ? 3.5 : 0.6;
+    this.taps = null;
+    this.strays = this.todo.length > 0;
+    this.rest = where === 'kooi' ? 3.5 : 0.3;
+    // Eenmaal op het kistje begint ze met confetti.
+    if (where === 'start') this.turns = 0;
   }
 
   // --- Kleine dingen ---
@@ -280,13 +315,19 @@ export class TournamentHen extends GameHen {
   // --- Elk beeld ---
 
   override settle(w: HenWorld, chosen: boolean): void {
-    Object.assign(this, { act: null, host: null, toast: 0, rest: 1 + this.random() });
+    Object.assign(this, { act: null, host: null, toast: 0, rest: 1 + this.random(), todo: [], taps: null, strays: false });
+    this.crate.settle(chosen);
     this.confetti.clear();
     this.crown.settle();
     this.cup.settle();
     this.cape.settle();
     super.settle(w, chosen);
     this.drape(w);
+  }
+
+  /** Het kistje telt mee als grond, dus ze wipt er vanzelf op en af. */
+  protected override floorAt(w: HenWorld, at: Spot): number {
+    return super.floorAt(w, at) + this.crate.topAt(at);
   }
 
   protected override place(w: HenWorld): void {
@@ -303,6 +344,10 @@ export class TournamentHen extends GameHen {
 
   protected override always(w: HenWorld): void {
     if (this.act !== 'poets') this.cup.tilt.side *= Math.exp(-w.dt * 8);
+    // Het kistje staat er pas als ze eraan komt, en verdwijnt als ze er weer af is.
+    const near = gapTo(this.walker, layout.henSpot);
+    const isHere = this.where === 'start' || (this.where === 'heen' && this.todo.length === 0);
+    this.crate.update(w, isHere ? near < 1.6 : this.where !== 'kooi' && near < 0.5);
     this.crown.update(w.dt);
     this.confetti.update(w);
   }

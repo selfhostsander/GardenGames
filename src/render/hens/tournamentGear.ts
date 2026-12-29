@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { CAGE } from '../../maps/layout';
+import { CAGE, layout } from '../../maps/layout';
 import { GRAVITY } from '../../sim/pigeon';
 import { clamp, lerp, type V3 } from '../animals/flesh';
 import { lathe } from '../joinery';
+import { slab } from '../metric';
 import { PALETTE } from '../palette';
 import { quality } from '../quality';
 import { merge } from '../shapes';
@@ -10,6 +11,7 @@ import { finish, plain, together } from '../surface';
 import { pooled } from './pool';
 import type { HenRig } from './rig';
 import type { HenWorld } from './world';
+import type { Spot } from '../../sim/walker';
 
 interface Flake {
   at: THREE.Vector3;
@@ -241,6 +243,7 @@ export class Cup {
     this.star = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(points)), new THREE.MeshBasicMaterial({ color: '#fffbe6', side: THREE.DoubleSide, depthWrite: false, transparent: true }));
     this.star.visible = false;
     this.root.add(this.star);
+    this.root.name = 'beker';
     rig.hold(side, this.root);
     this.root.rotation.order = 'YXZ';
   }
@@ -564,4 +567,54 @@ function fur(): THREE.Mesh {
     [merge(...flecks), plain('#2a2422', 0.95)],
     [new THREE.SphereGeometry(0.0095, 14, 10).scale(1, 1, 0.55).translate(...([0, 0.296, -0.1865] as const)), plain(GOLD, 0.24, 0.75)],
   ], false);
+}
+
+/** Het kistje waar ze op staat: breed, diep en hoog. */
+export const CRATE = { width: 0.46, depth: 0.4, height: 0.17 } as const;
+
+/** Een houten kistje naast Start, met een gouden ster op de voorkant. Alleen beeld: spelers lopen erdoorheen, net als door de kip. */
+export class Crate {
+  readonly mesh: THREE.Mesh;
+  /** Van 0 (weg) tot 1. */
+  private up = 0;
+
+  constructor() {
+    const { width: w, depth: d, height: h } = CRATE;
+    const rail = (h - 0.024) / 3;
+    const slats = [0, 1, 2].flatMap((i) => [-1, 1].map((side) => slab(w, rail - 0.008, 0.014, 'long', 0.002).translate(0, rail * (i + 0.5), side * (d / 2 - 0.007))));
+    const ends = [0, 1, 2].flatMap((i) => [-1, 1].map((side) => slab(0.014, rail - 0.008, d - 0.03, 'long', 0.002).translate(side * (w / 2 - 0.007), rail * (i + 0.5), 0)));
+    const lid = Array.from({ length: 4 }, (_, i) => slab(w + 0.024, 0.024, (d + 0.02) / 4 - 0.004, 'long', 0.003).translate(0, h - 0.012, (i - 1.5) * ((d + 0.02) / 4)));
+    const points = Array.from({ length: 10 }, (_, i) => new THREE.Vector2(Math.sin((i * Math.PI) / 5), Math.cos((i * Math.PI) / 5)).multiplyScalar(i % 2 ? 0.027 : 0.062));
+    const star = new THREE.ExtrudeGeometry(new THREE.Shape(points), { depth: 0.006, bevelEnabled: false }).translate(0, 0.072, d / 2);
+    this.mesh = pooled([[merge(...slats, ...ends), plain(PALETTE.burgundy, 0.7)], [merge(...lid), plain('#b98f57', 0.8)], [star, plain(GOLD, 0.35, 0.5)]]);
+    this.mesh.name = 'kistje';
+    const { x, z, yaw } = layout.henSpot;
+    this.mesh.position.set(x, 0, z);
+    this.mesh.rotation.y = yaw + Math.PI;
+    this.settle(false);
+  }
+
+  /** Hoogte van het kistje op deze plek: nul ernaast. */
+  topAt({ x, z }: Spot): number {
+    const { x: cx, z: cz, yaw } = layout.henSpot;
+    const [right, front] = [(x - cx) * Math.cos(yaw) - (z - cz) * Math.sin(yaw), (x - cx) * Math.sin(yaw) + (z - cz) * Math.cos(yaw)];
+    return Math.abs(right) < CRATE.width / 2 && Math.abs(front) < CRATE.depth / 2 ? CRATE.height * this.up : 0;
+  }
+
+  settle(stands: boolean): void {
+    this.up = Number(stands);
+    this.show();
+  }
+
+  update(w: HenWorld, wants: boolean): void {
+    if (w.dt > 0) this.mesh.position.y = w.map.terrain(this.mesh.position.x, this.mesh.position.z);
+    this.up = clamp(this.up + (wants ? w.dt : -w.dt) / 0.25);
+    this.show();
+  }
+
+  private show(): void {
+    this.mesh.visible = this.up > 0.01;
+    // Hij schiet een klein beetje door.
+    this.mesh.scale.y = Math.max(0.01, this.up + Math.sin(this.up * Math.PI) * 0.18);
+  }
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Mesh, Vector3 } from 'three';
+import { Vector3, type Mesh } from 'three';
 import { garden, layout } from '../src/maps/garden';
 import { CAGE } from '../src/maps/layout';
 import type { GameHen } from '../src/render/hens/hen';
@@ -9,6 +9,7 @@ import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
 import { isOver } from '../src/sim/shape';
 import { GRAVITY, wrapAngle } from '../src/sim/pigeon';
+import { CRATE } from '../src/render/hens/tournamentGear';
 import { seededRandom } from '../src/render/textures';
 import { HenTest } from './henWorld';
 
@@ -332,19 +333,21 @@ describe('de toernooikip', () => {
     let [seen, gone] = [0, 0];
     test.run(90, () => (flakes.visible ? seen++ : gone++));
     expect(seen * DT).toBeGreaterThan(4);
-    expect(gone).toBeGreaterThan(seen);
+    expect(gone).toBeGreaterThan(5 / DT);
     const calm = new HenTest('tournament', true, { calm: true }).run(60);
     expect(calm.sounds.some(({ sound }) => sound === 'confetti')).toBe(false);
   });
 
-  it('loopt haar ronde alleen als er plaats is', () => {
-    const farthest = (guests: HenGuest[]) => {
-      let far = 0;
-      new HenTest('tournament', true, { guests }).run(30, ({ walker }) => (far = Math.max(far, Math.hypot(walker.x - layout.henSpot.x, walker.z - layout.henSpot.z))));
-      return far;
-    };
-    expect(farthest([])).toBeGreaterThan(0.7);
-    expect(farthest([guest(-0.25, 0.5)])).toBeLessThan(0.2);
+  it('blijft bij Start op haar kistje, met de beker in de lucht', () => {
+    const test = new HenTest('tournament', true).run(1);
+    const cup = test.hen.rig.stand.getObjectByName('beker')!;
+    let high = 0;
+    test.run(40, ({ walker, rig }) => {
+      expect(Math.hypot(walker.x - layout.henSpot.x, walker.z - layout.henSpot.z)).toBeLessThan(0.12);
+      expect(rig.floor).toBeCloseTo(CRATE.height, 1);
+      if (cup.getWorldPosition(new Vector3()).y > rig.floor + 0.42) high++;
+    });
+    expect(high * DT).toBeGreaterThan(20);
   });
 
   it('proost precies één keer per seconde bij het aftellen', () => {

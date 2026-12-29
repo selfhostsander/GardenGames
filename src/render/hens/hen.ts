@@ -33,6 +33,12 @@ const CAREFUL = 1.4;
 const CHEER = 1.5;
 const FRIGHT = 0.9;
 
+/** Hoe ze naar huis gaat: gewoon, afdruipend omdat haar spel niet meer meedoet, of hollend. En hoeveel harder of zachter dat is. */
+const HOMEWARD = { gewoon: 1, sluipt: 0.6, holt: 1.3 } as const;
+
+/** In de drukte van een toernooi: na zoveel seconden vaststaan springt ze gewoon over iedereen heen, en zolang blijft ze dat doen. */
+const VAULT = { stuck: 0.9, lasts: 1.3, near: 0.46, speed: 2.8 } as const;
+
 /** Het bakje met voer in de kooi, gezien vanuit het midden: naar rechts en naar voren. */
 export const DISH = { right: 0.2, front: 0.22, radius: 0.085, height: 0.05 } as const;
 
@@ -58,8 +64,19 @@ export class GameHen {
   protected readonly outside: Spot;
   /** Het voer in haar kooi. */
   protected readonly dish: Spot;
-  /** Hier hoort ze bij Start. */
-  protected readonly spot: Spot & { yaw: number } = layout.henSpot;
+  /** Hier hoort ze als ze los is: naast Start, en bij een toernooi ergens op het gras. Verander hem met `seat`. */
+  spot: Spot & { yaw: number } = layout.henSpot;
+  /** Ze rent rond bij een toernooi. Kakelen en aftellen laat ze dan over aan de kip naast Start. Zie `Party`. */
+  isExtra = false;
+  /** Zo hard gaat ze naar haar plek, als dat niet haar gewone tempo is, en hoe hard wie er vlak voor haar rent. */
+  private stride: number | null = null;
+  private tailing = Infinity;
+  private homeward: keyof typeof HOMEWARD = 'gewoon';
+  /** De opstopping voor de kooien: hier staat ze te dringen, tot `Party` haar met `letIn` doorlaat. */
+  private crush: Spot | null = null;
+  /** Waar ze voor het laatst echt opschoot en hoelang dat geleden is, en hoelang ze nog over iedereen heen springt. */
+  private stall = { x: 0, z: 0, lasts: 0 };
+  private leaps = 0;
   protected path: Spot[] = [];
   /** Hoogte in de wereld en hoe snel ze stijgt. */
   protected y = 0;
@@ -278,7 +295,7 @@ export class GameHen {
     this.where = chosen ? 'start' : 'kooi';
     this.clock = chosen ? 0 : 10 + this.random() * 5;
     this.walker.put(chosen ? this.spot : this.inside);
-    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, isAbroad: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, meets: 0, calmness: 2.5, seenReady: w.ready, seenCount: w.count });
+    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, isAbroad: false, airborne: false, cheering: 0, fright: 0, dodge: null, leaps: 0, stride: null, crush: null, homeward: 'gewoon', holds: 0, meets: 0, calmness: 2.5, seenReady: w.ready, seenCount: w.count });
     this.y = this.floorAt(w, this.walker);
     this.door.wants = chosen;
     this.door.snap?.();
@@ -299,6 +316,50 @@ export class GameHen {
     const away = headingTo(from, this.walker);
     const goal = [0, 0.8, -0.8, 1.6, -1.6].map((turn) => ({ x: this.walker.x - Math.sin(away + turn) * 0.55, z: this.walker.z - Math.cos(away + turn) * 0.55 })).find((spot) => isClear(this.walker, spot, w.map));
     this.path = goal ? [goal] : [];
+  }
+
+  /** Hier hoort ze vanaf nu. Ze loopt er pas heen als ze toch al onderweg gaat, of met `sendTo`. */
+  seat(spot: Spot & { yaw: number }): void {
+    this.spot = spot;
+  }
+
+  /** Stuurt haar over het gras naar een andere plek, en eventueel eerst langs deze punten. */
+  sendTo(w: HenWorld, spot: Spot & { yaw: number }, by: readonly Spot[] = [], stride: number | null = null): void {
+    this.seat(spot);
+    if (this.where !== 'start' && this.where !== 'heen') return;
+    const isIn = this.inLane;
+    const stops = [isIn ? this.outside : this.walker, ...by, spot];
+    this.become('heen');
+    this.path = [...(isIn ? [{ ...this.outside }] : []), ...stops.slice(1).flatMap((to, i) => route(stops[i]!, to, w.map))];
+    this.stride = stride;
+  }
+
+  /** Naar huis. Met `crush` wil iedereen tegelijk naar binnen: dan staat ze eerst op die plek te dringen, tot `letIn`. */
+  leave(w: HenWorld, how: keyof typeof HOMEWARD = 'gewoon', crush: Spot | null = null): void {
+    const { inLane } = this;
+    this.path = inLane ? [{ ...this.inside }] : this.wayHome(w);
+    this.door.wants = true;
+    this.become('terug');
+    this.homeward = how;
+    if (!crush || inLane) return;
+    this.crush = crush;
+    this.path = [];
+  }
+
+  /** Staat ze te dringen? Dan kan ze er nu door. */
+  letIn(w: HenWorld): void {
+    if (!this.crush) return;
+    this.crush = null;
+    this.path = this.wayHome(w);
+  }
+
+  /** Is ze op tijd bij de opstopping, of doet ze er niet aan mee? */
+  get isPushing(): boolean {
+    return !this.crush || gapTo(this.walker, this.crush) < 0.2;
+  }
+
+  private wayHome(w: HenWorld): Spot[] {
+    return [...route(this.walker, this.outside, w.map), { ...this.outside }, { ...this.inside }];
   }
 
   /** Rent langs deze punten weg, omdat het spel begint. */
@@ -359,10 +420,16 @@ export class GameHen {
     const { walker: me, path } = this;
     if (this.dodge && path[0] !== this.dodge) this.dodge = null;
     const goal = path[this.dodge ? 1 : 0];
-    if (this.id === 'race' || !goal || (this.where !== 'heen' && this.where !== 'terug')) return;
+    if (this.leaps > 0) return this.leapOver(w, other);
+    // In de opstopping staan ze juist tegen elkaar aan.
+    if (this.crush && gapTo(me, this.crush) < 0.7) return;
+    if (this.id === 'race' || !goal || (this.where !== 'heen' && this.where !== 'terug' && !(this.isExtra && this.where === 'start'))) return;
     // Alles telt vanaf de kant waar ze heen wil en niet vanaf haar neus, anders draait ze achter haar eigen omweg aan.
     const far = gapTo(me, goal);
     if (far < 0.05) return;
+    // Zit er bij een toernooi iemand op een punt van haar rondje, dan slaat ze dat punt over.
+    const next = path[this.dodge ? 2 : 1];
+    if (this.isExtra && next && !this.inLane && other.walker.speed < 0.3 && gapTo(goal, other.walker) < this.girth + other.girth + 0.15 && isClear(me, next, w.map)) return void path.splice(this.dodge ? 1 : 0, 1);
     const [fx, fz] = [(goal.x - me.x) / far, (goal.z - me.z) / far];
     if (this.dodge && (this.dodge.x - me.x) * fx + (this.dodge.z - me.z) * fz < 0.05) {
       path.shift();
@@ -371,9 +438,16 @@ export class GameHen {
     this.meets -= w.dt;
     const { walker: you } = other;
     // De auto kan niet zomaar opzij: die gaat altijd voor.
-    const goesFirst = other.id === 'race' ? false : this.where === other.where ? CHOICES.indexOf(this.id) < CHOICES.indexOf(other.id) : this.where === 'terug';
-    if (goesFirst && you.speed > 0.1) return;
+    // En bij een toernooi heeft de gouden kip altijd voorrang.
+    if (this.id === 'tournament' && other.isExtra && other.id !== 'race' && you.speed > 0.1) return;
+    const goesFirst = other.id === 'race' || (this.isExtra && other.id === 'tournament') ? false : this.where === other.where ? CHOICES.indexOf(this.id) < CHOICES.indexOf(other.id) : this.where === 'terug';
     const { x: ux, z: uz } = other.motion;
+    // Zit ze een ander op de hielen, dan blijft ze daar: vlak achter haar staart, en er nooit doorheen.
+    if (this.isExtra && you.speed > 0.4 && gapTo(me, you) < 0.75 && ux * fx + uz * fz > 0.5 * you.speed) {
+      if ((you.x - me.x) * fx + (you.z - me.z) * fz > 0.12) this.tailing = Math.min(this.tailing, you.speed * (gapTo(me, you) < 0.5 ? 0.8 : 1));
+      return;
+    }
+    if (goesFirst && you.speed > 0.1) return;
     const pace = Math.max(0.7, me.speed);
     const [dx, dz] = [you.x - me.x, you.z - me.z];
     const [vx, vz] = [ux - fx * pace, uz - fz * pace];
@@ -410,10 +484,34 @@ export class GameHen {
     wait();
   }
 
+  /** Zit ze in de drukte klem, dan wacht ze niet langer: fladderend over de anderen heen. Zo loopt er nooit iets vast. */
+  private unstick(w: HenWorld): void {
+    const { walker, stall } = this;
+    this.leaps = Math.max(0, this.leaps - w.dt);
+    const isMoving = (this.where === 'heen' || this.where === 'terug') && !this.inLane && !this.crush && w.others.length > 1;
+    if (!isMoving || gapTo(walker, stall) > 0.3) Object.assign(stall, { x: walker.x, z: walker.z, lasts: 0 });
+    stall.lasts += w.dt;
+    if (stall.lasts < VAULT.stuck || this.airborne) return;
+    [this.leaps, this.holds, stall.lasts] = [VAULT.lasts, 0, 0];
+    if (this.dodge && this.path[0] === this.dodge) this.path.shift();
+    this.dodge = null;
+  }
+
+  private leapOver(w: HenWorld, { walker: you }: GameHen): void {
+    const { walker: me } = this;
+    const isAhead = Math.abs(wrapAngle(headingTo(me, you) - me.yaw)) < 1.2;
+    if (isAhead && !this.airborne && gapTo(me, you) < VAULT.near && me.speed > 0.4) {
+      this.jump(VAULT.speed);
+      this.say(w, 'kakel', 0.8);
+    }
+  }
+
   protected become(where: Where): void {
     this.lingers = 0;
     this.where = where;
     this.clock = 0;
+    this.stride = this.crush = null;
+    this.homeward = 'gewoon';
   }
 
   /** Is ze tussen haar kooi en de plek ervoor? Daar botst ze niet tegen haar eigen tralies. */
@@ -449,7 +547,8 @@ export class GameHen {
     } else if (chosen && (this.where === 'kooi' || this.where === 'terug')) {
       // Viel het deurtje net dicht, dan zegt `open` pas bij het volgende beeld of ze eronderdoor kan.
       // En loopt er net iemand langs haar drempel, dan laat ze die even voor: midden in haar sprong kan ze niet meer stoppen.
-      const isBusy = this.lingers < 1.5 && w.others.some((other) => gapTo(other, this.outside) < 1);
+      // Bij een toernooi gaan er veel deurtjes tegelijk open, en dan wacht ze alleen op wie echt voor haar neus staat.
+      const isBusy = this.lingers < 1.5 && w.others.some((other) => gapTo(other, this.outside) < (this.isExtra ? 0.5 : 1));
       this.lingers = door.wants && door.open > 0.7 && isBusy ? this.lingers + w.dt : this.lingers;
       const isOpen = door.wants && door.open > 0.7 && !isBusy;
       door.wants = true;
@@ -461,16 +560,18 @@ export class GameHen {
         rig.pose.lift = 0.012;
       }
       if (this.path.length > 0 && (isOpen || !this.inLane)) this.become('heen');
-    } else if (!chosen && (this.where === 'start' || this.where === 'heen')) {
-      this.path = this.inLane ? [{ ...this.inside }] : [...route(walker, this.outside, w.map), { ...this.outside }, { ...this.inside }];
-      door.wants = true;
-      this.become('terug');
-    }
+    } else if (!chosen && (this.where === 'start' || this.where === 'heen')) this.leave(w);
     this.holds = Math.max(0, this.holds - w.dt);
+    this.unstick(w);
+    const { tailing } = this;
+    this.tailing = Infinity;
     this.calmness = this.holds > 0 ? this.calmness - w.dt : Math.min(2.5, this.calmness + w.dt * 0.5);
-    if (this.holds > 0 && !this.airborne && (this.where === 'heen' || this.where === 'terug')) walker.stop(w.dt);
-    else if (this.where === 'heen' && this.travel(w, this.path, this.pace.out)) this.become('start');
-    else if (this.where === 'terug' && this.travel(w, this.path, gapTo(walker, this.outside) < 0.45 ? Math.min(CAREFUL, this.pace.home) : this.pace.home)) {
+    const home = this.pace.home * HOMEWARD[this.homeward];
+    if (this.isExtra && this.heeds?.still && this.fright <= 0 && (this.where === 'heen' || this.where === 'start')) this.hush(w, this.heeds.at);
+    else if (this.holds > 0 && !this.airborne && (this.where === 'heen' || this.where === 'terug')) walker.stop(w.dt);
+    else if (this.where === 'heen' && this.travel(w, this.path, Math.min(tailing, this.stride ?? this.pace.out))) this.become('start');
+    else if (this.crush) this.squeeze(w, this.crush, home);
+    else if (this.where === 'terug' && this.travel(w, this.path, gapTo(walker, this.outside) < 0.45 ? Math.min(CAREFUL, home) : home)) {
       this.become('kooi');
       this.say(w, 'tok', 0.7);
     } else if (this.where === 'start') {
@@ -481,6 +582,8 @@ export class GameHen {
       if (this.heeds) this.heed(w, this.heeds);
       else this.inCage(w);
     }
+    if (this.where === 'terug' && !this.inLane) this.sulkOrPanic(w);
+    if (this.leaps > 0 && this.airborne) Object.assign(rig.pose, { open: 1, flapL: Math.sin(w.time * 40) * 0.8, flapR: Math.sin(w.time * 40) * 0.8 });
     this.cheering = Math.max(0, this.cheering - w.dt);
     if (this.cheering > 0) this.cheer(w, this.cheering / CHEER);
     if (this.fright > 0) {
@@ -496,6 +599,38 @@ export class GameHen {
     if (this.where !== 'kooi') rig.gait.landed.forEach((down) => down && this.say(w, 'stap', clamp(walker.speed / 2)));
   }
 
+  /** In die ene stilte na het kabaal staat ook wie rondrent ineens stil. Zie `Uproar`. */
+  protected hush(w: HenWorld, at: { x: number; y: number; z: number }): void {
+    this.walker.stop(w.dt);
+    this.gaze(at.x, at.y, at.z);
+  }
+
+  /** Iedereen wil tegelijk naar binnen. Ze springt, duwt en fladdert. */
+  private squeeze(w: HenWorld, crush: Spot, pace: number): void {
+    const { rig, walker } = this;
+    if (gapTo(walker, crush) > 0.12) {
+      if (this.path.length === 0) this.path = route(walker, crush, w.map);
+      this.travel(w, this.path, pace);
+    } else {
+      this.path = [];
+      const push = Math.sin(w.time * 17 + this.cage.x * 5);
+      walker.face(this.cage.turn + push * 0.5, w.dt);
+      Object.assign(rig.pose, { lean: push * 0.2, aside: push * 0.03, ahead: 0.03 });
+      if (this.once('dring', 0.35 + this.random() * 0.3)) this.jump(1.2 + this.random() * 0.6);
+      if (this.once('gedrang', 0.8)) this.say(w, 'kakel', 0.7);
+    }
+  }
+
+  /** Haar houding op weg naar huis: met hangende kop, of flapperend van de haast. */
+  private sulkOrPanic(w: HenWorld): void {
+    const { pose } = this.rig;
+    if (this.homeward === 'sluipt') {
+      pose.nod += 0.45;
+      pose.tail -= 0.35;
+      pose.lift -= 0.012;
+    } else if (this.homeward === 'holt') Object.assign(pose, { open: 0.85, flapL: 0.2 + Math.sin(w.time * 31) * 0.55, flapR: 0.2 + Math.sin(w.time * 31) * 0.55, nod: pose.nod - 0.15 });
+  }
+
   /** Juicht even, zoals wanneer er iemand klaar is. Wie net schrikt of loopt, heeft daar geen tijd voor. */
   rejoice(): void {
     if (this.where === 'start' && this.fright === 0) this.cheering = CHEER;
@@ -503,12 +638,19 @@ export class GameHen {
 
   /** Ziet dat er iemand klaar is, of dat er een seconde voorbij is. */
   private react(w: HenWorld): void {
-    if (this.where === 'start' || this.where === 'heen') {
+    const isTick = w.count !== null && w.count > 0 && w.count !== this.seenCount;
+    if (this.isExtra) {
+      // Zij veert alleen even mee.
+      if (isTick && this.where === 'start') {
+        this.rig.kick('nod', 8);
+        if (!w.calm) this.rig.kick('lift', 0.5);
+      }
+    } else if (this.where === 'start' || this.where === 'heen') {
       if (w.ready > this.seenReady) {
         this.cheering = CHEER;
         this.say(w, 'kakel');
       }
-      if (w.count !== null && w.count > 0 && w.count !== this.seenCount) this.tellDown(w, w.count);
+      if (isTick) this.tellDown(w, w.count!);
     }
     this.seenReady = w.ready;
     this.seenCount = w.count;

@@ -49,6 +49,9 @@ const MARKS: readonly Mark[] = [rim(-1.35), rim(-0.62), { x: 1.44, z: 0.27, y: 0
 const ARM = 0.46;
 const TEMPTING = 1.1;
 
+/** Bij een toernooi zit ze achter de andere kippen aan: zo ver weg mag een prooi zijn, op zoveel meter staat ze stil, en zo hard gaat ze. */
+const PREY = { far: 5, near: 0.42, pace: 2.3 } as const;
+
 type Mode = 'ren' | 'tik' | 'plaag' | 'moe' | 'hijg';
 /** De hand: hoe ver haar vleugel open is, omhoog, naar voren, en waar de vinger heen wijst. */
 interface Hold { open: number; flap: number; reach: number; pitch: number; inward: number }
@@ -109,6 +112,7 @@ export class TagHen extends GameHen {
   /** Bedenkt een nieuwe ronde: hoe vaak rond, welke kant op, en wie of wat ze dan tikt. */
   private plan(w: HenWorld): void {
     this.enter('ren');
+    if (this.isExtra) return this.hunt(w);
     const { walker, random } = this;
     const guests = w.guests.filter((guest) => guest.y < 0.15 && gapTo(guest, onRound(nearestOnRound(guest))) < TEMPTING);
     const guest = guests[floor(random() * guests.length)];
@@ -130,9 +134,24 @@ export class TagHen extends GameHen {
     this.planned = true;
   }
 
-  /** Waar ze moet staan om deze speler te tikken: op armlengte, aan de kant van haar rondje. */
+  /** Bij een toernooi: recht op een andere kip af. Is er niemand, of wil iemand rust, dan blijft ze op haar plek. */
+  private hunt(w: HenWorld): void {
+    const { walker, random } = this;
+    const all = w.calm ? [] : w.guests.filter((guest) => guest.poke && guest.id !== this.mark.who && gapTo(guest, walker) < PREY.far);
+    const prey = all[floor(random() * all.length)];
+    this.path = [];
+    if (!prey) {
+      this.mark = MARKS[0]!;
+      return this.enter('moe');
+    }
+    this.mark = this.markOf(prey, w);
+    [this.chases, this.taps, this.planned] = [30, 1, true];
+    this.path = this.wayTo(this.mark.stand, w);
+  }
+
+  /** Waar ze moet staan om deze speler te tikken: op armlengte, aan de kant van haar rondje of waar ze vandaan komt. */
   private markOf(guest: HenGuest, w: HenWorld): Mark {
-    const near = onRound(nearestOnRound(guest));
+    const near = this.isExtra ? { x: this.walker.x, z: this.walker.z } : onRound(nearestOnRound(guest));
     const far = max(0.01, gapTo(near, guest));
     const stand = { x: guest.x + ((near.x - guest.x) / far) * ARM, z: guest.z + ((near.z - guest.z) / far) * ARM };
     return { x: guest.x, z: guest.z, y: guest.y + 0.26, stand: isFree(stand, w.map) ? stand : near, who: guest.id };
@@ -196,7 +215,7 @@ export class TagHen extends GameHen {
   protected override become(where: GameHen['where']): void {
     super.become(where);
     // Het pad naar huis of naar het spel begint bij de open kant van de zandbak als ze daar net in staat.
-    if ((where === 'terug' || where === 'weg') && inBox(this.walker)) this.fromBox = true;
+    if (where !== 'start' && inBox(this.walker)) this.fromBox = true;
     this.enter('ren');
     this.tags = 0;
     this.planned = false;
@@ -214,7 +233,12 @@ export class TagHen extends GameHen {
         if (!this.planned) this.plan(w);
         this.chase(w);
         // Na een schrik staat ze ergens anders dan ze wilde. Dan bedenkt ze iets nieuws.
-        if (this.travel(w, this.path, w.calm ? 1.1 : 1.95)) {
+        const prey = this.isExtra && w.guests.find(({ id }) => id === this.mark.who);
+        if (prey && gapTo(prey, walker) < PREY.near + walker.speed ** 2 / (2 * LEGS.brake)) {
+          this.planned = false;
+          this.path = [];
+          this.enter('tik');
+        } else if (this.travel(w, this.path, this.isExtra ? PREY.pace : w.calm ? 1.1 : 1.95)) {
           this.planned = false;
           if (gapTo(walker, this.mark.stand) < 0.3) this.enter('tik');
         }
@@ -277,6 +301,7 @@ export class TagHen extends GameHen {
       if (t > wind + 0.11 && !this.tapped) {
         this.tapped = true;
         this.say(w, 'tik');
+        if (guest && gapTo(guest, walker) < 0.8) guest.poke?.({ x: walker.x, z: walker.z });
         this.bend.vp += 8;
         this.bend.vt -= 16;
         rig.kick('ahead', -0.35);
