@@ -65,6 +65,8 @@ export class GameHen {
   /** Zo hard valt ze. Alleen anders zolang ze ergens overheen fladdert. */
   private pull: number = GRAVITY;
   private isCrossing = false;
+  /** Rent ze in de tuin van een ronde? Op de plek van haar kooi ligt daar iets anders. */
+  private isAbroad = false;
   protected cheering = 0;
   protected fright = 0;
   /** Zo hard rent ze weg als het spel begint, en de kant op waar ze toen heen keek. */
@@ -247,7 +249,7 @@ export class GameHen {
     this.where = chosen ? 'start' : 'kooi';
     this.clock = chosen ? 0 : 10 + this.random() * 5;
     this.walker.put(chosen ? this.spot : this.inside);
-    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, meets: 0, calmness: 2.5, seenReady: w.ready, seenCount: w.count });
+    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, isCrossing: false, isAbroad: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, meets: 0, calmness: 2.5, seenReady: w.ready, seenCount: w.count });
     this.y = this.floorAt(w, this.walker);
     this.door.wants = chosen;
     this.door.snap?.();
@@ -289,6 +291,7 @@ export class GameHen {
    */
   appear(w: HenWorld, at: Spot, path: readonly Stretch[], pace?: number): void {
     this.settle(w, false);
+    this.isAbroad = true;
     this.outward = headingTo(at, path[0]!);
     this.dash(path, pace);
     this.putAt(w, { x: at.x, z: at.z, yaw: this.outward });
@@ -342,7 +345,7 @@ export class GameHen {
     const room = this.girth + other.girth + 0.08;
     // De ander even voor laten gaan. Staat die stil, dan helpt wachten niet.
     const wait = () => {
-      if (you.speed > 0.1 && this.patience > 0) this.holds = 0.25;
+      if (you.speed > 0.1 && this.calmness > 0) this.holds = 0.25;
     };
     const closing = -(dx * vx + dz * vz);
     if (closing <= 0) return;
@@ -377,8 +380,7 @@ export class GameHen {
 
   /** Is ze tussen haar kooi en de plek ervoor? Daar botst ze niet tegen haar eigen tralies. */
   protected get inLane(): boolean {
-    // In de tuin van een ronde ligt op die plek iets anders.
-    if (this.where === 'weg') return false;
+    if (this.isAbroad) return false;
     const { x, z, turn } = this.cage;
     const [dx, dz] = [this.walker.x - x, this.walker.z - z];
     const [right, front] = [dx * Math.cos(turn) - dz * Math.sin(turn), dx * Math.sin(turn) + dz * Math.cos(turn)];
@@ -389,7 +391,7 @@ export class GameHen {
     const { cage } = this;
     const [dx, dz] = [x - cage.x, z - cage.z];
     const [right, front] = [dx * Math.cos(cage.turn) - dz * Math.sin(cage.turn), dx * Math.sin(cage.turn) + dz * Math.cos(cage.turn)];
-    const isIn = this.where !== 'weg' && Math.abs(right) < CAGE.width / 2 && Math.abs(front) < CAGE.depth / 2;
+    const isIn = !this.isAbroad && Math.abs(right) < CAGE.width / 2 && Math.abs(front) < CAGE.depth / 2;
     return isIn ? w.map.terrain(cage.x, cage.z) + CAGE.tray : w.floor(x, z);
   }
 
@@ -407,22 +409,24 @@ export class GameHen {
         if (next?.over && !this.isCrossing) this.flyOver(w, next, next.over);
       }
     } else if (chosen && (this.where === 'kooi' || this.where === 'terug')) {
+      // Viel het deurtje net dicht, dan zegt `open` pas bij het volgende beeld of ze eronderdoor kan.
+      const isOpen = door.wants && door.open > 0.7;
       door.wants = true;
       if (this.where === 'terug' && !this.inLane) this.path = route(walker, this.spot, w.map);
-      else if (door.open > 0.7) this.path = [{ ...this.outside }, ...route(this.outside, this.spot, w.map)];
+      else if (isOpen) this.path = [{ ...this.outside }, ...route(this.outside, this.spot, w.map)];
       else {
         // Ze ziet het deurtje opengaan en staat al te trappelen.
         walker.face(this.inside.yaw, w.dt);
         rig.pose.lift = 0.012;
       }
-      if (this.path.length > 0 && (door.open > 0.7 || !this.inLane)) this.become('heen');
+      if (this.path.length > 0 && (isOpen || !this.inLane)) this.become('heen');
     } else if (!chosen && (this.where === 'start' || this.where === 'heen')) {
       this.path = this.inLane ? [{ ...this.inside }] : [...route(walker, this.outside, w.map), { ...this.outside }, { ...this.inside }];
       door.wants = true;
       this.become('terug');
     }
     this.holds = Math.max(0, this.holds - w.dt);
-    this.patience = this.holds > 0 ? this.patience - w.dt : Math.min(2.5, this.patience + w.dt * 0.5);
+    this.calmness = this.holds > 0 ? this.calmness - w.dt : Math.min(2.5, this.calmness + w.dt * 0.5);
     if (this.holds > 0 && !this.airborne && (this.where === 'heen' || this.where === 'terug')) walker.stop(w.dt);
     else if (this.where === 'heen' && this.travel(w, this.path, this.pace.out)) this.become('start');
     else if (this.where === 'terug' && this.travel(w, this.path, this.pace.home)) {
