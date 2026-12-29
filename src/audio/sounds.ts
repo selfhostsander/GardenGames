@@ -1,5 +1,6 @@
 import { AnimalSounds } from './animalSounds';
 import type { Heard } from './hearing';
+import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
 
 /** Boven deze sterkte in decibel drukt de begrenzer alles samen, zodat het bij drukte niet kraakt. Losse geluiden blijven eronder. */
@@ -33,6 +34,7 @@ export class Sounds {
   private master: GainNode | null = null;
   private volume = 0.6;
   readonly animals = new AnimalSounds();
+  readonly hens = new HenSounds();
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
@@ -50,6 +52,7 @@ export class Sounds {
         this.master = new GainNode(this.context, { gain: this.volume * LIMIT_REPAIR });
         this.output.connect(this.master).connect(this.context.destination);
         this.animals.start(this.context, this.output);
+        this.hens.start(this.context, this.output);
         void this.loadCall(this.context);
       }
       // Een iPhone zet het geluid ook stil na bijvoorbeeld een telefoontje, en noemt dat anders.
@@ -82,6 +85,9 @@ export class Sounds {
   childCall(waiting: number, distance: number): void {
     this.stopChildCall();
     if (!this.context || !this.output || !this.callSound) return;
+    // Er roept nooit meer dan één kindje.
+    this.hens.mayCall = false;
+    this.hens.hush();
     const gain = this.context.createGain();
     gain.connect(this.output);
     const sources: AudioBufferSourceNode[] = [];
@@ -102,6 +108,7 @@ export class Sounds {
   }
 
   stopChildCall(): void {
+    this.hens.mayCall = true;
     if (!this.calling || !this.context) return;
     const { gain, sources } = this.calling;
     const now = this.context.currentTime;
@@ -290,6 +297,7 @@ export class Sounds {
     if (!file) return;
     try {
       this.callSound = await context.decodeAudioData(file);
+      this.hens.record(this.callSound, CALL_START, CALL_LENGTH);
     } catch {
       // Kapot of onbekend bestand: het kindje blijft stil.
     }

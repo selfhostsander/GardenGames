@@ -3,6 +3,7 @@ import { Clay, apart, mix, smooth, toLine, type Cast, type Point } from './anima
 import { eyeMaterial, eyeShape } from './animals/eyes';
 import { skinMaterial } from './animals/fur';
 import { Pelt, type Look, type Spot } from './animals/pelt';
+import { Gradual, type Steps } from './animals/steps';
 
 /** Alles hier is gezien vanuit de nek, met het gezicht naar -z. Gewricht 0 is het hoofd zelf. */
 export const JAW = 1;
@@ -170,12 +171,12 @@ const paintFace = (clay: Clay, opening: Opening) => (spot: Spot): Look => {
   return { color, thin: ear * 0.85, wet: Math.max(lip * 0.3, deep * 0.6, smooth(0.0007, 0, edge) * (1 - above) * 0.6) * (1 - scalp), uv: [shade, 0] };
 };
 
-/** Het gezicht met de mond en de tanden. `isFine` is voor dichtbij. */
-export function headShape(isFine: boolean): THREE.BufferGeometry {
+function* headSteps(isFine: boolean): Steps<THREE.BufferGeometry> {
   const clay = face();
   const pelt = new Pelt();
   const opening = measureMouth(clay);
-  const add = (cast: Cast, look: (spot: Spot) => Look = paintFace(clay, opening)) => {
+  const add = function* (steps: Steps<Cast>, look: (spot: Spot) => Look = paintFace(clay, opening)): Steps<void> {
+    const cast = yield* steps;
     // Kaak en oogleden hebben een precieze grens, dus die gewichten rekenen we zelf uit.
     for (let i = 0; i * 3 < cast.positions.length; i++) {
       const spot = { x: cast.positions[i * 3]!, y: cast.positions[i * 3 + 1]!, z: cast.positions[i * 3 + 2]! };
@@ -183,7 +184,7 @@ export function headShape(isFine: boolean): THREE.BufferGeometry {
       cast.bones.splice(i * 4, 4, 0, JAW, LIDS, 0);
       cast.weights.splice(i * 4, 4, 1 - down - shut, down, shut, 0);
     }
-    pelt.cast('skin', cast, look);
+    yield* pelt.castSteps('skin', cast, look);
   };
   const cell = (near: number, far: number) => (isFine ? near : far);
   /** Rond de ogen, maar niet wat achter de oogbol zit. */
@@ -198,21 +199,27 @@ export function headShape(isFine: boolean): THREE.BufferGeometry {
   const ears = (x: number, y: number, z: number) => Math.min(0.0235 - apart(Math.abs(x), y, z, EAR), Math.abs(x) - 0.063);
   const front = (y: number, z: number) => Math.min(-0.024 - z, 0.182 - y, y - 0.022);
   const covered = (x: number, y: number, z: number) => fromBrim(x, y, z) - 0.012;
-  add(clay.cast({ cell: cell(0.0019, 0.0031), within: lids, box: [[-0.056, 0.095, -0.12], [0.056, 0.152, -0.035]] }, 0.01));
-  add(clay.cast({ cell: cell(0.0022, 0.0034), within: mouth, box: [[-0.03, 0.035, -0.12], [0.03, 0.112, -0.035]] }, 0.01));
-  add(clay.cast({ cell: cell(0.0042, 0.0092), within: ears, box: [[-0.1, 0.085, -0.02], [0.1, 0.145, 0.045]] }, 0.01));
-  add(clay.cast({ cell: cell(0.0054, 0.0112), within: (x, y, z) => Math.min(front(y, z), -fine(x, y, z), -ears(x, y, z), -covered(x, y, z)) }, 0.01));
-  add(clay.cast({ cell: cell(0.0105, 0.028), within: (x, y, z) => Math.min(-front(y, z), -ears(x, y, z), -covered(x, y, z)) }, 0.01));
+  yield* add(clay.castSteps({ cell: cell(0.0019, 0.0031), within: lids, box: [[-0.056, 0.095, -0.12], [0.056, 0.152, -0.035]] }, 0.01));
+  yield* add(clay.castSteps({ cell: cell(0.0022, 0.0034), within: mouth, box: [[-0.03, 0.035, -0.12], [0.03, 0.112, -0.035]] }, 0.01));
+  yield* add(clay.castSteps({ cell: cell(0.0042, 0.0092), within: ears, box: [[-0.1, 0.085, -0.02], [0.1, 0.145, 0.045]] }, 0.01));
+  yield* add(clay.castSteps({ cell: cell(0.0054, 0.0112), within: (x, y, z) => Math.min(front(y, z), -fine(x, y, z), -ears(x, y, z), -covered(x, y, z)) }, 0.01));
+  yield* add(clay.castSteps({ cell: cell(0.0105, 0.028), within: (x, y, z) => Math.min(-front(y, z), -ears(x, y, z), -covered(x, y, z)) }, 0.01));
   // Bovenste tanden en een tong, net achter de lippen.
   const teeth = new Clay().ball(0, [0, 0.0728, -0.071], [0.0118, 0.004, 0.0105]);
   const tongue = new Clay().ball(0, [0, 0.0555, -0.065], [0.0098, 0.0042, 0.0145]);
-  add(teeth.cast({ cell: cell(0.0034, 0.0062) }, 0.01), () => ({ color: C.tooth, wet: 0.7, uv: [0.35, 0] }));
-  add(tongue.cast({ cell: cell(0.0044, 0.0075) }, 0.01), () => ({ color: C.tongue, wet: 0.6, uv: [0.55, 0] }));
-  return pelt.shape();
+  yield* add(teeth.castSteps({ cell: cell(0.0034, 0.0062) }, 0.01), () => ({ color: C.tooth, wet: 0.7, uv: [0.35, 0] }));
+  yield* add(tongue.castSteps({ cell: cell(0.0044, 0.0075) }, 0.01), () => ({ color: C.tongue, wet: 0.6, uv: [0.55, 0] }));
+  return yield* pelt.shapeSteps();
 }
 
+/** Een voor dichtbij en een voor veraf. Het rekenen duurt even, dus dat kan ook in stukjes: zie `childParts`. */
+const heads = [true, false].map((isFine) => new Gradual(() => headSteps(isFine)));
+
+/** Het gezicht met de mond en de tanden. `isFine` is voor dichtbij. */
+export const headShape = (isFine: boolean): THREE.BufferGeometry => heads[isFine ? 0 : 1]!.get();
+
 /** Een mollig handje dat omlaag hangt, met de pols op nul en de duim naar voren. */
-export function handShape(isFine: boolean): THREE.BufferGeometry {
+function* handSteps(isFine: boolean): Steps<THREE.BufferGeometry> {
   const clay = new Clay()
     .limb(0, [0, 0.02, 0.002], [0, -0.012, 0], 0.0175, 0.0165)
     .ball(0, [0, -0.034, -0.001], [0.0115, 0.0235, 0.0215], { blend: 0.012 })
@@ -227,15 +234,21 @@ export function handShape(isFine: boolean): THREE.BufferGeometry {
       .limb(0, middle, [-0.0045, knuckle[1] - long, tip], 0.0061, 0.0051, { blend: 0.002 });
   }
   const pelt = new Pelt();
-  pelt.cast('skin', clay.cast({ cell: isFine ? 0.0048 : 0.0092 }, 0.01), ({ x, y, z }) => {
+  yield* pelt.castSteps('skin', yield* clay.castSteps({ cell: isFine ? 0.0048 : 0.0092 }, 0.01), ({ x, y, z }) => {
     // Vingertoppen en knokkels zijn roder dan de rest.
     const knuckle = fingers.reduce((most, [at]) => Math.max(most, smooth(0.008, 0.002, Math.hypot(y + 0.049 - Math.abs(at) * 0.22, z - at))), 0) * smooth(0.002, 0.006, x);
     return { color: C.skin.clone().lerp(C.blush, Math.max(smooth(-0.06, -0.078, y) * 0.5, knuckle * 0.42)), thin: smooth(-0.05, -0.07, y) * 0.4 };
   });
-  return pelt.shape();
+  return yield* pelt.shapeSteps();
 }
+const hands = [true, false].map((isFine) => new Gradual(() => handSteps(isFine)));
+export const handShape = (isFine: boolean): THREE.BufferGeometry => hands[isFine ? 0 : 1]!.get();
+
+/** Al het rekenwerk aan het hoofd en de handen. */
+export const headParts: readonly Gradual<unknown>[] = [...heads, ...hands];
 
 export const childSkin = () => skinMaterial({ soft: 0.5 });
 
 /** Dieren zijn klein, dus het kindje kijkt een beetje omlaag. */
 export const childEyes = (isFine: boolean) => ({ shape: eyeShape(EYE.at, EYE.radius, [0, -0.1, -1], isFine ? 0.75 : 0.42), material: eyeMaterial('child') });
+export const eyeFabric = (): THREE.Material => eyeMaterial('child');

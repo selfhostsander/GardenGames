@@ -15,7 +15,7 @@ export type Collider = {
   cloth?: true;
 } & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
-/** Elke gamemode heeft een eigen voerbak met dezelfde naam. */
+/** Elke gamemode en het toernooi hebben een eigen kooi met dezelfde naam. De rest zijn voerbakken en het bord. */
 export type InteractableId = 'sign' | GameMode | 'tournament' | 'animal' | 'settings' | 'start';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */

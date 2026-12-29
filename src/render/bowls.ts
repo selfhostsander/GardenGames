@@ -17,19 +17,22 @@ const { lerp } = THREE.MathUtils;
 const isRich = () => quality().detail > 0.5;
 
 /** De felle zon maakt kleuren voller. Iets matter geverfd komt een kleur in beeld uit zoals hij bedoeld is. */
-function toned(color: string): THREE.Color {
+export function toned(color: string): THREE.Color {
   const { h, s, l } = new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
   return new THREE.Color().setHSL(h, s * 0.8, l * 0.92, THREE.SRGBColorSpace);
 }
 
 // --- Borden ---
 
-/** Verf op hout met tekst erop. De plaat krijgt vuile hoeken, streken van de kwast en een roestspoor onder elke schroef. */
-function boardFace(text: TextBoard, width: number, height: number, screws: readonly (readonly [number, number])[], seed: number): THREE.MeshStandardMaterial {
+/**
+ * Verf op hout met tekst erop. De plaat krijgt vuile hoeken, streken van de kwast en een roestspoor onder elke schroef.
+ * Met `rows` staan er zoveel platen onder elkaar op het plaatje. De v van de onderste begint bij nul, die van de volgende bij `height`.
+ */
+export function boardFace(texture: THREE.Texture, width: number, height: number, screws: readonly (readonly [number, number])[], seed: number, rows = 1): THREE.MeshStandardMaterial {
   const { normalMap, roughness } = surface('perkament');
   // De uv is in meters, want zo wil het reliëf van de verf het. De tekst vult precies het bord.
-  text.texture.repeat.set(1 / width, 1 / height);
-  const material = new THREE.MeshStandardMaterial({ map: text.texture, normalMap, normalScale: new THREE.Vector2(1.4, 1.4), roughness });
+  texture.repeat.set(1 / width, 1 / (height * rows));
+  const material = new THREE.MeshStandardMaterial({ map: texture, normalMap, normalScale: new THREE.Vector2(1.4, 1.4), roughness });
   material.name = 'bordplaat';
   material.userData.isPacked = true;
   return finish(material, {
@@ -37,13 +40,14 @@ function boardFace(text: TextBoard, width: number, height: number, screws: reado
     key: 'bordplaat',
     extend: (shader) => {
       const spots = screws.map(([x, y]) => new THREE.Vector2(x, y));
-      Object.assign(shader.uniforms, { boardSize: { value: new THREE.Vector2(width, height) }, boardSeed: { value: seed * 3.7 }, boardScrews: { value: spots } });
+      Object.assign(shader.uniforms, { boardSize: { value: new THREE.Vector2(width, height) }, boardSeed: { value: seed * 3.7 }, boardRows: { value: rows }, boardScrews: { value: spots } });
       shader.fragmentShader = shader.fragmentShader
-        .replace('void main() {', 'uniform vec2 boardSize;\nuniform float boardSeed;\nuniform vec2 boardScrews[4];\nvoid main() {')
+        .replace('void main() {', 'uniform vec2 boardSize;\nuniform float boardSeed;\nuniform float boardRows;\nuniform vec2 boardScrews[4];\nvoid main() {')
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-          vec2 onBoard = vMapUv * boardSize;
-          float strokes = placeNoise( vec3( onBoard * vec2( 9.0, 520.0 ), boardSeed ) ) * 0.6 + placeNoise( vec3( onBoard * vec2( 26.0, 1100.0 ), boardSeed + 5.0 ) ) * 0.4;
-          float stain = placeNoise( vec3( onBoard * vec2( 9.0, 7.0 ), boardSeed + 11.0 ) ) * 0.6 + placeNoise( vec3( onBoard * 31.0, boardSeed + 13.0 ) ) * 0.4;
+          float row = min( floor( vMapUv.y * boardRows ), boardRows - 1.0 ), seedHere = boardSeed + row * 2.3;
+          vec2 onBoard = vec2( vMapUv.x, vMapUv.y * boardRows - row ) * boardSize;
+          float strokes = placeNoise( vec3( onBoard * vec2( 9.0, 520.0 ), seedHere ) ) * 0.6 + placeNoise( vec3( onBoard * vec2( 26.0, 1100.0 ), seedHere + 5.0 ) ) * 0.4;
+          float stain = placeNoise( vec3( onBoard * vec2( 9.0, 7.0 ), seedHere + 11.0 ) ) * 0.6 + placeNoise( vec3( onBoard * 31.0, seedHere + 13.0 ) ) * 0.4;
           diffuseColor.rgb *= 0.95 + 0.07 * strokes;
           // Vuil blijft in de hoek tussen de plaat en de lijst zitten, onderaan het meest.
           vec2 toRim = min( onBoard, boardSize - onBoard );
@@ -51,8 +55,8 @@ function boardFace(text: TextBoard, width: number, height: number, screws: reado
           diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.66, 0.6, 0.48 ), min( 1.0, grimy ) * ( 0.3 + 0.7 * stain ) );
           for ( int i = 0; i < 4; i ++ ) {
             vec2 below = onBoard - boardScrews[ i ];
-            float wide = 0.0035 + 0.004 * placeNoise( vec3( below.y * 90.0, float( i ), boardSeed ) );
-            float run = step( below.y, 0.0 ) * exp( below.y * ( 22.0 + 30.0 * placeNoise( vec3( float( i ) * 7.0, boardSeed, 1.0 ) ) ) );
+            float wide = 0.0035 + 0.004 * placeNoise( vec3( below.y * 90.0, float( i ), seedHere ) );
+            float run = step( below.y, 0.0 ) * exp( below.y * ( 22.0 + 30.0 * placeNoise( vec3( float( i ) * 7.0, seedHere, 1.0 ) ) ) );
             float rust = ( 1.0 - smoothstep( wide * 0.4, wide, abs( below.x + 0.002 * sin( below.y * 60.0 ) ) ) ) * run + 0.8 * ( 1.0 - smoothstep( 0.009, 0.014, length( below ) ) );
             diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.72, 0.5, 0.32 ), 0.55 * min( 1.0, rust ) );
           }`);
@@ -108,7 +112,7 @@ function signOf(name: string, { width, height, rail, proud, back, screws, text, 
   const plate = new THREE.PlaneGeometry(w, h);
   const { uv } = plate.attributes;
   for (let i = 0; i < uv!.count; i++) uv!.setXY(i, uv!.getX(i) * w, uv!.getY(i) * h);
-  add(plate, boardFace(text, w, h, screws.map(([x, y]) => [x + w / 2, y + h / 2]), seed)).castShadow = false;
+  add(plate, boardFace(text.texture, w, h, screws.map(([x, y]) => [x + w / 2, y + h / 2]), seed)).castShadow = false;
   return root;
 }
 
@@ -116,7 +120,7 @@ const CODE = 'bord met de kamercode';
 const SIGN = 'bordje achter een voerbak';
 
 /** Scherp genoeg om er met je neus voor te staan. */
-const sharp = () => (isRich() ? 2 : 1);
+export const sharp = () => (isRich() ? 2 : 1);
 
 /** Het bord met de kamercode, vastgeschroefd op een paal van de schutting. Het staat al op zijn plek. */
 export function codeBoard(): { root: THREE.Group; text: TextBoard } {
@@ -134,8 +138,7 @@ export function codeBoard(): { root: THREE.Group; text: TextBoard } {
 type BowlId = keyof typeof layout.bowls;
 
 const COLORS: Record<BowlId, string> = {
-  petryk: PALETTE.purple, impostor: PALETTE.steel, animal: PALETTE.sage, settings: PALETTE.mustard, start: PALETTE.terracotta, hide: PALETTE.sage, ffa: PALETTE.pink, tag: PALETTE.orange,
-  tournament: PALETTE.burgundy, light: PALETTE.teal, race: PALETTE.olive, parkour: PALETTE.navy,
+  animal: PALETTE.sage, settings: PALETTE.mustard, start: PALETTE.terracotta,
 };
 
 // --- Bakken ---
@@ -251,8 +254,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
   const timber = surface('hout', { tint: '#a89a86', grime: 0.6 });
   const texts: Partial<Record<BowlId, TextBoard>> = {};
   const dishes = (Object.keys(layout.bowls) as BowlId[]).map((id, i): Dish => {
-    const at: { x: number; z: number; turn: number; size?: number; lift?: number } = layout.bowls[id];
-    const { lift = 0 } = at;
+    const at: { x: number; z: number; turn: number; size?: number } = layout.bowls[id];
     const glaze = toned(COLORS[id]);
     const place = (object: THREE.Object3D) => root.add(stand(object, at, garden.terrain(at.x, at.z)));
 
@@ -265,7 +267,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
     const { front, depth } = bowlBoard;
     const posts = craft(SIGN);
     for (const side of [-1, 1]) {
-      posts.add(slab(0.04, 0.79 + lift, 0.04, 'long', 0.007), timber, side * 0.24, 0.345 + lift / 2, front - depth - 0.02).rotation.set((random() - 0.5) * 0.012, (random() - 0.5) * 0.12, 0);
+      posts.add(slab(0.04, 0.79, 0.04, 'long', 0.007), timber, side * 0.24, 0.345, front - depth - 0.02).rotation.set((random() - 0.5) * 0.012, (random() - 0.5) * 0.12, 0);
     }
     place(posts.root);
 
@@ -276,7 +278,7 @@ export function feedingBowls(glow: BowlGlow): { root: THREE.Group; texts: Record
       screws: [-0.24, 0.24].flatMap((x) => [[x, -0.145], [x, 0.145]] as const),
       frame: glow.paint(id, 'geverfdHout', { tint: glaze, vertexColors: true }), glaze,
     });
-    sign.position.set(0, 0.5 + lift, front);
+    sign.position.set(0, 0.5, front);
     sign.rotation.z = (random() - 0.5) * 0.016;
     const lifted = new THREE.Group().add(sign);
     place(lifted);

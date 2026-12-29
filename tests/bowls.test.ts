@@ -3,15 +3,12 @@ import { garden, layout } from '../src/maps/garden';
 import { toWorld, isOver } from '../src/sim/shape';
 import { CameraRig } from '../src/sim/cameraRig';
 import { MAX_PLAYERS } from '../src/sim/lobby';
-import { MODES } from '../src/sim/modes';
 import { NO_INPUT, PIGEON_RADIUS, resolveCollisions, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
 import { bowlBoard } from '../src/maps/gardenThings';
 
 const { bowls, sign } = layout;
 type Bowl = { x: number; z: number; turn: number; reach: number; size?: number; lift?: number };
 const all = Object.entries<Bowl>(bowls);
-/** De gamemodes en het toernooi. */
-const modes = [...MODES.map(({ mode }): Bowl => bowls[mode]), bowls.tournament];
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Een plek naast of voor een bak, meegedraaid met die bak. */
@@ -30,23 +27,6 @@ function cameraAt(index: number, side: number, yaw = garden.spawn.yaw) {
 }
 
 describe('plekken van de voerbakken', () => {
-  it('staan verspreid, niet op een rij', () => {
-    // Op een lijn door twee bakken staat hooguit nog één andere.
-    for (const [from, a] of all) {
-      for (const [to, b] of all) {
-        if (a === b) continue;
-        const inRow = all.filter(([, { x, z }]) => Math.abs((b.x - a.x) * (a.z - z) - (a.x - x) * (b.z - a.z)) / gap(a, b) < 0.25);
-        expect(inRow.length, `${from} en ${to}`).toBeLessThanOrEqual(3);
-      }
-    }
-    const depths = all.map(([, { z }]) => z);
-    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(1.2);
-  });
-
-  it('geven elke gamemode ruim de ruimte', () => {
-    for (const mode of modes) for (const [name, other] of all) if (other !== mode) expect(gap(mode, other), name).toBeGreaterThan(1.55);
-  });
-
   it('hebben Start naast de zandbak, Dier erachter bij het huis en Instellingen bij de kamercode', () => {
     expect(gap(bowls.start, layout.sandbox)).toBeLessThan(1.6);
     expect(bowls.animal.x).toBeGreaterThan(layout.sandbox.x + 1.5);

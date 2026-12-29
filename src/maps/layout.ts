@@ -1,4 +1,24 @@
+import { CHOICES, type GameChoice } from '../sim/modes';
 import { house } from './house';
+
+/** Buitenmaat van een kooi: breed, diep en hoog, en hoe hoog de bak met stro is waar de kip op staat. */
+export const CAGE = { width: 0.68, depth: 0.8, height: 0.8, tray: 0.08 } as const;
+
+/** De kooien staan in een flauwe bocht om het kleed heen, vrij van de hangmat en de stoel, en links van het bordje van Start. */
+const ROW = { x: -1.2, z: -1.95, radius: 4.8, gap: 0.02 };
+
+export interface CageSpot { x: number; z: number; turn: number }
+
+function cageAt(i: number): CageSpot {
+  const angle = ((i - (CHOICES.length - 1) / 2) * (CAGE.width + ROW.gap)) / (ROW.radius - CAGE.depth / 2);
+  return { x: ROW.x + Math.sin(angle) * ROW.radius, z: ROW.z + ROW.radius * (1 - Math.cos(angle)), turn: -angle };
+}
+
+/** Een plek voor (positief) of achter het midden van een kooi. */
+export const beforeCage = ({ x, z, turn }: CageSpot, away: number): { x: number; z: number } => ({ x: x + Math.sin(turn) * away, z: z + Math.cos(turn) * away });
+
+/** Zover voor de kooi sta je bij het slotje, en zo dichtbij moet je zijn. Buren overlappen iets: de dichtstbijzijnde wint. */
+export const LOCK = { away: CAGE.depth / 2 + 0.3, reach: 0.5 } as const;
 
 /** Plekken van alle voorwerpen. Botsingen en 3D-beeld gebruiken dezelfde getallen. */
 export const layout = {
@@ -22,28 +42,23 @@ export const layout = {
   /** Vastgeschroefd op een paal van de schutting; `x` is de voorkant van die paal. */
   sign: { x: -5.92, z: 1 },
   /**
+   * De rij kooien: één voor elk spel en één voor het toernooi. `turn` draait de kooi met zijn deurtje naar het kleed.
+   */
+  cages: Object.fromEntries(CHOICES.map((choice, i) => [choice, cageAt(i)])) as Record<GameChoice, CageSpot>,
+  /** Hier blijft de losse kip staan: op het gras naast Start, vanaf het kleed goed te zien. `yaw` kijkt naar het kleed. */
+  henSpot: { x: 0.62, z: 0.32, yaw: Math.PI + 0.2 },
+  /**
    * `reach` is hoe dichtbij je moet staan. Die cirkels overlappen niet, dus je pikt altijd in de goede bak.
-   * `lift` is hoeveel hoger een bordje staat dan de rest. `turn` draait een bak met zijn bordje, zodat je het vanaf het kleed goed leest.
+   * `turn` draait een bak met zijn bordje, zodat je het vanaf het kleed goed leest.
    * Vanaf het kleed staat geen bordje voor een ander; de tests controleren dat.
    */
   bowls: {
-    // De gamemodes staan ruim over de tuin verspreid, met minstens 1,8 meter ertussen.
-    tag: { x: -4.88, z: -0.88, turn: 0.65, reach: 0.55 },
-    ffa: { x: -2.96, z: 0.04, turn: 0.52, reach: 0.55 },
-    tournament: { x: -0.88, z: 0.43, turn: 0.19, reach: 0.55 },
-    parkour: { x: 0.2, z: -1.83, turn: -0.03, reach: 0.55 },
-    hide: { x: 3.62, z: -0.33, turn: -0.57, reach: 0.55 },
-    // Achteraan, met een bordje op hoge palen: zo lees je het over de andere heen.
-    light: { x: -3.7, z: -2.47, turn: 0.43, reach: 0.55, lift: 0.62 },
-    petryk: { x: -1.79, z: -1.54, turn: 0.26, reach: 0.55, lift: 0.5 },
-    race: { x: 1.55, z: -3.2, turn: -0.18, reach: 0.55, lift: 0.62 },
-    impostor: { x: 2.15, z: -1.39, turn: -0.31, reach: 0.55, lift: 0.62 },
     // Langs de schutting, tussen het bord met de kamercode en het bankje. Je kunt er aan alle kanten langs.
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
     // Pal naast de zandbak en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
     start: { x: 1.65, z: 0.78, turn: -0.37, size: 1.2, reach: 1 },
     // Achter de zandbak tegen de muur van het huis, tussen de lantaarn en de bloempot.
-    animal: { x: 5.3, z: -0.3, turn: -0.95, reach: 0.65 },
+    animal: { x: 5.02, z: -0.68, turn: -0.95, reach: 0.65 },
   },
   /** Voor de kippen. De open kant wijst naar het kleed; Start staat er pal naast. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },

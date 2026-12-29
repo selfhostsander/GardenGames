@@ -6,8 +6,8 @@ import { ATTACK_REACH } from '../src/sim/round';
 import { SAFE_TIME, Visitors } from '../src/sim/visitors';
 
 const peck: PigeonInput = { ...NO_INPUT, peck: true };
-/** Vrij gras, ver van de voerbakken en het kleed. */
-const LAWN = { x: 1, z: -1.8 };
+/** Vrij gras tussen de kooien en de hangmat aan de ene kant en de tafel aan de andere, ver van het kleed. */
+const LAWN = { x: 2.6, z: -2.6 };
 
 const wait = (visitors: Visitors, seconds: number) => {
   for (let i = 0; i < Math.round(seconds / STEP); i++) visitors.tick();

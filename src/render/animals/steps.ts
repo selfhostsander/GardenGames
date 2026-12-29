@@ -26,6 +26,11 @@ export class Gradual<T> {
 
   constructor(private readonly make: () => Steps<T>) {}
 
+  /** Is het al klaar, zodat `get` niets meer kost? */
+  get isMade(): boolean {
+    return this.made !== null;
+  }
+
   /** Doet één stukje. Geeft true terug als het af is. */
   advance(): boolean {
     if (this.made) return true;

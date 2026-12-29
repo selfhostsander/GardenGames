@@ -56,6 +56,8 @@ interface Shot {
   animals: readonly Spot[];
   /** De schuurdeuren staan open, zoals wanneer de ronde begonnen is. */
   open?: boolean;
+  /** Alle negen kippen zitten in hun kooi. Anders loopt de tikkip los bij Start. */
+  caged?: boolean;
   /** Gebeurt vlak voor de foto. Daarna staat de tijd stil. */
   happens?: (view: SceneView) => void;
   /** Het kindje roept, en het slablaadje ligt op deze plek. */
@@ -216,14 +218,14 @@ export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
   // Iedereen bij elkaar op het kleed, voor public/delen.jpg.
   delen: {
-    map: garden, from: [0.1, 0.9, 5.05], to: [0.05, 0.32, 2], view: 60, animals: [
+    map: garden, caged: true, from: [0.1, 0.9, 5.05], to: [0.05, 0.32, 2], view: 60, animals: [
       animal('pigeon', -0.42, 3.62, 0.5), animal('hedgehog', 0.1, 3.1, 2.7), animal('frog', 0.72, 3.45, 2.5), animal('chicken-white', -1.95, 2.6, -2.3), animal('rabbit-lop', -1.22, 3.2, -2.2),
       animal('chicken-brown', 0.42, 2.45, 2.9), animal('rooster', 1.12, 2.75, 2.3), animal('rabbit-dutch', 1.72, 3.3, 1.9), animal('rabbit-brown', -0.45, 2.35, -2.8),
     ],
   },
   // Voor het laadscherm (public/laden.jpg). Bovenin is plaats voor de naam, onderin voor het bord met het balkje.
   laden: {
-    map: garden, from: [0.1, 0.55, 4.86], to: [0.02, 0.61, 2], view: 64, animals: [
+    map: garden, caged: true, from: [0.1, 0.55, 4.86], to: [0.02, 0.61, 2], view: 64, animals: [
       animal('pigeon', -0.5, 3.5, 2.6), animal('hedgehog', 0.02, 3.35, 2.75), animal('frog', 0.55, 3.55, 2.6), animal('chicken-white', -1.9, 2.7, -2.4), animal('rabbit-lop', -1.35, 3.45, -2.3),
       animal('chicken-brown', 0.55, 2.6, 2.9), animal('rooster', 1.3, 2.95, 2.4), animal('rabbit-dutch', 1.7, 3.6, 2.2), animal('rabbit-brown', -0.42, 2.7, -2.9),
     ],
@@ -570,6 +572,7 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     camera.position.set(...shot.from!);
     camera.lookAt(...shot.to!);
   }
+  view.updateCoop({ choice: 'tag', ready: 0, count: null, round: shot.caged ? raceNow() : null, guests: [] }, { play: () => {}, motor: () => {} }, dt);
   const before = camera.fov;
   if (shot.view) {
     camera.fov = shot.view;
@@ -622,6 +625,8 @@ const api = {
     await document.fonts.ready;
     draw(shot, 1 / 30, 0);
     bakeAll();
+    // De kippen in de kooien worden stukje bij beetje gemaakt.
+    for (let i = 0; i < 2000 && shot.map === garden && !view.coop.isComplete; i++) draw(shot, 1 / 60, 0);
     // Een kip schudt zand op als ze een kleine 2 seconden stilstaat.
     const last = shot.happens ? 66 : 80;
     for (let i = 0; i < last + 10; i++) {
