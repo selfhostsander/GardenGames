@@ -3,6 +3,7 @@ import { order, type Recipe } from './baker';
 import { SOAKED_GLSL } from './animals/soaked';
 import type { Grain } from './metric';
 import { ROOMS_GLSL, roomUniforms } from './rooms';
+import { hasBlocks, SUN_BLOCKS } from './shadowBlocks';
 import { recipes, type SurfaceName } from './surfaces';
 import { MIRROR_GLSL, WEATHER, WEATHER_GLSL, wetSurface } from './weatherShade';
 
@@ -109,8 +110,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
   const { isPacked = false, isPainted = false, fuzz = 0 } = material.userData as { isPacked?: boolean; isPainted?: boolean; fuzz?: number };
   const shine = through === undefined ? null : new THREE.Color(through);
   const own = pooled ? { rough: 'vGloss.x', metal: 'vGloss.y', patches: 'vGloss.z', grime: 'vGloss.w' } : { rough: 'roughness', metal: 'metalness', patches: 'patches', grime: 'grime' };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, worldUniforms(), { dappleMap: DAPPLE_MAP, patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
+  material.onBeforeCompile = (shader, renderer) => {
+    Object.assign(shader.uniforms, worldUniforms(), SUN_BLOCKS, { dappleMap: DAPPLE_MAP, patches: { value: patches }, grime: { value: grime }, through: { value: shine ?? new THREE.Color(0) }, fuzz: { value: fuzz } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vPlace;${thin ? `\nvarying float vPatchy;\n${NOISE_GLSL}` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -132,7 +133,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         uniform float fuzz;
         ${WORLD_GLSL}
         ${WEATHER_GLSL}
-        ${DAPPLE_GLSL}`)
+        ${DAPPLE_GLSL}
+        ${hasBlocks(renderer) ? '#define SUN_BLOCKS' : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float patchy = ${thin ? 'vPatchy' : 'dapple( vPlace * 0.9 ) * 0.6 + dapple( vPlace * 3.7 + 9.0 ) * 0.4'};
         diffuseColor.rgb *= 1.0 + ( patchy - 0.5 ) * 2.0 * ${own.patches};

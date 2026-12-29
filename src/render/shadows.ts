@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ASK_BLOCKS, BLOCKS_GLSL, SPREAD } from './shadowBlocks';
 
 /** Halve hoek waaronder je de zon ziet, in radialen. Iets groter dan echt, want dunne nevel maakt een schaduwrand zachter. */
 const SUN_SIZE = 0.0085;
@@ -29,21 +30,23 @@ const FAR = { from: 9, taps: 5, wide: 3.2 };
  * ding dat de schaduw maakt nog verder weg. `shadowRadius` is hier de breedte van de rand per eenheid diepte.
  *
  * Bijna overal is het gewoon licht of gewoon donker. Dat zie je aan de eerste metingen, en dan is de rest niet nodig.
+ *
+ * De lussen hebben vaste grenzen, zodat de videokaart ze uitschrijft. Zoekt hij de punten in de lus op in een lijst, dan
+ * duurt een beeld op volle scherpte zomaar een milliseconde langer.
  */
-const softShadow = (taps: number) => /* glsl */`
+const softShadow = (taps: number) => /* glsl */`${BLOCKS_GLSL}
 float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
   vec3 spot = shadowCoord.xyz / shadowCoord.w;
-  // Altijd 0, maar dat weet de videokaart vooraf niet. Daardoor schrijft hij deze lussen niet uit, en dat scheelt laadtijd.
-  int first = int( min( shadowIntensity, 0.0 ) );
   float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2, s = sin( phi ), c = cos( phi );
   vec2 texel = 1.0 / shadowMapSize;
   mat2 spin = mat2( c * texel.x, s * texel.y, - s * texel.x, c * texel.y );
   #ifdef THIN
     // Iets duns heeft zelf bijna geen oppervlak om een mooie rand op te zien, en er staan er heel veel van.
     if ( spot.x < 0.0 || spot.x > 1.0 || spot.y < 0.0 || spot.y > 1.0 || spot.z > 1.0 ) return 1.0;
+    ${ASK_BLOCKS('0.00002 - shadowBias * 1.6')}
     const vec2 NEAR[ ${THIN_TAPS} ] = ${disc(THIN_TAPS, 2.6)};
     float thinLight = 0.0;
-    for ( int i = first; i < ${THIN_TAPS}; i ++ ) thinLight += textureLod( shadowMap, vec3( spot.xy + spin * NEAR[ i ], spot.z + shadowBias * 1.6 ), 0.0 );
+    for ( int i = 0; i < ${THIN_TAPS}; i ++ ) thinLight += textureLod( shadowMap, vec3( spot.xy + spin * NEAR[ i ], spot.z + shadowBias * 1.6 ), 0.0 );
     return mix( 1.0, thinLight / ${THIN_TAPS}.0, shadowIntensity );
   #else
   // Hoe scheef het oppervlak in de kaart ligt. Zonder dat valt er schaduw van een helling op zichzelf.
@@ -53,11 +56,12 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   lean = clamp( lean * texel, vec2( shadowBias * 2.0 ), vec2( - shadowBias * 2.0 ) ) * shadowMapSize;
   spot.z += shadowBias;
   if ( spot.x < 0.0 || spot.x > 1.0 || spot.y < 0.0 || spot.y > 1.0 || spot.z > 1.0 ) return 1.0;
+  ${ASK_BLOCKS(SPREAD)}
   float gap = 0.0, light = 0.0;
   #ifdef STANDARD
     if ( vViewPosition.z > ${FAR.from.toFixed(1)} ) {
       const vec2 DISTANT[ ${FAR.taps} ] = ${disc(FAR.taps, FAR.wide)};
-      for ( int i = first; i < ${FAR.taps}; i ++ ) {
+      for ( int i = 0; i < ${FAR.taps}; i ++ ) {
         vec2 o = spin * DISTANT[ i ];
         light += textureLod( shadowMap, vec3( spot.xy + o, spot.z + dot( o, lean ) ), 0.0 );
       }
@@ -66,18 +70,18 @@ float getShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
   #endif
   const vec2 STEPS[ ${SEARCHES} ] = vec2[](${GAPS.slice(0, -1).map((from, i) => `vec2( ${(from / SHADOW_DEPTH).toFixed(6)}, ${((GAPS[i + 1]! - from) / SHADOW_DEPTH).toFixed(6)} )`).join(', ')});
   const vec2 AROUND[ ${SEARCHES} ] = ${disc(SEARCHES, SOFT.most * 0.8)};
-  for ( int i = first; i < ${SEARCHES}; i ++ ) {
+  for ( int i = 0; i < ${SEARCHES}; i ++ ) {
     vec2 o = spin * AROUND[ i ];
     gap += ( 1.0 - textureLod( shadowMap, vec3( spot.xy + o, spot.z + dot( o, lean ) - STEPS[ i ].x ), 0.0 ) ) * STEPS[ i ].y;
   }
   spin *= clamp( gap * shadowRadius, ${SOFT.least.toFixed(2)}, ${SOFT.most.toFixed(2)} );
   const vec2 SPOTS[ ${taps} ] = ${disc(taps)};
-  for ( int i = first; i < ${FIRST}; i ++ ) {
+  for ( int i = 0; i < ${FIRST}; i ++ ) {
     vec2 o = spin * SPOTS[ i ];
     light += textureLod( shadowMap, vec3( spot.xy + o, spot.z + dot( o, lean ) ), 0.0 );
   }
   if ( gap > 0.0 ? light < 0.001 : light > ${FIRST - 0.001} ) return mix( 1.0, light / ${FIRST}.0, shadowIntensity );
-  for ( int i = first + ${FIRST}; i < ${taps}; i ++ ) {
+  for ( int i = ${FIRST}; i < ${taps}; i ++ ) {
     vec2 o = spin * SPOTS[ i ];
     light += textureLod( shadowMap, vec3( spot.xy + o, spot.z + dot( o, lean ) ), 0.0 );
   }

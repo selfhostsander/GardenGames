@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GameMap } from '../maps/types';
 import { useHaze } from './haze';
 import { quality } from './quality';
+import { ShadowBlocks } from './shadowBlocks';
 import { fitShadow, SUN_MAP, useSoftShadows } from './shadows';
 import { bakeClouds, drawsFloats, lightFromSky, MOONLIGHT, SKY_WEATHER, skyMaterial, SUN } from './sky';
 import { SkyLights } from './skyLights';
@@ -43,6 +44,7 @@ export class Daylight {
     sun.shadow.bias = -0.0001;
     sun.shadow.normalBias = 0.008;
     scene.add(sun, sun.target);
+    if (tier !== 'laag') new ShadowBlocks(renderer, sun.shadow);
 
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), skyMaterial(new THREE.Texture(), true));
     this.dome.name = 'hemel';
