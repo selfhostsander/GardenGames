@@ -143,7 +143,9 @@ function floraMaterial(through: string, sway: number): THREE.MeshStandardMateria
             float pressed = 0.0, under = 1.0;
             for ( int i = 0; i < ${MOST_FEET}; i ++ ) {
               if ( lawnFeet[ i ].w <= 0.0 ) break;
-              float reach = distance( foot.xz, lawnFeet[ i ].xz ) / lawnFeet[ i ].w, height = lawnFeet[ i ].y - foot.y;
+              vec2 off = foot.xz - lawnFeet[ i ].xz;
+              if ( dot( off, off ) > lawnFeet[ i ].w * lawnFeet[ i ].w * 1.96 ) continue;
+              float reach = length( off ) / lawnFeet[ i ].w, height = lawnFeet[ i ].y - foot.y;
               pressed = max( pressed, ( 1.0 - smoothstep( 0.5, 1.2, reach ) ) * ( 1.0 - smoothstep( 0.04, 0.16, height ) ) );
               under *= lawnShade( reach, height );
             }

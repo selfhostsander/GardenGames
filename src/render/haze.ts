@@ -58,12 +58,13 @@ export function useSqueezedLight(): void {
 /**
  * Het tussenbeeld waar samengeperst licht in past. Tien bits per kleur is half zo veel als kommagetallen, en met vier
  * metingen per beeldpunt scheelt dat de videokaart veel heen en weer schrijven. Alfa houdt maar vier standen over.
+ * De diepte van elke meting apart is na het tekenen niet meer nodig, dus die hoeft de videokaart niet te bewaren.
  * Alles wat de tuin tekent moet dit gebruiken: bij een andere soort beeld maakt de videokaart elk materiaal opnieuw klaar.
  */
 export const squeezedTarget = (width = 1, height = 1): THREE.WebGLRenderTarget => new THREE.WebGLRenderTarget(width, height, {
   // Three.js kent deze soort niet bij naam, maar geeft een naam uit WebGL gewoon door.
   type: 'UNSIGNED_INT_2_10_10_10_REV' as unknown as THREE.TextureDataType, internalFormat: 'RGB10_A2',
-  samples: 4, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType),
+  samples: 4, storeMultisampledDepthBuffer: false, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType),
 });
 /** Voor een beeld waar niemand de diepte van nodig heeft: dan hoeft de videokaart die niet te bewaren. */
 export function forgetDepth(target: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {

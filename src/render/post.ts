@@ -13,6 +13,8 @@ const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, 
   new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false });
 
 const buffer = () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+/** Alleen licht, zonder alfa. Dat past in de helft van de ruimte. */
+const lightBuffer = () => new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, internalFormat: 'R11F_G11F_B10F', depthBuffer: false });
 
 const BLOOM_LEVELS = 5;
 /** Zoveel richtingen en stappen zoekt de omgevingsschaduw af, en zoveel metingen nemen de zonnestralen. De korrel die dat geeft, wordt daarna weggeveegd. */
@@ -21,7 +23,7 @@ const [SLICES, STEPS, SHAFTS] = [2, 3, 8];
 /** Nabewerking: het beeld wordt eerst met echte lichtsterktes getekend, en daarna ontwikkeld zoals een foto. */
 export class Post {
   private readonly target = squeezedTarget();
-  private readonly glow = Array.from({ length: BLOOM_LEVELS }, buffer);
+  private readonly glow: THREE.WebGLRenderTarget[];
   private readonly air = [buffer(), buffer()] as const;
   private readonly soft = buffer();
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
@@ -62,8 +64,9 @@ export class Post {
         float r = sqrt( ( float( i ) + 0.5 ) / 12.0 ), a = float( i ) * 2.3999632 + turn;
         vec2 uv = at + vec2( cos( a ), sin( a ) ) * r * texel * 7.0;
         // Een scherp ding vloeit nooit uit over zijn omgeving.
-        float w = clamp( ( unsharp( metresAt( texture2D( depthMap, uv ).r ) ) - r ) * 6.0 + 1.0, 0.0, 1.0 );
-        sum += vec4( texture2D( source, uv ).rgb, 1.0 ) * w;
+        float w = clamp( ( unsharp( metresAt( textureLod( depthMap, uv, 0.0 ).r ) ) - r ) * 6.0 + 1.0, 0.0, 1.0 );
+        // Bijna overal is alles scherp. Dan hoeft de kleur er niet bij.
+        if ( w > 0.0 ) sum += vec4( textureLod( source, uv, 0.0 ).rgb, 1.0 ) * w;
       }
       gl_FragColor = vec4( sum.rgb / max( sum.a, 0.001 ), sum.a / 12.0 );
     }`, { ...this.view, source: { value: this.target.texture }, texel: { value: new THREE.Vector2() } });
@@ -171,12 +174,15 @@ export class Post {
       gl_FragColor = linearToOutputTexel( vec4( color, 1.0 ) );
       gl_FragColor.rgb += ( random( gl_FragCoord.xy + seed ) + random( gl_FragCoord.xy + seed + 17.0 ) - 1.0 ) / 170.0;
     }`, {
-    ...this.view, source: { value: this.target.texture }, glow: { value: this.glow[0]!.texture }, air: { value: this.air[0].texture }, soft: { value: this.soft.texture },
+    ...this.view, source: { value: this.target.texture }, glow: { value: null }, air: { value: this.air[0].texture }, soft: { value: this.soft.texture },
     texel: { value: new THREE.Vector2() }, sunInView: this.look.uniforms.sunInView!, sunColor: WORLD.sunColor, exposure: { value: EXPOSURE }, seed: { value: 0 },
   }, { AIR: '', LENS: '' });
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly sun: THREE.DirectionalLight) {
     this.quad.frustumCulled = false;
+    // Sommige telefoons kunnen wel op halve kommagetallen tekenen, maar niet op dit.
+    this.glow = Array.from({ length: BLOOM_LEVELS }, renderer.extensions.has('EXT_color_buffer_float') ? lightBuffer : buffer);
+    this.develop.uniforms.glow!.value = this.glow[0]!.texture;
     useSqueezedLight();
   }
 

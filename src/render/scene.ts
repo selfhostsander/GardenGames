@@ -25,6 +25,7 @@ import { bakeGarden } from './bake';
 import { forgetBones, withBones } from './bones';
 import { bakeAgain, bakeFirst, bakeSome, isBaking, isBakingFirst } from './baker';
 import { Daylight, SUNSHINE } from './daylight';
+import { byDepth } from './drawOrder';
 import { EXPOSURE } from './film';
 import { soakAnimal } from './animals/soaked';
 import { Coop, type CoopEars, type CoopState } from './hens/coop';
@@ -40,7 +41,7 @@ import { PetrykChild, type ChildNews } from './petrykChild';
 import { PodiumView } from './podium';
 import { Post } from './post';
 import { Puff, warmFeather } from './puff';
-import { quality } from './quality';
+import { quality, videoCard } from './quality';
 import { buildRace } from './race';
 import { RaceStage } from './raceStage';
 import { fadeRooms, isLighting, lightRooms, relightRooms, setOutside, setRooms, shinePanes } from './rooms';
@@ -212,11 +213,15 @@ export class SceneView {
 
   constructor(private readonly canvas: HTMLCanvasElement, private map: GameMap) {
     const { tier } = quality();
-    // Met nabewerking worden de randen al eerder glad gemaakt.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !quality().post, powerPreference: 'high-performance' });
-    const post = quality().post && drawsFloats(this.renderer);
+    // Met nabewerking komt de tuin in een eigen beeld, met gladde randen en diepte. De pagina krijgt dan alleen het resultaat.
+    const isDirect = !quality().post || !videoCard().floats;
+    // Three.js vraagt altijd om een doorzichtig beeld. Dit is dicht, en dan hoeft de browser het niet met de pagina te mengen.
+    const context = canvas.getContext('webgl2', { alpha: false, depth: isDirect, stencil: false, antialias: isDirect, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, ...(context && { context }) });
+    const post = !isDirect && drawsFloats(this.renderer);
     // Fouten in een shader opvragen betekent wachten op de videokaart. De tests en `npm run dev` letten er al op.
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    this.renderer.setOpaqueSort(byDepth);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
@@ -474,7 +479,7 @@ export class SceneView {
     this.sharpness.deviceRatio = window.devicePixelRatio;
     this.sharpness.most = Math.max(Math.sqrt(MANY_PIXELS / page), Math.min(1, Math.sqrt(MOST_PIXELS / page)));
     const finest = Math.min(this.sharpness.deviceRatio, this.sharpness.most);
-    if (this.post) this.post.share = this.sharpness.ratio / finest;
+    if (this.post) this.post.share = this.reflections.share = this.sharpness.ratio / finest;
     const ratio = this.post ? finest : this.sharpness.ratio;
     if (width === this.width && height === this.height && ratio === this.renderer.getPixelRatio()) return;
     [this.width, this.height] = [width, height];

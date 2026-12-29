@@ -167,6 +167,8 @@ export class Reflections {
   private map: GameMap | null = null;
   /** De camera staat pas goed na het eerste beeld, en dan zijn ook de schaduwen er. */
   private frames = 0;
+  /** Zo groot wordt de tuin zelf getekend, als deel van het beeld op de pagina. Een spiegelbeeld hoeft niet fijner te zijn. */
+  share = 1;
   /** Van deze tuin zijn er nog geen foto's. */
   isMissing = false;
   /** Op de foto's ontbrak nog iets, dus ze moeten later over. */
@@ -325,7 +327,7 @@ export class Reflections {
     const { renderer, scene, camera, size, picture } = this;
     if (!picture) return;
     renderer.getDrawingBufferSize(size);
-    const share = 0.35;
+    const share = 0.35 * this.share;
     const [width, height] = [Math.round(size.x * share), Math.round(size.y * share)];
     if (picture.width !== width || picture.height !== height) picture.setSize(width, height);
 

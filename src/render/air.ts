@@ -96,16 +96,21 @@ void main() {
       vec3 n = normalize( cross( dx, dy ) );
       seen = skySeen( ( vec2( here ) + 0.5 ) / vec2( textureSize( depthMap, 0 ) ), p * 0.9995, n, noise, dither( gl_FragCoord.yx + 41.0 ) );
       seen = mix( seen, 1.0, smoothstep( 15.0, 30.0, far ) );
-      float sun = max( 0.0, dot( n, sunInView ) ) * inSun( p + n * 0.015 ) * sunToSky;
-      share = sun / ( 1.0 + sun );
+      if ( sunToSky > 0.0 ) {
+        float sun = max( 0.0, dot( n, sunInView ) ) * inSun( p + n * 0.015 ) * sunToSky;
+        share = sun / ( 1.0 + sun );
+      }
     }
   #endif
   #ifdef SHAFTS
-    float reach = min( length( p ), ${SHAFT_LENGTH.toFixed(1)} );
-    vec3 ray = normalize( p ) * reach / float( SHAFTS );
-    for ( int i = 0; i < SHAFTS; i ++ ) lit += inSun( ray * ( float( i ) + noise ) );
-    // Kwadratisch: zo zie je strepen licht tussen de bomen door, en wordt de tuin geen mistbank.
-    lit *= lit / float( SHAFTS ) * reach / float( SHAFTS );
+    // Zonder zon zijn er geen stralen.
+    if ( sunToSky > 0.0 ) {
+      float reach = min( length( p ), ${SHAFT_LENGTH.toFixed(1)} );
+      vec3 ray = normalize( p ) * reach / float( SHAFTS );
+      for ( int i = 0; i < SHAFTS; i ++ ) lit += inSun( ray * ( float( i ) + noise ) );
+      // Kwadratisch: zo zie je strepen licht tussen de bomen door, en wordt de tuin geen mistbank.
+      lit *= lit / float( SHAFTS ) * reach / float( SHAFTS );
+    }
   #endif
   gl_FragColor = vec4( seen, far, lit, share );
 }`;

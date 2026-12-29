@@ -39,7 +39,7 @@ Alles staat in [src/render](src/render). Een materiaal vraag je met `surface('ba
 
 Binnen valt er geen licht door de muren. [rooms.ts](src/render/rooms.ts) rekent één keer uit hoeveel licht er in elke kamer komt; waar de ramen en lampen zitten staat in [houseRooms.ts](src/render/houseRooms.ts). De bouwdelen voor meubels staan in [interior.ts](src/render/interior.ts).
 
-Met `npm run foto -- --meet tuin-start` maak je een foto en zie je hoe lang één beeld duurt. Zet er `--vraag "beeld=laag"` bij om te zien wat een telefoon krijgt.
+Met `npm run foto -- --meet tuin-start` maak je een foto en zie je hoe lang één beeld duurt. Zet er `--vraag "beeld=laag"` bij om te zien wat een telefoon krijgt, of `--maat 1728x1117 --dichtheid 2` voor elk beeldpunt van een MacBook Pro van 16 inch.
 
 ## Een voorwerp toevoegen
 

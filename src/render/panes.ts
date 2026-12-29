@@ -25,11 +25,15 @@ export interface PaneOptions {
   lit?: boolean;
 }
 
+/** Twaalf keer toeval per raam, gelijk aan `chance( seed, 1.0 )` tot en met `chance( seed, 12.0 )`. Eén keer uitrekenen is genoeg. */
+const LUCK_GLSL = 'flat varying vec4 vGlassLuck0, vGlassLuck1, vGlassLuck2;';
+
 /** `ray` gaat vanaf het glas de kamer in: x langs het raam, y omhoog, z naar binnen. Alle maten zijn in meters. */
 const ROOM_GLSL = /* glsl */`
 varying vec4 vGlassAt;
 varying vec4 vGlassRoom;
 varying vec2 vGlassSplit;
+${LUCK_GLSL}
 ${SURROUNDINGS_GLSL}
 
 float chance( float seed, float n ) { return placeHash( vec3( seed * 1.37 + 0.5, n * 2.11 + 0.5, 4.5 ) ); }
@@ -104,31 +108,31 @@ const ROOM_LIGHT = /* glsl */`
   float brightness = 1.0 - 0.45 * isShed;
 
   // --- De kamer: een doos achter het raam ---
-  vec3 low = vec3( - most.x - 0.35 - 1.3 * chance( seed, 1.0 ), - most.y - mix( 0.85, 0.95, chance( seed, 2.0 ) ), 0.0 );
-  vec3 high = vec3( most.x + 0.35 + 1.3 * chance( seed, 3.0 ), most.y + 0.32, mix( 2.6 + 1.8 * chance( seed, 4.0 ), 1.7, isShed ) );
+  vec3 low = vec3( - most.x - 0.35 - 1.3 * vGlassLuck0.x, - most.y - mix( 0.85, 0.95, vGlassLuck0.y ), 0.0 );
+  vec3 high = vec3( most.x + 0.35 + 1.3 * vGlassLuck0.z, most.y + 0.32, mix( 2.6 + 1.8 * vGlassLuck0.w, 1.7, isShed ) );
   vec3 safe = vec3( abs( ray.x ) < 0.0001 ? 0.0001 : ray.x, abs( ray.y ) < 0.0001 ? 0.0001 : ray.y, ray.z );
   vec3 far = ( mix( low, high, step( 0.0, safe ) ) - vec3( at, 0.0 ) ) / safe;
   float t = min( min( far.x, far.y ), far.z );
   vec3 hit = vec3( at, 0.0 ) + ray * t;
-  vec3 lampAt = vec3( ( chance( seed, 5.0 ) - 0.5 ) * most.x, high.y - 0.62, high.z * 0.5 );
+  vec3 lampAt = vec3( ( vGlassLuck1.x - 0.5 ) * most.x, high.y - 0.62, high.z * 0.5 );
   const vec3 glow = vec3( 0.92, 0.7, 0.46 );
   vec3 color;
   vec3 facing;
   if ( t == far.z ) {
     facing = vec3( 0.0, 0.0, - 1.0 );
-    color = paintOf( chance( seed, 6.0 ) );
+    color = paintOf( vGlassLuck1.y );
     // Een deur, en een schilderij of een kast.
-    float doorAt = mix( low.x + 0.55, high.x - 0.55, step( 0.5, chance( seed, 7.0 ) ) );
+    float doorAt = mix( low.x + 0.55, high.x - 0.55, step( 0.5, vGlassLuck1.z ) );
     float height = hit.y - low.y;
     color = mix( color, vec3( 0.62, 0.6, 0.55 ), blockAt( vec2( hit.x - doorAt, height - 1.02 ), vec2( 0.47, 1.05 ), 0.004 ) );
     color *= 1.0 - 0.45 * ( blockAt( vec2( hit.x - doorAt, height - 1.02 ), vec2( 0.4, 1.0 ), 0.01 ) - blockAt( vec2( hit.x - doorAt, height - 1.02 ), vec2( 0.385, 0.985 ), 0.01 ) );
-    vec2 picture = vec2( hit.x - ( low.x + high.x ) * 0.5 - ( chance( seed, 8.0 ) - 0.5 ), height - 1.55 );
-    vec2 frame = vec2( 0.2 + 0.2 * chance( seed, 9.0 ), 0.18 + 0.14 * chance( seed, 10.0 ) );
-    vec3 art = mix( vec3( 0.55, 0.52, 0.45 ), paintOf( chance( seed, 11.0 ) ) * 0.5, smoothstep( 0.35, 0.6, placeNoise( vec3( picture * 7.0, seed ) ) ) );
+    vec2 picture = vec2( hit.x - ( low.x + high.x ) * 0.5 - ( vGlassLuck1.w - 0.5 ), height - 1.55 );
+    vec2 frame = vec2( 0.2 + 0.2 * vGlassLuck2.x, 0.18 + 0.14 * vGlassLuck2.y );
+    vec3 art = mix( vec3( 0.55, 0.52, 0.45 ), paintOf( vGlassLuck2.z ) * 0.5, smoothstep( 0.35, 0.6, placeNoise( vec3( picture * 7.0, seed ) ) ) );
     color = mix( color, mix( vec3( 0.06, 0.04, 0.025 ), art, blockAt( picture, frame - 0.025, 0.003 ) ), blockAt( picture, frame, 0.003 ) );
   } else if ( t == far.x ) {
     facing = vec3( - sign( safe.x ), 0.0, 0.0 );
-    color = paintOf( chance( seed, 6.0 ) );
+    color = paintOf( vGlassLuck1.y );
   } else if ( ray.y < 0.0 ) {
     facing = vec3( 0.0, 1.0, 0.0 );
     float board = floor( hit.x / 0.14 );
@@ -192,7 +196,7 @@ const ROOM_LIGHT = /* glsl */`
     // De bovenrand van het raam houdt de zon tegen.
     vec2 lit = hung + sunward.xy * 0.2 / max( 0.05, sunward.z );
     float reached = blockAt( lit, most, 0.02 ) * step( 0.0, sunward.z );
-    vec3 weave = clothOf( chance( seed, 12.0 ) ) * ( 0.93 + 0.14 * placeNoise( vec3( hung * vec2( 420.0, 300.0 ), 1.0 ) ) );
+    vec3 weave = clothOf( vGlassLuck2.w ) * ( 0.93 + 0.14 * placeNoise( vec3( hung * vec2( 420.0, 300.0 ), 1.0 ) ) );
     vec3 cloth = weave * ( sunHere * reached * max( 0.0, dot( way, sunward ) ) + sky * 0.5 * mix( 0.3, 1.0, crest ) );
     // Aan de rand is de stof dubbel en dus donkerder.
     inside = mix( inside, cloth * mix( 0.72, 1.0, smoothstep( 0.0, 0.05 + wideOne, abs( hung.x ) - edge ) ), hides );
@@ -298,8 +302,20 @@ function roomGlass(): THREE.MeshStandardMaterial {
     extend: (shader) => {
       Object.assign(shader.uniforms, surroundingsUniforms(GARDEN_VIEW));
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 glassAt;\nattribute vec4 glassRoom;\nattribute vec2 glassSplit;\nvarying vec4 vGlassAt;\nvarying vec4 vGlassRoom;\nvarying vec2 vGlassSplit;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlassAt = glassAt;\nvGlassRoom = glassRoom;\nvGlassSplit = glassSplit;');
+        .replace('#include <common>', '#include <common>\nattribute vec4 glassAt;\nattribute vec4 glassRoom;\nattribute vec2 glassSplit;\nvarying vec4 vGlassAt;\nvarying vec4 vGlassRoom;\nvarying vec2 vGlassSplit;\n' + `${LUCK_GLSL}
+          vec4 luckOf( float seed, vec4 n ) {
+            vec3 p = fract( vec3( seed * 1.37 + 0.5, 0.0, 4.5 ) * 0.3183099 + vec3( 0.71, 0.113, 0.419 ) ) * 17.0;
+            vec4 y = fract( ( n * 2.11 + 0.5 ) * 0.3183099 + 0.113 ) * 17.0;
+            return fract( p.x * y * p.z * ( p.x + y + p.z ) );
+          }`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vGlassAt = glassAt;
+          vGlassRoom = glassRoom;
+          vGlassSplit = glassSplit;
+          float glassSeed = floor( glassRoom.x + 0.5 );
+          vGlassLuck0 = luckOf( glassSeed, vec4( 1.0, 2.0, 3.0, 4.0 ) );
+          vGlassLuck1 = luckOf( glassSeed, vec4( 5.0, 6.0, 7.0, 8.0 ) );
+          vGlassLuck2 = luckOf( glassSeed, vec4( 9.0, 10.0, 11.0, 12.0 ) );`);
       ownLight(shader, ROOM_GLSL, ROOM_LIGHT);
     },
   });

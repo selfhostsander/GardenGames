@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shadeShare } from './air';
+import { drawAs } from './drawOrder';
 import { SHADE_GLSL, scatterFlora, type Flora } from './lawnFlora';
 import { GAP, LawnMap, type LawnPlan } from './lawnMap';
 import { quality } from './quality';
@@ -156,8 +157,9 @@ const BLADE_MAIN = /* glsl */`
       vec4 foot = lawnFeet[ i ];
       if ( foot.w <= 0.0 ) break;
       vec2 off = root - foot.xz;
+      // Verderop merkt het gras er niets van.
+      if ( dot( off, off ) > foot.w * foot.w * 1.96 ) continue;
       float reach = length( off ) / foot.w, height = foot.y - ground.x;
-      if ( reach > 1.4 ) continue;
       float force = ( 1.0 - smoothstep( 0.5, 1.2, reach ) ) * ( 1.0 - smoothstep( 0.04, 0.16, height ) );
       push += off / max( reach * foot.w, 0.02 ) * force;
       pressed = max( pressed, force );
@@ -272,20 +274,24 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
     },
   });
   material.name = 'gras';
-  return material;
+  return drawAs(material, 'gras');
 }
 
 function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
-  return surface('grasgrond', {
+  return drawAs(surface('grasgrond', {
     patches: 0.1,
     behind: true,
     outdoors: true,
     key: 'gazon',
     extend: (shader) => {
       Object.assign(shader.uniforms, uniforms);
+      // De gemiddelde kleur van het plaatje is overal gelijk, dus die hoeft niet per beeldpunt.
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D map;\nflat varying vec3 vAverage;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAverage = max( textureLod( map, vec2( 0.5 ), 12.0 ).rgb, vec3( 0.01 ) );');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <opaque_fragment>', shadeShare('1.0 - covered'))
-        .replace('#include <common>', `#include <common>\n${LAWN_GLSL}`)
+        .replace('#include <common>', `#include <common>\nflat varying vec3 vAverage;\n${LAWN_GLSL}`)
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}\n${FLOOD_GLSL}`)
         .replace('#include <color_fragment>', `
           vec4 lawnHere = texture2D( lawnGround, lawnSpot( vPlace.xz ) ), lawnHow = texture2D( lawnLook, lawnSpot( vPlace.xz ) );
@@ -296,9 +302,8 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           }
           // Van dichtbij kijk je tussen de sprieten door op donkere grond, van ver zie je alleen gras.
           float asGrass = covered * lawnBlur( distance( vPlace.xz, cameraPosition.xz ) );
-          vec3 average = max( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.01 ) );
           float fine = dapple( vPlace * 130.0 ) * 0.5 + dapple( vPlace * 47.0 ) * 0.5;
-          vec3 speckle = mix( vec3( 1.0 ), diffuseColor.rgb / average, 0.4 ) * ( 0.55 + 0.9 * fine );
+          vec3 speckle = mix( vec3( 1.0 ), diffuseColor.rgb / vAverage, 0.4 ) * ( 0.55 + 0.9 * fine );
           // Dezelfde polletjes als de sprieten, tot ze kleiner zijn dan een beeldpunt.
           vec2 inBunch = lawnBunch( vPlace.xz );
           float seen = 1.0 - smoothstep( 0.35, 1.1, max( fwidth( inBunch.x ), fwidth( inBunch.y ) ) );
@@ -311,7 +316,8 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           for ( int i = 0; i < ${MOST_FEET}; i ++ ) {
             vec4 foot = lawnFeet[ i ];
             if ( foot.w <= 0.0 ) break;
-            under *= lawnShade( distance( vPlace.xz, foot.xz ) / foot.w, foot.y - vPlace.y );
+            vec2 off = vPlace.xz - foot.xz;
+            if ( dot( off, off ) < foot.w * foot.w * 1.96 ) under *= lawnShade( length( off ) / foot.w, foot.y - vPlace.y );
           }
           float lawnSun = mix( 1.0, mix( 0.36, ${CANOPY.sun.toFixed(2)}, asGrass ), covered ) * under;
           float lawnSky = mix( 1.0, mix( 0.42, ${CANOPY.sky.toFixed(2)}, asGrass ), covered ) * lawnHow.w * under;
@@ -327,7 +333,7 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           reflectedLight.indirectSpecular *= lawnSky * ( 1.0 - 0.6 * covered );
           vec3 totalDiffuse =`);
     },
-  });
+  }), 'grond');
 }
 
 /** Alle sprieten van één tegel, van belangrijk naar onbelangrijk: verderop tekenen we alleen de eerste. */

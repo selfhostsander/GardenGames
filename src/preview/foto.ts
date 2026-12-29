@@ -726,8 +726,12 @@ const api = {
     }
     return times.sort((a, b) => b - a);
   },
-  /** Zoveel milliseconden kost één beeld, met wachten tot de videokaart klaar is. */
-  measure(count = 60): { ms: number; calls: number; triangles: number; pixels: string } {
+  /**
+   * Zoveel milliseconden kost één beeld. Net als in het spel mag de processor al aan het volgende beeld beginnen, dus er
+   * wordt pas na een paar beelden op de videokaart gewacht. Het snelste kwart telt: de rest zegt vooral wat er verder draait.
+   * `pixels` is hoe groot de tuin zelf getekend is, en niet hoe groot het beeld op de pagina is.
+   */
+  measure(rounds = 16, frames = 6): { ms: number; calls: number; triangles: number; pixels: string } {
     const renderer = view['renderer'] as THREE.WebGLRenderer;
     const gl = renderer.getContext();
     const pixel = new Uint8Array(4);
@@ -739,12 +743,14 @@ const api = {
     const { calls, triangles } = renderer.info.render;
     renderer.info.autoReset = true;
     finish();
-    const start = performance.now();
-    for (let i = 0; i < count; i++) {
-      draw(shown, 0, 1 / 60, true);
+    const times = Array.from({ length: rounds }, () => {
+      const start = performance.now();
+      for (let i = 0; i < frames; i++) draw(shown!, 0, 1 / 60, true);
       finish();
-    }
-    return { ms: (performance.now() - start) / count, calls, triangles, pixels: `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}` };
+      return (performance.now() - start) / frames;
+    }).sort((a, b) => a - b);
+    const { width, height } = view['post']?.['target'] ?? { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
+    return { ms: times[Math.floor(rounds / 4)]!, calls, triangles, pixels: `${width} x ${height}` };
   },
 };
 Object.assign(window, { foto: { ...api, view } });

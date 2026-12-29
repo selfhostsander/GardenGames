@@ -27,12 +27,27 @@ const TIERS: Record<Tier, Quality> = {
   hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 16, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
 };
 
-/** Een videokaart die in de processor zit, of helemaal geen. Die redt de rijkste tuin niet. */
-function isModest(): boolean {
-  const gl = document.createElement('canvas').getContext('webgl2');
+interface Card {
+  name: string;
+  /** Kan hij naar kommagetallen tekenen? Zonder dat is er geen nabewerking. */
+  floats: boolean;
+}
+let card: Card | null = null;
+/** Vraagt één keer welke videokaart het spel krijgt, met een tekening die daarna weer weggaat. */
+export function videoCard(): Card {
+  if (card) return card;
+  // Een laptop met twee videokaarten geeft anders de zuinige, terwijl het spel de snelle krijgt.
+  const gl = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' });
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
   const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  const floats = !gl || Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return (card = { name, floats });
+}
+
+/** Een videokaart die in de processor zit, of helemaal geen. Die redt de rijkste tuin niet. */
+function isModest(): boolean {
+  const { name } = videoCard();
   return /Intel(?!.*\bArc\b)|Radeon\(TM\)( Vega \d+)? Graphics|SwiftShader|llvmpipe|Basic Render/i.test(name);
 }
 
