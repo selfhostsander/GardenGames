@@ -75,6 +75,8 @@ export class Coop {
   private readonly ahead = new RunAhead();
   /** Kippen waarvan de browser de shaders vertaald heeft. Eerder tekenen zou het beeld even stilzetten. */
   private readonly drawable = new Set<GameHen>();
+  /** Van elke kip wat er een schaduw geeft, zolang die uit staat. */
+  private readonly unlit = new Map<GameHen, THREE.Object3D[]>();
   private readonly waited = new Map<GameChoice, number>();
   private readonly pecks = new Map<number, number>();
   private time = 0;
@@ -136,6 +138,7 @@ export class Coop {
       shows ||= isAhead;
     }
     this.root.visible = atHome || shows;
+    for (const hen of this.hens.values()) this.shade(hen, world.simple && hen.where === 'kooi');
     if (!atHome) return;
     const loose = [...this.hens.values()].filter(({ where }) => where !== 'kooi');
     for (const [id, hen] of this.hens) {
@@ -146,17 +149,35 @@ export class Coop {
         continue;
       }
       this.waited.set(id, 0);
-      const others = loose.filter((other) => other !== hen);
       const steps = Math.ceil(waited / LONGEST_STEP);
-      const w = { ...world, dt: waited / Math.max(1, steps), others: others.map(({ walker }) => walker) };
+      world.dt = waited / Math.max(1, steps);
+      if (loose.length > 0) world.others = loose.filter((other) => other !== hen).map(({ walker }) => walker);
       for (let i = 0; i < steps; i++) {
-        for (const other of others) hen.meet(w, other);
-        hen.update(w, id === out);
+        for (const other of loose) if (other !== hen) hen.meet(world, other);
+        hen.update(world, id === out);
       }
     }
+    world.dt = dt;
     const chosen = this.hens.get(choice);
-    if (!round && chosen) this.ahead.inLobby({ ...world, dt }, chosen);
+    if (!round && chosen) this.ahead.inLobby(world, chosen);
     this.scare(state.guests, world);
+  }
+
+  /** Onder het dak van haar kooi zie je haar eigen schaduw bijna niet. Op een telefoon scheelt dat een derde van wat de kippen kosten. */
+  private shade(hen: GameHen, isUnlit: boolean): void {
+    const parts = this.unlit.get(hen);
+    if (isUnlit === (parts !== undefined)) return;
+    if (parts) {
+      for (const part of parts) part.castShadow = true;
+      this.unlit.delete(hen);
+      return;
+    }
+    const lit: THREE.Object3D[] = [];
+    hen.rig.stand.traverse((part) => {
+      if (part.castShadow) lit.push(part);
+    });
+    for (const part of lit) part.castShadow = false;
+    this.unlit.set(hen, lit);
   }
 
   /** Om de hoeveel beelden een kip in haar kooi beweegt. */

@@ -5,6 +5,8 @@
 //   npm run kippen -- race:start --uit /tmp/kip --breed 600 --maat 960x640 --beeld laag --vraag "van=0,1,3&naar=0,0,0&hoek=40"
 // De stukken staan in src/preview/hens.ts: kooi, deur, heen, start, startwijd, boven, langs, terug, thuis, schrik, klaar, tellen, wissel, rij,
 // weg (de laatste tellen voor een spel) en ronde (het begin van een ronde; met --vraag "spel=tag" in de tuin van een ander spel).
+//   npm run kippen -- tag:heen:ffa                  tag gaat naar buiten terwijl ffa naar huis loopt
+//   npm run kippen -- impostor:meten --beeld laag    wat de kippen kosten: rekentijd, tekenopdrachten, driehoeken en laadtijd
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -75,11 +77,15 @@ try {
   for (let i = 0; i < 300 && !(await run('Boolean(window.kippen)')); i++) await wait(100);
   mkdirSync(out, { recursive: true });
   for (const what of args) {
-    const [kip, stuk = 'start'] = what.split(':');
+    const [kip, stuk = 'start', ander] = what.split(':');
     try {
-      const { sounds, track } = await run(`kippen.strip(${JSON.stringify({ kip, stuk, ...order, breed: wide, hoog: Math.round((wide * height) / width) })})`);
+      if (stuk === 'meten') {
+        console.log(`${kip}, beeld ${beeld}\n  ${(await run(`kippen.meten(${JSON.stringify({ kip })})`)).join('\n  ')}`);
+        continue;
+      }
+      const { sounds, track } = await run(`kippen.strip(${JSON.stringify({ kip, stuk, ander, ...order, breed: wide, hoog: Math.round((wide * height) / width) })})`);
       const data = await run(`document.querySelector('#strook').toDataURL('image/jpeg', 0.88)`);
-      const file = join(out, `${kip}-${stuk}.jpg`);
+      const file = join(out, `${[kip, stuk, ander].filter(Boolean).join('-')}.jpg`);
       writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
       console.log(`${file}\n  ${track.join('\n  ')}\n  geluiden: ${sounds.map(({ time, sound, strength }) => `${time} ${sound} (${strength})`).join(', ') || 'geen'}`);
     } catch (error) {

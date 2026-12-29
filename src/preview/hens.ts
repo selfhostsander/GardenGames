@@ -20,6 +20,8 @@ import { PetrykRound } from '../sim/petryk';
 import { STEP } from '../sim/pigeon';
 import { RaceRound } from '../sim/race';
 import { TagRound } from '../sim/tag';
+import { allHens } from '../render/animals/chicken';
+import { Gradual, type Steps } from '../render/animals/steps';
 import { seededRandom } from '../render/textures';
 
 type Place = readonly [number, number, number];
@@ -214,6 +216,62 @@ const api = {
     }
     document.body.append(sheet);
     return { sounds: heard, track };
+  },
+  /** Wat de kippen kosten, gezien vanaf het kleed: rekentijd, tekenen met en zonder kippen, en het maken van hun veren. */
+  async meten({ kip }: Order): Promise<string[]> {
+    const order = { kip, stuk: 'rij' };
+    time = -9;
+    view.setMap(garden);
+    while (!view.coop.isComplete) {
+      step(order, DT, false);
+      await new Promise((done) => setTimeout(done));
+    }
+    bakeAll();
+    for (let i = 0; i < 30; i++) step(order, DT, true);
+    const middle = (all: number[]) => all.sort((a, b) => a - b)[all.length >> 1]!;
+    const renderer = view['renderer'] as THREE.WebGLRenderer;
+    const gl = renderer.getContext();
+    const timed = (job: () => void) => {
+      const from = performance.now();
+      job();
+      return performance.now() - from;
+    };
+    const { state } = stateOf(order, DT);
+    const move = (choice: GameChoice) => {
+      const all = Array.from({ length: 600 }, () => timed(() => view.updateCoop({ ...state, choice }, ears, DT)));
+      const total = all.reduce((sum, ms) => sum + ms, 0) / all.length;
+      return `gemiddeld ${total.toFixed(3)} ms, het traagste beeld ${Math.max(...all).toFixed(2)} ms`;
+    };
+    const lines = [`bewegen, alles in rust: ${move(kip)}`, `bewegen, net gewisseld: ${move(CHOICES.find((id) => id !== kip)!)}`, `en weer terug: ${move(kip)}`];
+    renderer.info.autoReset = false;
+    const draw = (name: string, shows: boolean) => {
+      const times: number[] = [];
+      const counts = { calls: 0, triangles: 0 };
+      for (let i = 0; i < 60; i++) {
+        view.updateCoop(state, ears, DT);
+        view.coop.root.visible = shows;
+        renderer.info.reset();
+        times.push(timed(() => {
+          view.render(DT, true);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        }));
+        counts.calls += renderer.info.render.calls / 60;
+        counts.triangles += renderer.info.render.triangles / 60;
+      }
+      lines.push(`${name}: ${Math.round(counts.calls)} tekenopdrachten, ${Math.round(counts.triangles / 1000)} duizend driehoeken, ${middle(times).toFixed(1)} ms per beeld (met de schaduw erbij)`);
+    };
+    draw('zonder kippen', false);
+    draw('met kippen', true);
+    renderer.info.autoReset = true;
+    allHens.forEach((shapes, i) => {
+      const again = new Gradual(shapes['make'] as () => Steps<unknown>);
+      let longest = 0;
+      const total = timed(() => {
+        for (let isDone = false; !isDone;) longest = Math.max(longest, timed(() => { isDone = again.advance(); }));
+      });
+      lines.push(`veren maken, groep ${i + 1}: ${total.toFixed(0)} ms, langste stap ${longest.toFixed(1)} ms`);
+    });
+    return lines;
   },
 };
 Object.assign(window, { kippen: api });

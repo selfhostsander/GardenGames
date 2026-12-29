@@ -7,7 +7,7 @@ import { FreeForAllRound } from '../src/sim/freeForAll';
 import { HideRound } from '../src/sim/hide';
 import { ImpostorRound } from '../src/sim/impostor';
 import { LightRound } from '../src/sim/light';
-import type { GameMode, RoundGame } from '../src/sim/modes';
+import { CHOICES, type GameMode, type RoundGame } from '../src/sim/modes';
 import { ParkourRound } from '../src/sim/parkour';
 import { PetrykRound } from '../src/sim/petryk';
 import { STEP } from '../src/sim/pigeon';
@@ -167,9 +167,10 @@ describe('de laatste tellen in de lobby', () => {
     }
   });
 
-  it('laat haar terugkomen als het aftellen stopt', () => {
-    const test = new CoopTest('tag').run(2);
+  it.each(CHOICES)('laat de kip van %s terugkomen als het aftellen stopt', (choice) => {
+    const test = new CoopTest(choice).run(2);
     count(test);
+    expect(test.chosen.where).toBe('weg');
     test.state = { ...test.state, count: null };
     test.run(12);
     expect(test.chosen.where).toBe('start');
