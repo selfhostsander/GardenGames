@@ -220,6 +220,11 @@ export class Coop {
     else this.drawable.add(hen);
   }
 
+  /** Er gebeurde iets leuks: elke kip die los is, juicht even. */
+  cheer(): void {
+    for (const hen of this.visible) if (hen.where !== 'kooi') hen.rejoice();
+  }
+
   /** Wie naar een losse kip pikt, laat haar schrikken. */
   private scare(guests: readonly HenGuest[], world: HenWorld): void {
     for (const guest of guests) {

@@ -57,6 +57,8 @@ import { FrameRate } from './ui/frameRate';
 import { FullScreen } from './ui/fullScreen';
 import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
+import { FootballShow } from './footballShow';
+import { canShoot } from './sim/football';
 import { PodiumShow } from './podiumShow';
 import { placeOf, runnerName } from './ui/lightHud';
 import { together } from './ui/messages';
@@ -94,6 +96,7 @@ export class Game {
   private readonly sounds = new Sounds();
   private readonly gardenSounds = new GardenSounds(this.sounds);
   private readonly podium: PodiumShow;
+  private readonly football: FootballShow;
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
   private readonly trial = new QualityTrial(this.tab);
@@ -176,6 +179,7 @@ export class Game {
     canvas.addEventListener('webglcontextlost', () => this.trial.fail());
     this.view = new SceneView(canvas, garden);
     this.podium = new PodiumShow(this.view, this.sounds);
+    this.football = new FootballShow(this.view, this.sounds);
     this.controls = new Controls(canvas);
     this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
@@ -844,6 +848,8 @@ export class Game {
     this.view.updateCamera(self.x, self.y, self.z, look.heading, look.pitch + (races ? RACE_VIEW.pitch : 0), races ? 0 : this.settings.shoulder === 'left' ? -1 : 1, dt);
     this.view.updateFieldOfView(races ? 0 : self.speed, dt, self.car && isBoosted(self.car) ? RACE_VIEW.boost : 0);
     this.view.showNearBowl(round ? null : this.nearby(self), dt);
+    const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
+    this.football.update(this.room.ball(now / 1000, alpha), ear, dt);
     this.drawFrame(now, dt);
 
     this.ui.updateLabels(this.labels(self));
@@ -857,7 +863,6 @@ export class Game {
     this.ui.touch.showStick(this.controls.pad.stick);
     this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && !races && round?.phase !== 'shed' && !isBlind(round, selfId));
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
-    const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     // Wie in een auto zit, loopt niet.
     const { trampoline } = this.view.garden;
     trampoline.mark.show(this.room.highest);
@@ -997,6 +1002,9 @@ export class Game {
       return;
     }
     const near = self ? this.nearby(self) : null;
+    // Een schot gaat voor alles behalve Start en een bak waar je naar kijkt.
+    const ball = self && this.room.ball(performance.now() / 1000, 1);
+    if (ball && canShoot(this.room.map, self, ball)) return;
     // Wie bij een kooi of voerbak iemand anders aanvalt, gebruikt die niet.
     if (self && near && this.attacks(self)) return;
     if (this.travel.trip && (near === 'start' || near === 'tournament' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');

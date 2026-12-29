@@ -471,6 +471,11 @@ export class GameHen {
     if (this.where !== 'kooi') rig.gait.landed.forEach((down) => down && this.say(w, 'stap', clamp(walker.speed / 2)));
   }
 
+  /** Juicht even, zoals wanneer er iemand klaar is. Wie net schrikt of loopt, heeft daar geen tijd voor. */
+  rejoice(): void {
+    if (this.where === 'start' && this.fright === 0) this.cheering = CHEER;
+  }
+
   /** Ziet dat er iemand klaar is, of dat er een seconde voorbij is. */
   private react(w: HenWorld): void {
     if (this.where === 'start' || this.where === 'heen') {

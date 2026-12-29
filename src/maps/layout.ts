@@ -73,6 +73,13 @@ export const layout = {
   },
   /** Voor de kippen. De open kant wijst naar het kleed; Start staat er pal naast. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },
+  /**
+   * Het voetbalveldje op het open gras. De potten liggen links en rechts buiten `length`, zie src/maps/football.ts. Links blijft
+   * er ruimte om in de hangmat te springen.
+   */
+  pitch: { x: -0.85, z: -1.15, length: 4.5, width: 2.4 },
+  /** Het krijtbord met de stand, schuin voor de linkerpot. Zo blijven de stoel en de hangmat vrij. */
+  scoreboard: { x: -3.75, z: -0.15, turn: 0.75 },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
   /** Langs de rechterkant, met de keuken erin. */
   house,

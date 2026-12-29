@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { layout } from '../maps/layout';
 import type { GameMap, RaceMap } from '../maps/types';
+import type { BallView } from '../net/ball';
 import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot, PetrykInfo } from '../sim/petryk';
 import { shootPodium, type Ceremony, type Frame } from '../sim/podium';
@@ -16,6 +17,7 @@ import { runShare, type AnimalModel, type AnimalPose, type Slope } from './anima
 import type { DollView } from './doll';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
+import { FootballView } from './football';
 import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
 import { withBones } from './bones';
@@ -159,6 +161,7 @@ export class SceneView {
   private isCoopMoved = false;
   private readonly frustum = new THREE.Frustum();
   private readonly ball = new THREE.Sphere();
+  private readonly football = new FootballView();
   private readonly spray: SandSpray;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
@@ -212,7 +215,7 @@ export class SceneView {
 
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
-    this.scene.add(this.spray.root, this.motes.root, this.stage.root);
+    this.scene.add(this.spray.root, this.motes.root, this.stage.root, this.football.root);
     this.garden = buildGarden();
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
@@ -360,6 +363,18 @@ export class SceneView {
     this.stage.show(race, map);
   }
 
+  /** De voetbal in de lobbytuin en de stand op het krijtbord. Zonder bal is er een ronde bezig. */
+  showBall(ball: BallView | null): void {
+    this.football.show(ball);
+    this.garden.score.write(ball?.left ?? 0, ball?.right ?? 0);
+  }
+
+  /** Een doelpunt in de pot die hier ligt: er stuiven stof en veertjes uit, en de kip bij Start juicht mee. */
+  celebrateGoal({ x, z }: { x: number; z: number }): void {
+    if (!this.calm.matches) this.puff({ id: 0, x, y: this.map.terrain(x, z), z, yaw: 0, speed: 0, pecks: 0 });
+    this.coop.cheer();
+  }
+
   hasMoleBehind(car: { id: number; x: number; z: number; yaw: number }): boolean {
     return this.stage.hasMoleBehind(car);
   }
@@ -479,7 +494,7 @@ export class SceneView {
   private pressGrass(animals: readonly AnimalView[]): void {
     const { x, z } = this.camera.position;
     const hens = this.coop.visible.filter(({ where }) => where !== 'kooi').map(({ rig }) => ({ x: rig.x, y: rig.floor + rig.air, z: rig.z, dead: false }));
-    const poses = [...animals, ...hens];
+    const poses = [...animals, ...hens, ...this.football.spots];
     const near = poses.length > MOST_FEET ? [...poses].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : poses;
     WORLD.feet.value.forEach((spot, i) => {
       const pose = near[i];

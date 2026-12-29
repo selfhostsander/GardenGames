@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { goals } from '../src/maps/football';
 import { garden, layout } from '../src/maps/garden';
 import { toWorld, isOver } from '../src/sim/shape';
 import { CameraRig } from '../src/sim/cameraRig';
@@ -153,8 +154,10 @@ describe('de naamborden boven de kooien', () => {
 describe('de open tuin', () => {
   const walks = (from: { x: number; z: number }, to: { x: number; z: number }) => walkTo(garden, { ...spawnPigeon(garden, 0), ...from }, to, (at) => gap(at, to) < 0.12);
 
-  it('heeft een vrij gazon in het midden', () => {
+  it('heeft een vrij gazon in het midden, op de doelen en het krijtbord na', () => {
+    const football = [...goals, layout.scoreboard];
     for (let x = -3.8; x <= 1; x += 0.2) for (let z = -2.6; z <= 1.8; z += 0.2) {
+      if (football.some((thing) => gap(thing, { x, z }) < 0.9)) continue;
       expect(resolveCollisions(x, z, PIGEON_RADIUS, garden, garden.terrain(x, z)), `${x}, ${z}`).toEqual({ x, z });
     }
   });

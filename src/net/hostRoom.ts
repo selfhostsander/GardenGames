@@ -15,6 +15,7 @@ import { TagRound } from '../sim/tag';
 import { IMPOSTOR_LIMIT, Tournament, gamePoints, type TournamentInfo } from '../sim/tournament';
 import type { HighJump } from '../sim/trampoline';
 import { Visitors } from '../sim/visitors';
+import { BallPost, BallSight, type BallView } from './ball';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
 import { FINE, PROTOCOL_VERSION, packPigeon, parseClientMessage, type ClientMessage, type Condition, type HostMessage } from './protocol';
@@ -77,6 +78,8 @@ export class HostRoom implements Room {
   private readonly removed = new Set<string>();
   private readonly door = new Door(() => this.status);
   private readonly buffer = new PoseBuffer();
+  private readonly ballPost = new BallPost();
+  private readonly ballSight = new BallSight();
   private previous: PigeonState;
   private current: PigeonState;
   private nextId = HOST_ID + 1;
@@ -182,6 +185,7 @@ export class HostRoom implements Room {
       this.stepTournament();
     } else {
       this.visitors.tick();
+      this.ballSight.push(now, this.visitors.football.ball);
       this.current = this.visitors.get(HOST_ID).state;
       this.publishHighest();
     }
@@ -202,6 +206,13 @@ export class HostRoom implements Room {
     self.emotes = this.current.emotes;
     self.emote = self.dead ? 0 : this.current.emote;
     return [self, ...this.buffer.sample(now)];
+  }
+
+  ball(now: number, alpha: number): BallView | null {
+    if (this.game) return null;
+    const { ball, before } = this.visitors.football;
+    const live = { x: before.x + (ball.x - before.x) * alpha, y: before.y + (ball.y - before.y) * alpha, z: before.z + (ball.z - before.z) * alpha };
+    return { ...ball, ...this.ballSight.look(now, live, this.current, ball.by === HOST_ID) };
   }
 
   setReady(ready: boolean): void {
@@ -235,6 +246,8 @@ export class HostRoom implements Room {
     this.visitors.reset();
     this.previous = this.current = this.visitors.get(HOST_ID).state;
     this.buffer.clear();
+    this.ballPost.forget();
+    this.ballSight.clear();
     this.rules.reset();
     this.publishLobby();
     this.publishPositions();
@@ -269,6 +282,7 @@ export class HostRoom implements Room {
       this.cup.join(id);
       this.publishTournament(true);
     }
+    this.ballPost.forget();
     this.publishPositions();
     // Pas na de posities, want daarvoor is de gast nog aan het binnenkomen.
     if (this.highest) send(channel, { type: 'highest', highest: this.highest });
@@ -394,6 +408,8 @@ export class HostRoom implements Room {
     // Ook de host krijgt alleen te zien wat hij als speler mag weten.
     const own = game?.visibleTo?.(HOST_ID) ?? everyone;
     this.buffer.push(this.now ?? 0, own.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
+    const news = game ? null : this.ballPost.next(this.visitors.football.ball);
+    if (news) for (const { channel } of this.guests.values()) send(channel, news);
     const pigeons = everyone.map((animal) => packPigeon(animal.id, animal.state, animal));
     for (const [id, { channel, ack }] of this.guests) {
       const visible = game?.visibleTo?.(id).map((animal) => animal.id);

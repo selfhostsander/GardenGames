@@ -9,6 +9,7 @@ import type { CarState } from '../sim/raceCar';
 import type { Stamina } from '../sim/stamina';
 import type { HighJump } from '../sim/trampoline';
 import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
+import type { BallView } from './ball';
 import { FINE, type Condition } from './protocol';
 
 /** Een verbinding met één andere browser. De rooms weten niet dat dit PeerJS is. */
@@ -69,6 +70,8 @@ export interface Room {
   step(input: PigeonInput, now: number): void;
   /** Waar elke duif getekend moet worden. `alpha` is hoe ver we tussen twee stappen zitten. */
   poses(now: number, alpha: number): Pose[];
+  /** Waar je de voetbal ziet, of null tijdens een ronde. */
+  ball(now: number, alpha: number): BallView | null;
   setReady(ready: boolean): void;
   setName(name: string): void;
   /** Verander in een ander dier. Iedereen in de tuin ziet dat. */
@@ -88,7 +91,7 @@ export const SILENCE_LIMIT = 8;
 /** Elke zoveelste stap stuurt de host de posities: 15 keer per seconde. */
 export const STEPS_PER_UPDATE = 2;
 /** Anderen tekenen we iets later, zodat haperingen in het netwerk niet opvallen. */
-const DRAW_DELAY = 0.13;
+export const DRAW_DELAY = 0.13;
 
 /** Of je binnenkwam tijdens deze ronde en dus alleen meekijkt. */
 export const isSpectator = (round: RoundInfo | null): boolean => round?.bodyId === NO_BODY;

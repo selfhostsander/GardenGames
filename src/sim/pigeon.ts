@@ -292,7 +292,7 @@ function pastEnd(c: Collider, x: number, z: number): boolean {
   return c.cloth === true && c.kind === 'box' && Math.abs(toLocal(c, x, z).dx) > c.halfW;
 }
 
-function pushOut(x: number, z: number, radius: number, c: Collider): { x: number; z: number } {
+export function pushOut(x: number, z: number, radius: number, c: Collider): { x: number; z: number } {
   const { dx, dz } = toLocal(c, x, z);
   const free = c.kind === 'circle' ? outOfCircle(dx, dz, c.r + radius) : outOfBox(dx, dz, c.halfW, c.halfD, radius);
   return free ? toWorld(c, free.dx, free.dz) : { x, z };

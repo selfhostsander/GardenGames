@@ -180,8 +180,8 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  C  H                      stoel     |
  H  A                       statafel | HUIS
  U  N                       lantaarns| raam
- T  G         open gazon             |
- T  M                               o Dier
+ T  G   doel    bal    doel          |
+ T  M  krijtbord                    o Dier
  I  A               kip              |
  N  T                                |
  G  BORDJE              o START      |
@@ -210,6 +210,7 @@ Alles staat langs de rand, zodat het midden één open gazon is: je loopt van he
 - Een rieten stoel naast een statafel met lantaarns, met de zitting naar het kleed
 - Een bankje, en een bloempot met roze bloemen
 - Een blauw-wit kleed op het gras, waar spelers binnenkomen
+- Een veldje met een bal, twee omgevallen bloempotten en een krijtbord
 - Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Een konijn dat er stilstaat, gaat graven: neus omlaag, krabben met de voorpoten, en het zand vliegt naar achteren. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
 - Zonnig weer met een blauwe lucht
 
@@ -236,6 +237,18 @@ Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de schuu
 - **Iedereen rekent de kippen zelf uit** (`src/render/hens`). Over het netwerk gaat alleen welk spel gekozen is. Wie later binnenkomt, ziet dus meteen de goede kip bij Start.
 - **Weinig beweging** in je systeem? Dan doen de kippen rustiger aan.
 - **Een nieuw spel** krijgt er een kooi en een kip bij.
+
+### Voetballen
+Op het gras voor de kooien ligt een bal, voor zolang nog niet iedereen er is. Er zijn geen teams, geen menu en geen begin: je loopt erheen en weer weg.
+
+- **Duwen en schieten:** loop je tegen de bal, dan rolt hij voor je uit. Een pik is een schot, naar waar je kijkt. De bal duwt nooit terug en laat niemand haperen.
+- **Waar een pik voor is:** bij Start altijd voor Start. Kijk je naar een andere voerbak of een kooi, dan daarvoor. Anders voor de bal, en pas daarna voor een dier dat in de buurt staat.
+- **Doelen:** twee omgevallen bloempotten. Op het krijtbord staat hoeveel ballen er in elke pot gingen. Bij een doelpunt klinkt de pot, stuiven er stof en veertjes op en juicht de kip bij Start. Daarna rolt de bal zelf terug naar het midden.
+- **Nooit kwijt:** ligt de bal 5 seconden naast het veldje, dan rolt hij vanzelf terug, om voorwerpen en stilstaande dieren heen en met een wipje over lage randen. Lukt dat niet, dan rolt hij na 12 seconden overal doorheen.
+- **De stand** begint opnieuw na een ronde, en als er nog maar één speler over is. Tijdens een ronde is er geen bal, ook niet bij Hide & seek.
+- **Over het netwerk:** de host rekent de bal uit (`src/sim/football.ts`) en stuurt hem vlak voor de posities, alleen als er iets verandert. Een gast rekent zelf vooruit, net als bij zijn eigen dier, dus een duw of schot voelt meteen (`src/net/ball.ts`). Een bal waar een ander mee bezig is, zie je even laat als dat dier. Anders rolt hij los voor hem uit.
+- Iets anders dan een dier geeft de bal een zet met `Football.push`.
+- Het veldje en het krijtbord staan in `src/maps/layout.ts`. De potten volgen uit het veldje (`src/maps/football.ts`).
 
 ### Voerbakken als knoppen
 Je loopt naar een voerbak en pikt erin om hem te gebruiken. Er zijn er drie, met hun bordje naar het kleed gedraaid. Start is het grootst en staat pal naast de zandbak. Dier staat daarachter tegen de muur van het huis, tussen de lantaarn en de bloempot. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Start en Dier lees je zo vanaf het kleed, en voor Instellingen kijk je even opzij.

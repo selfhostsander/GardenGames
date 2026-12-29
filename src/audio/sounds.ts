@@ -202,6 +202,32 @@ export class Sounds {
     this.noise(0.25, 380, 0.2);
   }
 
+  /** Een schot: de doffe plof van een leren bal. */
+  ballKick(heard: Heard): void {
+    const output = this.place(heard);
+    this.tone(190, 62, 0.13, 0.34, 'sine', 0, output);
+    this.noise(0.045, 1300, 0.2, output);
+  }
+
+  /** De bal raakt iets, van 0 (zacht) tot 1. Een bloempot galmt een beetje na. */
+  ballTap(heard: Heard, strength: number, isClay: boolean): void {
+    const output = this.place(heard);
+    this.tone(160, 75, 0.08, 0.05 + 0.16 * strength, 'sine', 0, output);
+    this.noise(0.035, 700, 0.03 + 0.1 * strength, output);
+    if (!isClay) return;
+    this.tone(596, 590, 0.24, 0.02 + 0.07 * strength, 'sine', 0, output);
+    this.tone(1487, 1480, 0.1, 0.01 + 0.03 * strength, 'sine', 0, output);
+  }
+
+  /** Een doelpunt: de pot klinkt als een klok, met een kort deuntje erachteraan. */
+  ballGoal(heard: Heard): void {
+    // Aan de andere kant van de tuin hoor je het ook nog.
+    const output = this.place({ ...heard, gain: Math.max(0.35, heard.gain) });
+    this.tone(440, 436, 0.5, 0.13, 'sine', 0, output);
+    this.tone(1108, 1100, 0.22, 0.05, 'sine', 0, output);
+    [523, 659, 784, 1047].forEach((note, i) => this.tone(note, note, i === 3 ? 0.3 : 0.1, 0.09, 'triangle', 0.12 + i * 0.085, output));
+  }
+
   land(heard: Heard): void {
     this.noise(0.05, 420, 0.2, this.place(heard));
   }

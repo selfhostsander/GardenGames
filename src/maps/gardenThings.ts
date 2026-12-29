@@ -1,3 +1,4 @@
+import { footballThings } from './football';
 import { CAGE, NAME_BOARD, beforeCage, layout } from './layout';
 import { block, bush, round, shell, type Part, type Thing } from './thing';
 
@@ -259,6 +260,7 @@ export const gardenThings: readonly Thing<GardenLook>[] = [
   ...bowls,
   ...cages,
   ...nameBoards,
+  ...footballThings,
   ...fencePosts,
   sign,
   shedWindow,

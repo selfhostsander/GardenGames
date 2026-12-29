@@ -11,6 +11,7 @@ import { cageRow, type Cage } from './cages';
 import { lathe, shaded } from './joinery';
 import { fence } from './fences';
 import type { Spot } from './foliage';
+import { footballPitch, pitchPatches, type ScoreBoard } from './football';
 import { bench, hammock, hydrangea, sandbox, standingTable, wickerChair } from './gardenFurniture';
 import { buildHedge } from './hedge';
 import { PAVEMENT, buildHouse } from './house';
@@ -43,6 +44,8 @@ export interface GardenView {
   cages: Record<GameChoice, Cage>;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
+  /** De stand van het voetballen. */
+  score: ScoreBoard;
   /** Laat zien bij welke voerbak of kooi je staat. */
   bowlGlow: BowlGlow;
   /** De hangmat waar je op veert, met de hoogste sprong op de schutting. */
@@ -86,7 +89,7 @@ export function buildGardenParts(): GardenView {
     bare: [...rugAreas(), ...PAVEMENT.map((part) => areaOf(part)), ...FEET.map((part) => areaOf(part))],
     obstacles: garden.colliders.filter(growsAround),
     // Onder de franjes ligt het gras plat.
-    patches: [{ area: { kind: 'box', x: layout.rug.x, z: layout.rug.z, halfW: layout.rug.width / 2 + 0.02, halfD: layout.rug.depth / 2 + 0.09 }, height: 0.02, soft: 0.05 }],
+    patches: [{ area: { kind: 'box', x: layout.rug.x, z: layout.rug.z, halfW: layout.rug.width / 2 + 0.02, halfD: layout.rug.depth / 2 + 0.09 }, height: 0.02, soft: 0.05 }, ...pitchPatches()],
   }));
 
   // --- Schutting links, met lampjes. De palen staan in de map. ---
@@ -113,7 +116,8 @@ export function buildGardenParts(): GardenView {
   const { root: dishes, texts } = feedingBowls(bowlGlow);
   const { root: code, text: sign } = codeBoard();
   const { root: row, cages, moving } = cageRow(bowlGlow);
-  root.add(dishes, code, row);
+  const { root: pitch, score } = footballPitch();
+  root.add(dishes, code, row, pitch);
   layout.plants.forEach(({ x, z }, i) => {
     const { tub, leaves } = buildPlant(i);
     const plant = new THREE.Group().add(tub, leaves);
@@ -130,14 +134,14 @@ export function buildGardenParts(): GardenView {
     foldRoof(lantern);
     root.add(lantern);
   }
-  if (!quality().post) root.add(softShadows([...Object.values(bowls), ...Object.values(layout.cages), ...lanterns, layout.chair, layout.table, layout.flowerPot, ...layout.plants]));
+  if (!quality().post) root.add(softShadows([...Object.values(bowls), ...Object.values(layout.cages), ...lanterns, layout.chair, layout.table, layout.flowerPot, layout.scoreboard, ...layout.plants]));
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
   texts.animal.write([{ text: 'Dier', size: 0.38 }, { text: 'verander jezelf', size: 0.225 }]);
   texts.settings.write([{ text: 'Instellingen', size: 0.27 }]);
   texts.start.write([{ text: 'Start', size: 0.38 }]);
 
-  return { root, sign, cages, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, trampoline, moving: [...bowlGlow.moving, ...moving, ...trampoline.moving], innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+  return { root, sign, cages, settingsBowl: texts.settings, startBowl: texts.start, score, bowlGlow, trampoline, moving: [...bowlGlow.moving, ...moving, ...trampoline.moving], innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }
 
 /** Onkruid in de naad tussen een muur en het gras, waar de maaier niet bij kan. */

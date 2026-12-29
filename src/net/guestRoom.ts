@@ -2,6 +2,7 @@ import { mapOf, roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
 import { holdStamina } from '../sim/light';
+import { GuestBall, type BallMessage, type BallView } from './ball';
 import type { LobbyState } from '../sim/lobby';
 import type { RoundInfo } from '../sim/modes';
 import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/pigeon';
@@ -44,6 +45,7 @@ export class GuestRoom implements Room {
   private seq = 0;
   private previous: PigeonState;
   private current: PigeonState;
+  private readonly football: GuestBall;
   private offsetX = 0;
   private offsetZ = 0;
   private offsetY = 0;
@@ -63,7 +65,10 @@ export class GuestRoom implements Room {
     public round: RoundInfo | null,
     public tournament: TournamentInfo | null,
     start: PigeonEntry,
+    ball: BallMessage | null,
   ) {
+    this.football = new GuestBall(garden);
+    if (ball) this.football.tell(ball);
     this.previous = this.current = toState(start, null);
     channel.onMessage = (data) => this.receive(data);
     channel.onClose = () => this.end('host-gone');
@@ -97,6 +102,7 @@ export class GuestRoom implements Room {
       let lobby: LobbyState | null = null;
       let round: RoundInfo | null = null;
       let tournament: TournamentInfo | null = null;
+      let ball: BallMessage | null = null;
       const fail = (reason: JoinProblem) => {
         clearTimeout(timer);
         channel.onMessage = channel.onClose = null;
@@ -112,12 +118,13 @@ export class GuestRoom implements Room {
         if (message?.type === 'lobby') lobby = message.lobby;
         if (message?.type === 'round') round = message.round;
         if (message?.type === 'tournament') tournament = message.tournament;
+        if (message?.type === 'ball') ball = message.ball;
         if (message?.type === 'positions' && id !== null && lobby) {
           // Kijk je alleen mee, dan heb je nog geen eigen plek. Neem die van een ander tot je er een krijgt.
           const self = isSpectator(round) ? message.pigeons[0] : message.pigeons.find((p) => p.id === id);
           if (!self) return;
           clearTimeout(timer);
-          resolve(new GuestRoom(channel, map, id, lobby, keep, round, tournament, self));
+          resolve(new GuestRoom(channel, map, id, lobby, keep, round, tournament, self, ball));
         }
       };
       send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key, open });
@@ -141,6 +148,7 @@ export class GuestRoom implements Room {
     this.pending.push(entry);
     if (this.pending.length > MAX_PENDING) this.pending.shift();
     this.previous = this.current;
+    this.football.step();
     if (this.predicts) this.current = this.advance(this.current, input);
     this.offsetX *= 0.8;
     this.offsetZ *= 0.8;
@@ -167,7 +175,12 @@ export class GuestRoom implements Room {
   private advance(state: PigeonState, input: PigeonInput): PigeonState {
     if (this.round?.mode === 'race') return state.car ? stepCar({ ...state, car: state.car }, input, roundMaps.race) : state;
     const next = stepPigeon(state, input, this.map);
+    if (!this.round) this.football.follow(this.selfId, state, next);
     return this.round?.mode === 'light' && this.round.light === 'red' ? holdStamina(state, next) : next;
+  }
+
+  ball(now: number, alpha: number): BallView | null {
+    return this.round ? null : this.football.view(now, alpha, this.selfId, this.current);
   }
 
   setReady(ready: boolean): void {
@@ -207,6 +220,7 @@ export class GuestRoom implements Room {
     if (message.type === 'tournament') this.tournament = message.tournament;
     if (message.type === 'round') this.changeRound(message.round);
     if (message.type === 'highest') this.highest = message.highest;
+    if (message.type === 'ball') this.football.tell(message.ball);
     if (message.type === 'positions') this.reconcile(message.ack, message.stamina, message.pigeons);
     if (message.type === 'error') {
       this.channel.close();
@@ -220,6 +234,7 @@ export class GuestRoom implements Room {
     // In een toernooi volgt er meteen een ander spel, op een andere map en met een ander dier.
     const isOther = before?.mode !== round?.mode;
     if (isOther) this.buffer.clear();
+    if (round) this.football.clear();
     if (isOther || (!isControlling(before, this.selfId) && isControlling(round, this.selfId))) this.placed = false;
   }
 
@@ -243,7 +258,9 @@ export class GuestRoom implements Room {
       this.offsetY = seen.y - state.y;
       return;
     }
+    this.football.rewind(this.now, pigeons.filter((p) => p !== self));
     for (const { input } of this.pending) state = this.advance(state, input);
+    this.football.settle();
     if (state.life !== this.current.life) {
       // Geraakt: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
       this.previous = this.current = state;

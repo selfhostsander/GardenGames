@@ -1,4 +1,5 @@
 import type { GameMap } from '../maps/types';
+import { Football } from './football';
 import { nearestInteractable } from './interact';
 import { MAX_PLAYERS } from './lobby';
 import { STEP, lookOf, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
@@ -35,12 +36,14 @@ export function gardenVictim<T>(map: GameMap, attacker: Place, others: Iterable<
 /** De spelers in de lobbytuin. Wie geraakt wordt, begint meteen opnieuw. Alleen de host gebruikt dit. */
 export class Visitors {
   private readonly visitors = new Map<number, Visitor>();
-
+  /** De bal op het gras. */
+  readonly football: Football;
   /** De sprongen op de hangmat. */
   readonly jumps: Jumps;
 
   constructor(private readonly map: GameMap) {
     this.jumps = new Jumps(map.trampoline);
+    this.football = new Football(map);
   }
 
   get all(): Visitor[] {
@@ -57,15 +60,18 @@ export class Visitors {
 
   remove(id: number): void {
     this.visitors.delete(id);
+    if (this.visitors.size < 2) this.football.clearScore();
   }
 
   /** Iedereen terug naar zijn eigen startplek. */
   reset(): void {
     for (const id of [...this.visitors.keys()]) this.add(id);
+    this.football.reset();
   }
 
   tick(): void {
     for (const visitor of this.visitors.values()) visitor.safeLeft = Math.max(0, visitor.safeLeft - STEP);
+    this.football.step(this.all.map(({ id, state }) => ({ ...state, id })));
   }
 
   /** Eén stap van een speler. */
@@ -74,7 +80,7 @@ export class Visitors {
     const before = visitor.state;
     visitor.state = stepPigeon(before, input, this.map);
     this.jumps.follow(visitor, before, this.all);
-    if (visitor.state.pecks === before.pecks) return;
+    if (visitor.state.pecks === before.pecks || this.football.peck({ ...visitor.state, id })) return;
     const targets = this.all.filter((other) => other !== visitor && other.safeLeft === 0);
     const victim = gardenVictim(this.map, visitor.state, targets, ({ state }) => state);
     if (!victim) return;

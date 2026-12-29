@@ -1,4 +1,5 @@
 import { roundMaps } from '../maps/rounds';
+import { parseBall, type BallMessage } from './ball';
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from '../sim/animals';
 import { isEmote } from '../sim/emotes';
 import { HEARTS, type FreeForAllInfo } from '../sim/freeForAll';
@@ -22,7 +23,7 @@ import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 import { parseBounce, parseHighJump, type HighJump } from '../sim/trampoline';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 38;
+export const PROTOCOL_VERSION = 39;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -59,6 +60,8 @@ export type HostMessage =
    * die van de ontvanger zelf: hoe moe een ander is, zou verraden wie een speler is.
    */
   | { type: 'positions'; ack: number; stamina: Stamina | null; pigeons: PigeonEntry[] }
+  /** De voetbal in de lobbytuin. Alleen als er iets aan verandert, en altijd vlak voor `positions`: `ack` telt dus ook hier. */
+  | { type: 'ball'; ball: BallMessage }
   | { type: 'error'; reason: HostReason };
 
 /** Wat er in een ronde nog meer aan een dier te zien is. */
@@ -144,6 +147,10 @@ export function parseHostMessage(data: unknown): HostMessage | null {
       const stamina = parseStamina(data.stamina);
       const pigeons = data.pigeons.map(parsePigeon);
       return stamina !== undefined && pigeons.every((p) => p !== null) ? { type: 'positions', ack: data.ack, stamina, pigeons } : null;
+    }
+    case 'ball': {
+      const ball = parseBall(data.ball);
+      return ball && { type: 'ball', ball };
     }
     case 'error':
       return isOneOf(HOST_REASONS, data.reason) ? { type: 'error', reason: data.reason } : null;

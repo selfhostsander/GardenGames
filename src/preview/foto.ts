@@ -186,6 +186,9 @@ const tricks = (kind: AnimalKind): Shot => ({
   ],
 });
 
+/** Legt de voetbal ergens neer, met 3 en 12 op het bord. */
+const ball = (x: number, z: number, up = 0) => (view: SceneView) => view.showBall({ x, z, y: garden.terrain(x, z) + up, mode: 'free', left: 3, right: 12, kicks: 0 });
+
 /** Alle beelden van één vogel, met zijn ogen op hoogte `y`. */
 const bird = (name: string, kind: AnimalKind, y: number): Record<string, Shot> => ({
   [`vogel-${name}`]: views(kind), [`vogel-${name}-doet`]: moves(kind), [`vogel-${name}-kop`]: face(kind, y), [`vogel-${name}-rug`]: back(kind), [`vogel-${name}-kunst`]: tricks(kind),
@@ -237,6 +240,13 @@ export const SHOTS: Record<string, Shot> = {
   'tuin-huis': { map: garden, from: [0.6, 0.95, 4.2], to: [6, 1.35, 0.4], animals: crowd([[2.2, 3, 0.4], [3.6, 2.8, 2], [4.2, 1.6, -1.4]]) },
   'tuin-hoek': { map: garden, from: [1.2, 0.7, 0.4], to: [-5.4, 0.7, -3.4], animals: crowd([[-1.8, -1.6, 0.8], [-3.2, -2.4, 2.2]]) },
   // Dingen in de lobby van dichtbij, op de hoogte van een dier.
+  'voetbal': { map: garden, from: [-1.3, 0.95, 1.5], to: [-1, 0.1, -1.3], view: 70, animals: [animal('frog', -1.7, -1.3, -1.3), animal('chicken-white', 0.2, -0.7, 1.2)], happens: ball(-1.25, -1.2) },
+  'voetbal-bal': { map: garden, from: [-0.55, 0.3, -0.6], to: [-0.85, 0.09, -1.15], view: 38, animals: [animal('pigeon', -1.2, -1.15, -1.5)], happens: ball(layout.pitch.x, layout.pitch.z) },
+  'voetbal-pot': { map: garden, from: [0.2, 0.5, -0.45], to: [1.55, 0.25, -1.2], view: 48, animals: [], happens: ball(1.5, -1.17, 0.04) },
+  'voetbal-pot-links': { map: garden, from: [-1.9, 0.45, -0.3], to: [-3.3, 0.25, -1.2], view: 50, animals: [animal('hedgehog', -2.2, -1.3, 1.4)], happens: ball(-2.5, -1.2) },
+  'voetbal-pot-achter': { map: garden, from: [2.9, 0.65, -0.5], to: [1.6, 0.25, -1.15], view: 48, animals: [], happens: ball(layout.pitch.x, layout.pitch.z) },
+  'voetbal-bord': { map: garden, from: [-2.6, 0.55, 1.1], to: [-3.75, 0.34, -0.15], view: 42, animals: [], happens: ball(layout.pitch.x, layout.pitch.z) },
+  'voetbal-kleed': { map: garden, follow: { pitch: 0.24, side: 1 }, animals: [animal('pigeon', 0, 3.1, 0)], happens: ball(layout.pitch.x, layout.pitch.z) },
   'tuin-bak': { map: garden, from: [0.95, 0.5, 1.15], to: [0.45, 0.16, -0.05], view: 50, animals: [animal('chicken-white', -0.25, 0.35, 2.2)] },
   'tuin-bak-gloed': {
     map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0.35, 0.75, 0.05), animal('rabbit-brown', -0.6, 0.5, -1.4)],
