@@ -200,7 +200,7 @@ Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de hangm
 | Kooi | De kip | Wat ze bij Start doet |
 |---|---|---|
 | **Impostor Finder** | Grijze speurkip met hoed, vergrootglas en plaksnor | Bekijkt spelers door haar vergrootglas, en haar snor valt er steeds af |
-| **Petryk** | Witte kip met een paarse hoofddoek en een slablaadje | Knuffelt haar blaadje en draait weg als je dichtbij komt |
+| **Petryk** | Witte araucana met heel lange oorpluimen en bijna geen staart. Het paars zit alleen in haar kooi | Het kindje uit het spel waggelt met een slablaadje achter haar aan en roept "Petryk, kapustochka!". Ze loopt steeds een stukje weg, kijkt om en neemt stiekem een hapje. In haar kooi zit hij erachter en steekt hij het blaadje door de tralies |
 | **Hide & seek** | Een kartonnen doos met ogen, een kam en pootjes | Zit stil, en schuifelt alleen als jij niet kijkt |
 | **Free for All** | Zwarte bokskip met rode handschoenen, haarband en pleister | Bokst in de lucht en slaat zichzelf soms omver |
 | **Tikkertje** | Oranje kip met een reuzenhand | Rent rondjes om Start en tikt |
