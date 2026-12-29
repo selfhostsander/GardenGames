@@ -28,6 +28,8 @@ const LEAP = 2.55;
 const SHOW = ['kopstand', 'salto', 'radslag', 'kopstand', 'koprol', 'salto-kop'] as const;
 /** Zo ver naar opzij neemt ze een aanloop. */
 const RUNUP = 1.75;
+/** Zoveel meter trekt ze in haar kooi haar poten bij als ze van haar kop komt. */
+const KEEP = 0.045;
 
 /** Van 0 naar 1: rustig op gang, dan doorzetten. */
 const ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
@@ -68,6 +70,8 @@ export class ParkourHen extends GameHen {
   }
 
   // --- Kunstjes op de grond ---
+
+  private keep = KEEP;
 
   private begin(act: Act, from = 0): void {
     [this.act, this.beat, this.from, this.driven] = [act, 0, from, true];
@@ -117,6 +121,11 @@ export class ParkourHen extends GameHen {
         rig.tip = this.from * (1 - share * share * (1.6 - 0.6 * share));
         rig.whirl *= 1 - share;
         Object.assign(rig.pose, { open: 0.8 * (1 - share), flapL: 0.4, flapR: 0.4, bow: 0.35 * share, tuck: 0.6 * Math.sin(share * Math.PI) });
+        if (this.where === 'kooi') {
+          // Ze valt iets verder terug dan waar ze begon. In haar kooi trekt ze haar poten daarom een stukje bij.
+          const far = (share - clamp((t - w.dt) / (0.2 + this.from * 0.13))) * this.keep;
+          this.touch.slide(-Math.sin(walker.yaw) * far, -Math.cos(walker.yaw) * far);
+        }
         if (share < 1) return true;
         this.recoverFrom(w, 1.5);
         return false;
@@ -178,9 +187,9 @@ export class ParkourHen extends GameHen {
   /** In evenwicht op haar kop: vleugels als steun, en poten die telkens net op tijd bijsturen. */
   private balance(w: HenWorld, stands: number): void {
     const { rig } = this;
-    // Eerst flink wiebelen, dan heeft ze het te pakken, en af en toe gaat het bijna mis.
-    const almost = w.calm ? 0 : Math.max(0, Math.sin(stands * 1.15 - 0.6)) ** 6;
-    const wild = (w.calm ? 0.25 : 0.45) + Math.exp(-stands * 1.6) * 0.7 + almost * 1.7;
+    // Eerst flink wiebelen, dan heeft ze het te pakken, en af en toe gaat het bijna mis. In haar kooi is daar geen ruimte voor.
+    const almost = w.calm || this.where === 'kooi' ? 0 : Math.max(0, Math.sin(stands * 1.15 - 0.6)) ** 6;
+    const wild = (w.calm || this.where === 'kooi' ? 0.25 : 0.45) + Math.exp(-stands * 1.6) * 0.7 + almost * 1.7;
     const [sway, lean] = [Math.sin(w.time * 4.3) * 0.6 + Math.sin(w.time * 7.1 + 1) * 0.4, Math.sin(w.time * 3.7 + 2) * 0.6 + Math.sin(w.time * 6.3) * 0.4];
     rig.tip += sway * 0.1 * wild;
     rig.roll = lean * 0.17 * wild;
@@ -373,13 +382,17 @@ export class ParkourHen extends GameHen {
     if (this.sunk > 0) return;
     this.rest -= w.dt;
     if (this.rest > 0 || this.clock < 3) return super.inCage(w);
-    // Voor een kopstand heeft ze ruimte voor zich nodig: eerst naar achteren.
-    const back = this.local(-0.05, -0.17);
-    if (gapTo(this.walker, back) > 0.04) return void this.walker.go([back], w.dt, 0.4);
-    if (!this.walker.face(this.inside.yaw, w.dt)) return;
+    // Voor een kopstand heeft ze ruimte voor zich nodig. Ze begint dus vooraan met haar rug naar het deurtje: zo blijft ze daar vrij
+    // van, en op haar kop kijkt ze de tuin in.
+    const front = this.local(0, 0.165);
+    if (!this.walker.go([front], w.dt, 0.4)) return;
+    if (!this.walker.face(wrapAngle(this.inside.yaw + Math.PI), w.dt)) return;
     if (!w.calm && this.turns++ % 3 === 2) this.somersault(w, 1.35, 0, false, FULL);
     else {
       this.stays = 5 + this.random() * 5;
+      // Stond ze al iets te dicht bij het deurtje, dan haalt ze dat meteen in.
+      const { x, z, yaw } = this.walker;
+      this.keep = KEEP - Math.sin(yaw) * (front.x - x) - Math.cos(yaw) * (front.z - z);
       this.begin('kopstand');
     }
     this.rest = 4 + this.random() * 5;

@@ -125,6 +125,12 @@ export class Touch {
     this.point = -1;
   }
 
+  /** Schuift het punt waar ze op staat een stukje op. */
+  slide(x: number, z: number): void {
+    this.pin.x += x;
+    this.pin.z += z;
+  }
+
   /** Hoeveel ze moet verschuiven. `wings` is of ze ook op haar vleugels steunt. */
   hold(floor: number, wings: boolean): THREE.Vector3 {
     this.rig.stand.updateMatrixWorld(true);
