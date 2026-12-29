@@ -776,7 +776,7 @@ export class SceneView {
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches);
     this.scene.updateMatrixWorld();
-    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...this.coop.visible.map(({ rig }) => rig.stand), ...(this.child ? [this.child.root] : [])];
+    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...this.coop.visible.flatMap(({ rig, props }) => [rig.stand, ...props.children]), ...(this.child ? [this.child.root] : [])];
     withBones(this.renderer, moving, () => {
       this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, mirrors);
       if (this.post) this.post.render(this.scene, this.camera);
