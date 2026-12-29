@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { HenSound } from '../audio/henSounds';
 import { garden, layout } from '../maps/garden';
-import { beforeCage } from '../maps/layout';
+import { LOCK, beforeCage } from '../maps/layout';
 import { mapOf, roundMaps } from '../maps/rounds';
 import { toPose } from '../net/room';
 import { bakeAll } from '../render/baker';
@@ -135,8 +135,14 @@ function stateOf({ kip, stuk, ander }: Order, dt: number) {
   if (!play) throw new Error(`Er is geen stuk "${stuk}". Kies uit: ${Object.keys(PLAYS).join(', ')}`);
   if (!CHOICES.includes(kip)) throw new Error(`Er is geen kip "${kip}". Kies uit: ${CHOICES.join(', ')}`);
   const hen = view.coop.hens.get(kip);
+  // Met `--vraag "spelers=slot;0.5,1.2"` staan er spelers stil: bij het slotje van deze kip, en op een plek op het gras.
+  const standing = query.get('spelers')?.split(';').map((spot): Partial<HenGuest> => {
+    if (spot === 'slot') return beforeCage(layout.cages[kip], LOCK.away);
+    const [x, z] = spot.split(',').map(Number);
+    return { x: x!, z: z! };
+  });
   const round = play.round ? playRound(kip, dt) : null;
-  const guests = round ? round.poses.map((pose): HenGuest => ({ ...pose, ready: false })) : (play.guests?.(time, hen?.walker ?? henSpot) ?? []).map((guest, id): HenGuest => ({ id, x: 0, y: 0, z: 3, yaw: 0, pecks: 0, ready: false, ...guest }));
+  const guests = round ? round.poses.map((pose): HenGuest => ({ ...pose, ready: false })) : (standing ?? play.guests?.(time, hen?.walker ?? henSpot) ?? []).map((guest, id): HenGuest => ({ id, x: 0, y: 0, z: 3, yaw: 0, pecks: 0, ready: false, ...guest }));
   return { play, hen, round, state: { choice: play.choice(time, kip, ander ?? (kip === 'tag' ? 'ffa' : 'tag')), ready: guests.filter(({ ready }) => ready).length, count: play.count?.(time) ?? null, round: round?.info ?? null, guests } };
 }
 

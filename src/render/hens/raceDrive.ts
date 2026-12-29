@@ -72,7 +72,7 @@ function ways(from: Stance, to: Stance, back: boolean): Leg[][] {
 
 const lengthOf = (legs: readonly Leg[]) => legs.reduce((sum, { far, back }) => sum + far * (back ? 1.9 : 1), 0);
 /** Wat een rit kost: achteruit is langzamer, en schakelen kost tijd. */
-const priceOf = (legs: readonly Leg[]) => lengthOf(legs) + legs.filter(({ back }, i) => i > 0 && back !== legs[i - 1]!.back).length * 0.7;
+export const priceOf = (legs: readonly Leg[]) => lengthOf(legs) + legs.filter(({ back }, i) => i > 0 && back !== legs[i - 1]!.back).length * 0.7;
 /** De kortste van deze ritten, zonder te kijken of er iets in de weg staat. */
 const nearest = (options: readonly Leg[][]) => options.reduce((least, legs) => Math.min(least, lengthOf(legs)), Infinity);
 /** Stapjes met dezelfde bocht achter elkaar worden één stuk. */
@@ -163,6 +163,8 @@ export function atOnce<T>(search: Search<T>): T {
 
 /** Zoveel ruimte houdt de auto opzij over. */
 const MARGIN = 0.03;
+/** Zover van het midden liggen de voorste en de achterste van de drie cirkels die samen de auto zijn. */
+const ENDS = 0.17;
 /** Het speuren naar een weg: zo lang is een stapje, zo fijn het rooster, en na zoveel plekken houdt ze op. */
 const HUNT = { step: 0.14, cell: 0.1, turns: 36, most: 2600 } as const;
 
@@ -270,7 +272,7 @@ export class Planner {
     const [fx, fz] = [-Math.sin(at.yaw), -Math.cos(at.yaw)];
     let worst = 0;
     for (let k = -1; k <= 1; k++) {
-      const far = CAR.back + k * 0.17;
+      const far = CAR.back + k * ENDS;
       const [x, z] = [at.x + fx * far, at.z + fz * far];
       worst = Math.max(worst, this.tight(x, z, map));
       for (const block of blocks) worst = Math.max(worst, block.r + CAR.half - Math.hypot(block.x - x, block.z - z));
@@ -382,6 +384,8 @@ export class Planner {
   /** Terug naar haar kooi: het laatste stuk altijd achteruit, recht het plankje op. */
   *back(from: Stance, map: GameMap, blocks: readonly Block[] = [], { came = [], isKeen = true }: Way = {}): Search {
     const { home } = this;
+    // Staat er iemand voor haar deurtje, dan helpt zoeken niet.
+    if (blocks.length > 0 && [0.25, 0.52].some((out) => this.short(this.lane(out), map, blocks) > this.short(this.lane(out), map))) return null;
     const isIn = this.inLane(from);
     const ends: { from: Stance; legs: Leg[] }[] = [];
     for (const out of [0.52, 0.68, 0.9]) {
@@ -521,28 +525,39 @@ export class Drive {
     return this.track?.sections[this.section]!.back ?? false;
   }
 
+  /** Zoveel meter kan ze over dit stuk van haar spoor terug, en verder. Daarna moet ze schakelen. */
+  get span(): { back: number; ahead: number } {
+    const { from, to } = this.track?.sections[this.section] ?? { from: 0, to: 0 };
+    return { back: this.done - from, ahead: to - this.done };
+  }
+
   /** Zoveel meter is het nog tot ze stil moet staan. */
   get left(): number {
     return this.track ? this.track.length - this.done : 0;
   }
 
-  /** Eén stap. `pace` is hoe hard ze wil, `room` hoeveel meter er vrij is. Geeft true terug als ze er is en stilstaat. */
+  /**
+   * Eén stap. `pace` is hoe hard ze wil, `room` hoeveel meter er vrij is. Met een `pace` onder nul gaat ze over haar spoor een stukje
+   * terug, en is `room` hoe ver. Geeft true terug als ze er is en stilstaat.
+   */
   step(dt: number, pace: number, room = Infinity): boolean {
     if (dt <= 0) return false;
     const { track } = this;
     let [wanted, bend] = [0, this.speed ? Math.tan(this.steer) / CAR.base : Math.tan(this.aim) / CAR.base];
     if (track) {
-      if (track.sections[this.section]!.to - this.done < 0.012 && Math.abs(this.speed) < 0.12 && this.section < track.sections.length - 1) {
+      const returns = pace < 0;
+      if (!returns && track.sections[this.section]!.to - this.done < 0.012 && Math.abs(this.speed) < 0.12 && this.section < track.sections.length - 1) {
         this.done = track.sections[++this.section]!.from;
         this.pause = SHIFT;
       }
       const section = track.sections[this.section]!;
-      const { to: end, back } = section;
+      // De kant die ze nu echt op gaat.
+      const back = section.back !== returns;
       const way = back ? -1 : 1;
       this.pause = Math.max(0, this.pause - dt);
-      const left = Math.min(end - this.done, room);
-      const ahead = track.at(this.done + Math.abs(this.speed) * 0.09 + 0.012, section);
-      const most = Math.min(back ? pace * 0.62 : pace, Math.sqrt(GRIP / Math.max(0.01, Math.abs(ahead.bend))), Math.sqrt(2 * BRAKE * 0.62 * Math.max(0, left)));
+      const left = Math.min(returns ? this.done - section.from : section.to - this.done, room);
+      const ahead = track.at(this.done + (Math.abs(this.speed) * 0.09 + 0.012) * (returns ? -1 : 1), section);
+      const most = Math.min(back ? Math.abs(pace) * 0.62 : Math.abs(pace), Math.sqrt(GRIP / Math.max(0.01, Math.abs(ahead.bend))), Math.sqrt(2 * BRAKE * 0.62 * Math.max(0, left)));
       // Rijdt ze nog de verkeerde kant op, dan moet ze eerst stilstaan.
       const stops = this.speed * way < -0.02 || this.pause > 0 || left < 0.006;
       wanted = stops ? 0 : way * Math.max(left < 0.05 && room > left ? 0.05 : 0, most);
@@ -591,13 +606,15 @@ export class Drive {
     // Voorbij een keerpunt kijkt ze pas als ze daar staat.
     const { to, back } = track.sections[this.section]!;
     const end = Math.min(to, this.done + 1.5);
-    // De neus steekt verder voor de achteras uit dan de kont.
-    const reach = back ? CAR.long - CAR.back : CAR.long + CAR.back;
+    // De voorste of achterste cirkel waar `short` mee rekent. Zo houdt een weg die de planner vrij vond haar niet alsnog op.
+    const reach = back ? ENDS - CAR.back : ENDS + CAR.back;
+    // Bumper aan bumper wil niemand: ze stopt een stukje eerder.
+    const gap = 0.06 + CAR.long - ENDS;
     for (let far = this.done; far <= end; far += 0.05) {
       const { x, z, yaw } = track.at(far, track.sections[this.section]);
       const way = back ? -1 : 1;
       const [nx, nz] = [x - Math.sin(yaw) * way * reach, z - Math.cos(yaw) * way * reach];
-      if (blocks.some((block) => Math.hypot(block.x - nx, block.z - nz) < block.r + CAR.half)) return Math.max(0, far - this.done - 0.06);
+      if (blocks.some((block) => Math.hypot(block.x - nx, block.z - nz) < block.r + CAR.half)) return Math.max(0, far - this.done - gap);
     }
     return Infinity;
   }
