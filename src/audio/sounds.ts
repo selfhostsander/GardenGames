@@ -85,6 +85,9 @@ export class Sounds {
   childCall(waiting: number, distance: number): void {
     this.stopChildCall();
     if (!this.context || !this.output || !this.callSound) return;
+    // Er roept nooit meer dan één kindje.
+    this.hens.mayCall = false;
+    this.hens.hush();
     const gain = this.context.createGain();
     gain.connect(this.output);
     const sources: AudioBufferSourceNode[] = [];
@@ -105,6 +108,7 @@ export class Sounds {
   }
 
   stopChildCall(): void {
+    this.hens.mayCall = true;
     if (!this.calling || !this.context) return;
     const { gain, sources } = this.calling;
     const now = this.context.currentTime;
@@ -293,6 +297,7 @@ export class Sounds {
     if (!file) return;
     try {
       this.callSound = await context.decodeAudioData(file);
+      this.hens.record(this.callSound, CALL_START, CALL_LENGTH);
     } catch {
       // Kapot of onbekend bestand: het kindje blijft stil.
     }

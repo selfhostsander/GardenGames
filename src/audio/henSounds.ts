@@ -19,11 +19,14 @@ export const HEN_SOUNDS = [
   'toeter', 'piep-band', 'achteruit', 'hup', 'zoef', 'kop-bonk', 'tada', 'confetti', 'beker',
 ] as const;
 
-export type HenSound = (typeof HEN_SOUNDS)[number];
+/** Wat de computer zelf maakt. */
+export type HenTake = (typeof HEN_SOUNDS)[number];
+/** `roep` is geen kip maar het kindje dat achter de Petryk-kip aan loopt, met de opname uit `petryk.mp3`. Zie `HenSounds.call`. */
+export type HenSound = HenTake | 'roep';
 
 /** Wat de worker terugstuurt: een of meer geluiden, elk in een paar uitvoeringen. */
 export interface HenRecording {
-  sounds: Readonly<Partial<Record<HenSound, Samples[]>>>;
+  sounds: Readonly<Partial<Record<HenTake, Samples[]>>>;
 }
 
 interface Rule {
@@ -37,7 +40,7 @@ interface Rule {
   always?: true;
 }
 
-export const RULES: Readonly<Record<HenSound, Rule>> = {
+export const RULES: Readonly<Record<HenTake, Rule>> = {
   'slot': { loud: 0.16, gap: 0.12, fresh: 6, always: true },
   'deur-open': { loud: 0.18, gap: 0.12, fresh: 6, always: true },
   'deur-dicht': { loud: 0.22, gap: 0.12, fresh: 6, always: true },
@@ -94,6 +97,17 @@ const ALWAYS_LEAST = 0.65;
 const COUNT_RISE = 1.5;
 const COUNT_PAUSE = 1.7;
 
+/** Zo hard is het kindje op zijn hoogst: harder dan een tok, en zachter dan het dier van een andere speler. */
+const CALL_LOUD = 0.17;
+/** Vraagt niemand meer om de roep, dan sterft hij na zoveel seconden vanzelf weg. En zo snel gaat dat. */
+const CALL_HOLD = 0.15;
+const CALL_FADE = 0.07;
+const CALL_TAIL = 0.5;
+
+/** Het stuk van een opname waarin geroepen wordt, in seconden, en hoe hard het daar op zijn hoogst is. */
+interface Call { buffer: AudioBuffer; from: number; length: number; peak: number }
+interface Calling { source: AudioBufferSourceNode; gain: GainNode; panner: StereoPannerNode }
+
 interface Playing {
   loudness: number;
   always: boolean;
@@ -113,11 +127,16 @@ export class HenSounds {
   private context: AudioContext | null = null;
   private output: AudioNode | null = null;
   private readonly takes = new Map<string, AudioBuffer[]>();
-  private readonly memory = new Map<HenSound, Memory>();
+  private readonly memory = new Map<HenTake, Memory>();
   private playing: Playing[] = [];
   private engine: HenMotor | null = null;
   /** De hoeveelste tel de laatste was. */
   private counted = 0;
+  private recorded: Call | null = null;
+  private calling: Calling | null = null;
+  /** Staat uit zolang het kindje in een ronde roept. */
+  mayCall = true;
+  private asked = -Infinity;
 
   start(context: AudioContext, output: AudioNode): void {
     this.context = context;
@@ -128,8 +147,63 @@ export class HenSounds {
     worker.postMessage({ rate: context.sampleRate });
   }
 
+  /** De opname van het kindje, die `Sounds` al uitgepakt heeft. */
+  record(buffer: AudioBuffer, from: number, length: number): void {
+    const samples = buffer.getChannelData(0);
+    let peak = 0;
+    for (let i = Math.floor(from * buffer.sampleRate); i < Math.min(samples.length, (from + length) * buffer.sampleRate); i++) peak = Math.max(peak, Math.abs(samples[i]!));
+    if (peak > 0) this.recorded = { buffer, from, length, peak };
+  }
+
+  /**
+   * De roep van het kindje. Vraag er elk beeld om zolang hij roept: dan klinkt hij van de plek waar hij nu loopt, en is hij
+   * vanzelf stil zodra hij uit beeld is. Er is er nooit meer dan één tegelijk.
+   */
+  private call({ gain: near, pan }: Heard, strength: number): void {
+    const { context, recorded } = this;
+    if (!context || !recorded || !this.mayCall) return;
+    const now = context.currentTime;
+    const isNew = now - this.asked > CALL_HOLD * 2;
+    this.asked = now;
+    const level = CALL_LOUD * near * Math.min(1, strength);
+    if (isNew) {
+      this.hush();
+      if (!(level > SILENT)) return;
+      const source = new AudioBufferSourceNode(context, { buffer: recorded.buffer });
+      const gain = new GainNode(context, { gain: level / recorded.peak });
+      const panner = new StereoPannerNode(context, { pan });
+      source.connect(gain).connect(panner).connect(this.output!);
+      source.start(now, recorded.from, recorded.length);
+      const calling: Calling = (this.calling = { source, gain, panner });
+      source.onended = () => {
+        for (const node of [source, gain, panner]) node.disconnect();
+        if (this.calling === calling) this.calling = null;
+      };
+    }
+    if (!this.calling) return;
+    const { source, gain, panner } = this.calling;
+    panner.pan.setTargetAtTime(pan, now, CALL_FADE);
+    // De stilte staat steeds alvast klaar. Komt er een nieuw beeld, dan schuift ze op.
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime((level || 0) / recorded.peak, now, CALL_FADE);
+    gain.gain.setTargetAtTime(0, now + CALL_HOLD, CALL_FADE);
+    source.stop(now + CALL_HOLD + CALL_TAIL);
+  }
+
+  /** Laat het kindje snel zwijgen, zonder tik. */
+  hush(): void {
+    if (!this.calling) return;
+    const { source, gain } = this.calling;
+    const now = this.context!.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, CALL_FADE);
+    source.stop(now + CALL_TAIL);
+    this.calling = null;
+  }
+
   /** `strength` van 0 tot 1: hoe hard ze het doet, bijvoorbeeld hoe hard ze valt. */
   play(name: HenSound, heard: Heard, strength = 1): void {
+    if (name === 'roep') return this.call(heard, strength);
     const { context } = this;
     const buffers = this.takes.get(name);
     if (!context || !buffers?.length) return;
@@ -177,6 +251,7 @@ export class HenSounds {
   clear(): void {
     for (const playing of this.playing) this.stop(playing);
     this.engine?.stop();
+    this.hush();
   }
 
   private keep({ sounds }: HenRecording): void {

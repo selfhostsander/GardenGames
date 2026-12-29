@@ -1,6 +1,6 @@
 // Luisterpagina voor de geluiden van de kooien en hun kippen. Openen via /geluiden.html. Zit niet in de versie voor spelers.
 import { heardFrom } from '../audio/hearing';
-import { HEN_SOUNDS, RULES, type HenSound } from '../audio/henSounds';
+import { HEN_SOUNDS, RULES, type HenTake } from '../audio/henSounds';
 import { Sounds } from '../audio/sounds';
 import type { Moment } from '../audio/voices/recording';
 import { COUNTDOWN_SECONDS } from '../sim/lobby';
@@ -9,7 +9,7 @@ const element = <T extends HTMLElement>(id: string) => document.getElementById(i
 const [far, speed, fresh, now] = [element<HTMLInputElement>('far'), element<HTMLInputElement>('speed'), element<HTMLInputElement>('new'), element('now')];
 const sounds = new Sounds();
 
-const GROUPS: readonly (readonly [title: string, from: HenSound, to: HenSound])[] = [
+const GROUPS: readonly (readonly [title: string, from: HenTake, to: HenTake])[] = [
   ['Elke kip en haar kooi', 'slot', 'plof'],
   ['Speurneus, sla en doos', 'speur', 'doos-plof'],
   ['Boksen, tikken en stoplicht', 'stoot', 'dans'],
@@ -18,7 +18,7 @@ const GROUPS: readonly (readonly [title: string, from: HenSound, to: HenSound])[
 
 const heard = () => heardFrom({ body: { x: 0, y: 0, z: 0 }, camera: { x: 0, y: 0.5, z: 1.5, yaw: 0 }, reach: 9 }, { x: 0, y: 0, z: -Number(far.value) });
 
-function play(name: HenSound, asNew = fresh.checked): void {
+function play(name: HenTake, asNew = fresh.checked): void {
   // De teller van vermoeidheid. Het aftellen heeft hem nodig om te weten de hoeveelste tel het is.
   if (asNew && name !== 'tel') sounds.hens['memory'].delete(name);
   sounds.hens.play(name, heard());

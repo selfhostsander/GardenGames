@@ -1,6 +1,6 @@
 // De recepten: hoe elk geluid van de kooien en hun kippen in elkaar zit. Alles in seconden en hertz, zonder browser.
 import { flat, mix, scale, type Curve, type Puff, type Resonance, type Song, type Tone } from './henSynth';
-import type { HenRecording, HenSound } from './henSounds';
+import type { HenRecording, HenTake } from './henSounds';
 import { hen } from './voices/birds';
 import { between } from './voices/synth';
 import type { Random, Render } from './voices/voice';
@@ -323,7 +323,7 @@ const longTok = mix((random) => ({ songs: [tok(random, 0, 0.6), drawl(random, 0.
 const [brown, black] = [hen('brown'), hen('black')];
 
 /** Van elk geluid een paar uitvoeringen. Wat hier twee keer staat, klinkt vaker. Pikken, fladderen en lopen doen ze zoals elke kip. */
-export const HEN_RECIPES: Readonly<Record<HenSound, readonly Render[]>> = {
+export const HEN_RECIPES: Readonly<Record<HenTake, readonly Render[]>> = {
   'slot': [lock, lock, lock],
   'deur-open': [creak(1), creak(1.1), creak(0.9)],
   'deur-dicht': [shut, shut, shut],
