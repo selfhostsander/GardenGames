@@ -63,8 +63,9 @@ import { together } from './ui/messages';
 import { clock } from './ui/petrykHud';
 import { ownRacer, racePlace, racerName, steerNote } from './ui/raceHud';
 import { tagLabel, tagNews } from './ui/tagHud';
+import { startBoard } from './ui/cageTexts';
 import { tournamentName } from './ui/tournament';
-import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
+import { Ui, hostName, type Label, type UiState } from './ui/ui';
 
 const STEP_MS = STEP * 1000;
 /** Zoveel seconden doet het meisje van Red light, green light over omdraaien. */
@@ -176,7 +177,7 @@ export class Game {
     this.view = new SceneView(canvas, garden);
     this.podium = new PodiumShow(this.view, this.sounds);
     this.controls = new Controls(canvas);
-    this.faceBowls(garden);
+    this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
@@ -405,8 +406,8 @@ export class Game {
       this.ui.toast(`${player.name} is weggevlogen`);
       this.gardenSounds.gone(player.id);
     }
-    if (after.tournament?.join() !== before.tournament?.join() && after.tournament) this.ui.toast(`${tournamentName(after.tournament)}. Iedereen moet opnieuw klaar zijn.`);
-    else if (after.mode !== before.mode || (before.tournament && !after.tournament)) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`);
+    if (after.tournament?.join() !== before.tournament?.join() && after.tournament) this.ui.toast(`${tournamentName(after.tournament)}. Iedereen moet opnieuw klaar zijn.`, false, 'keuze');
+    else if (after.mode !== before.mode || (before.tournament && !after.tournament)) this.ui.toast(`Gamemode: ${modeName(after.mode)}. Iedereen moet opnieuw klaar zijn.`, false, 'keuze');
     if (after.phase === 'countdown' && after.countdown !== before.countdown) this.sounds.tick();
     this.refresh();
   }
@@ -423,6 +424,7 @@ export class Game {
     if (after && after.phase !== before?.phase) {
       if (after.phase === 'podium') {
         this.gardenSounds.clear();
+        this.sounds.hens.clear();
         this.sounds.reward();
       }
       if (after.phase === 'playing' && this.room.round) this.ui.toast(`Spel ${after.game} van ${after.size}: ${modeName(this.room.round.mode)}`);
@@ -769,17 +771,18 @@ export class Game {
     this.watching = null;
     this.podium.end();
     this.gardenSounds.clear();
+    this.sounds.hens.clear();
     this.view.clearAnimals();
     this.arriving = this.view.isIn(map) ? null : map;
     this.isWaitShown = false;
     if (this.arriving) this.loading.travel(map);
     if (this.room.round) this.controls.look.face(map.spawn.yaw);
-    else this.faceBowls(map);
+    else this.faceGarden(map);
   }
 
-  /** Op een telefoon die je rechtop houdt, past de rij voerbakken er anders niet op. Dan kijk je eerst iets naar links. */
-  private faceBowls({ spawn }: GameMap): void {
-    this.controls.look.face(spawn.yaw + (this.controls.usesTouch && innerHeight > innerWidth ? 0.2 : 0));
+  /** Op een telefoon die je rechtop houdt, past niet alles in beeld. Dan kijk je eerst iets naar rechts: zo zie je Start, de losse kip en de meeste kooien. */
+  private faceGarden({ spawn }: GameMap): void {
+    this.controls.look.face(spawn.yaw + (this.controls.usesTouch && innerHeight > innerWidth ? -0.1 : 0));
   }
 
   private selfPose(): Pose | undefined {
@@ -985,11 +988,11 @@ export class Game {
       return;
     }
     const near = self ? this.nearby(self) : null;
-    // Wie bij een voerbak iemand anders aanvalt, gebruikt de bak niet.
+    // Wie bij een kooi of voerbak iemand anders aanvalt, gebruikt die niet.
     if (self && near && this.attacks(self)) return;
     if (this.travel.trip && (near === 'start' || near === 'tournament' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');
     else if (near === 'start') this.toggleReady();
-    else if (isGameMode(near)) this.useModeBowl(near);
+    else if (isGameMode(near)) this.useCage(near);
     else if (near) this.ui.open(near);
   }
 
@@ -1005,8 +1008,8 @@ export class Game {
     this.watching = alive.find((id) => id > (this.watching ?? -1)) ?? alive[0] ?? null;
   }
 
-  /** De voerbak van een gamemode: de host kiest die meteen. Een gast, of wie hem al koos, ziet de regels. */
-  private useModeBowl(mode: GameMode): void {
+  /** De kooi van een spel: de host kiest dat meteen. Een gast, of wie het al koos, ziet de regels. */
+  private useCage(mode: GameMode): void {
     if (this.room instanceof HostRoom && (this.room.lobby.mode !== mode || this.room.lobby.tournament)) this.room.setMode(mode);
     else this.ui.showRules(mode);
   }
@@ -1302,6 +1305,6 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${hostName(state)}`, size: 0.11 }]),
       ],
     );
-    startBowl.write([{ text: 'Start', size: 0.38 }, { text: startBowlText(state.lobby), size: 0.225 }]);
+    startBowl.write(startBoard(state.lobby));
   }
 }

@@ -8,7 +8,7 @@ import type { HideInfo } from '../sim/hide';
 import type { ImpostorInfo } from '../sim/impostor';
 import type { LightInfo } from '../sim/light';
 import { MAX_NAME_LENGTH, needsPlayers, participants, shouldRush, type LobbyState } from '../sim/lobby';
-import { isGameMode, modeName, type GameMode, type RoundInfo } from '../sim/modes';
+import { isGameMode, modeName, type GameChoice, type GameMode, type RoundInfo } from '../sim/modes';
 import type { PetrykInfo } from '../sim/petryk';
 import type { TagInfo } from '../sim/tag';
 import type { TournamentInfo } from '../sim/tournament';
@@ -21,6 +21,7 @@ import { inviteLink } from '../net/invite';
 import type { Trip } from '../net/travel';
 import { isBlind, isControlling, isSpectator } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
+import { cagePrompt, rulesStatus, type PromptText } from './cageTexts';
 import { byScreen, el, setText } from './dom';
 import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
@@ -141,26 +142,24 @@ export interface Panel {
   closed?(): void;
 }
 
-const prompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => string> = {
+type Other = Exclude<InteractableId, GameChoice>;
+
+const prompts: Record<Other, (state: UiState) => string> = {
   sign: () => 'Samen spelen',
-  tournament: (state) => `Toernooi: ${state.isHost ? 'kiezen' : 'regels bekijken'}`,
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
   start: (state) => (state.trip ? 'Je bent onderweg' : needsPlayers(state.lobby) ? 'Je hebt nog een speler nodig' : selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
-const promptFor = (id: InteractableId, state: UiState) =>
-  isGameMode(id) ? `${modeName(id)}: ${state.isHost && state.lobby.mode !== id ? 'kiezen' : 'regels bekijken'}` : prompts[id](state);
 
 /** Op een telefoon staat er op de knop alleen wat er gebeurt. */
-const shortPrompts: Record<Exclude<InteractableId, GameMode>, (state: UiState) => string> = {
+const shortPrompts: Record<Other, (state: UiState) => string> = {
   sign: prompts.sign,
-  tournament: (state) => (state.isHost ? 'Toernooi kiezen' : 'Uitleg Toernooi'),
   animal: () => 'Kies je dier',
   settings: () => 'Instellingen',
   start: (state) => (!state.trip && needsPlayers(state.lobby) ? 'Vanaf 2 spelers' : prompts.start(state)),
 };
-const shortPromptFor = (id: InteractableId, state: UiState) =>
-  isGameMode(id) ? (state.isHost && (state.lobby.mode !== id || state.lobby.tournament) ? `${modeName(id)} kiezen` : `Uitleg ${modeName(id)}`) : shortPrompts[id](state);
+const promptFor = (id: InteractableId, state: UiState, isShort: boolean): PromptText =>
+  id === 'tournament' || isGameMode(id) ? cagePrompt(id, state.lobby, state.isHost, state.trip !== null) : { text: (isShort ? shortPrompts : prompts)[id](state) };
 
 const selfOf = (state: UiState) => state.lobby.players.find((p) => p.id === state.selfId);
 export const hostName = ({ trip, lobby }: UiState): string =>
@@ -184,6 +183,8 @@ export class Ui {
   private readonly status = el('p', { className: 'status' }, version.text);
   /** Op een touchscherm kun je hier ook op tikken. */
   readonly prompt = el('div', { className: 'prompt', hidden: true });
+  /** Bij een kooi: de naam van het spel, met eronder wat er gebeurt. */
+  private readonly promptName = el('b', { hidden: true });
   private readonly promptText = el('span');
   private readonly spectatorTip = el('span');
   private readonly spectator = el('p', { className: 'spectator', hidden: true }, el('b', {}, 'Je kijkt mee tot de volgende ronde'), this.spectatorTip);
@@ -228,7 +229,7 @@ export class Ui {
     this.trip.setAttribute('role', 'status');
     this.players.setAttribute('aria-label', 'Spelers in deze tuin');
     this.inviteButton.setAttribute('aria-label', 'Stuur een uitnodiging');
-    this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), icon('peck', 'for-touch'), this.promptText);
+    this.prompt.append(el('kbd', { className: 'for-mouse' }, 'E'), icon('peck', 'for-touch'), el('span', { className: 'what' }, this.promptName, this.promptText));
     this.corner.append(this.codeLine, this.inviteButton, this.ownerLine, this.openBadge, this.players, this.status);
     root.append(
       this.labelLayer, this.light.edge,
@@ -397,7 +398,11 @@ export class Ui {
 
   setPrompt(id: InteractableId | null): void {
     this.prompt.hidden = id === null || this.current !== null;
-    if (id) setText(this.promptText, (this.usesTouch ? shortPromptFor : promptFor)(id, this.state));
+    if (!id) return;
+    const { name, text } = promptFor(id, this.state, this.usesTouch);
+    this.promptName.hidden = name === undefined;
+    setText(this.promptName, name ?? '');
+    setText(this.promptText, text);
   }
 
   setHint(visible: boolean): void {
@@ -430,9 +435,12 @@ export class Ui {
     this.slow.hidden = !slow;
   }
 
-  toast(text: string, isProblem = false): void {
+  /** Een melding over hetzelfde onderwerp vervangt de vorige, bijvoorbeeld als de host snel een ander spel kiest. */
+  toast(text: string, isProblem = false, topic = ''): void {
     if (this.usesTouch) return this.toastShort(text, isProblem);
+    if (topic) this.toasts.querySelector(`[data-topic="${topic}"]`)?.remove();
     const toast = el('p', { className: isProblem ? 'toast problem' : 'toast' }, text);
+    if (topic) toast.dataset.topic = topic;
     this.toasts.append(toast);
     while (this.toasts.childElementCount > 4) this.toasts.firstElementChild!.remove();
     setTimeout(() => toast.remove(), isProblem ? 9000 : 4500);
@@ -573,7 +581,7 @@ export class Ui {
     const controls = el('button', { type: 'button', className: 'for-touch', onclick: () => this.open('controls') }, icon('help'), 'Besturing');
     const guests = el('button', { type: 'button', onclick: () => this.open('guests') }, icon('people', 'for-touch'), 'Spelers in je tuin');
     const shut = el('button', { type: 'button', onclick: () => this.actions.closeGarden() }, icon('lock', 'for-touch'), 'Sluit mijn tuin voor onbekenden');
-    const where = el('p', { className: 'note for-mouse' }, 'Samen spelen, gamemode, dier, instellingen en Start vind je bij het bord en de voerbakken in de tuin.');
+    const where = el('p', { className: 'note for-mouse' }, 'Samen spelen doe je bij het bord en een spel kiezen bij de kooien. Je dier, de instellingen en Start vind je bij de voerbakken.');
     const { screen } = this;
     const fullScreen = el('button', {
       type: 'button', className: 'for-touch', hidden: !screen.isPossible && !screen.needsHomeScreen,
@@ -863,9 +871,7 @@ export class Ui {
     const status = el('p', { className: 'note' });
     return {
       element: el('div', {}, el('h2', {}, modeName(mode)), status, el('ul', { className: 'rules' }, ...rules[mode].map((rule) => el('li', {}, rule))), close),
-      update: ({ lobby }) => setText(status, lobby.tournament ? 'Nu is een toernooi gekozen. Alleen de host kan iets anders kiezen.' : lobby.mode === mode
-        ? 'Deze gamemode is gekozen. Beginnen doe je bij de voerbak Start.'
-        : `Nu is ${modeName(lobby.mode)} gekozen. Alleen de host kan een andere gamemode kiezen.`),
+      update: ({ lobby }) => setText(status, rulesStatus(mode, lobby)),
     };
   }
 
@@ -1243,12 +1249,4 @@ function controlsList(): HTMLElement {
       el('li', {}, 'In de RC-race: gas met je rechterduim, remmen en achteruit met je linker, en sturen door je telefoon te kantelen. Tik op het stuurtje om het recht te zetten.'),
     ),
   );
-}
-
-/** Tekst op de startbak in de tuin. */
-export function startBowlText(lobby: LobbyState): string {
-  if (lobby.phase === 'countdown') return `Start over ${lobby.countdown}`;
-  if (needsPlayers(lobby)) return 'vanaf 2 spelers';
-  if (lobby.players.length === 1) return 'alleen oefenen';
-  return `${lobby.players.filter((p) => p.ready).length} van ${lobby.players.length} klaar`;
 }

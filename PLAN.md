@@ -27,7 +27,7 @@ De eerste map is de lobbytuin: een achtertuin met een deel van het huis. Later k
 
 Je ziet alles vanaf duifhoogte: een tuinstoel is enorm en een schutting is een muur. De camera kijkt net scheef over de schouder van je dier; je kiest zelf of dat de linker- of rechterschouder is, en hoe ver de camera van je dier staat: van 1,1 tot 2,2 meter.
 
-Je dier kijkt mee met de camera. Sta je stil, dan draait eerst alleen zijn kop, tot zestig graden opzij. Kijk je verder, dan draait zijn lijf mee. Zodra je loopt, staat het lijf weer recht onder de kop. In de lucht werkt dat hetzelfde. Pikken, aanvallen en voerbakken gebruiken de richting van de kop: het dier valt uit waar je kijkt. Los rondkijken met een aparte knop is er daarom niet.
+Je dier kijkt mee met de camera. Sta je stil, dan draait eerst alleen zijn kop, tot zestig graden opzij. Kijk je verder, dan draait zijn lijf mee. Zodra je loopt, staat het lijf weer recht onder de kop. In de lucht werkt dat hetzelfde. Pikken, aanvallen, kooien en voerbakken gebruiken de richting van de kop: het dier valt uit waar je kijkt. Los rondkijken met een aparte knop is er daarom niet.
 
 De tweede map is de boomgaard, een veel grotere tuin met een rode schuur, appelbomen, een ondiepe vijver, een moestuin met een vogelverschrikker, heggen, hooibalen en een picknicktafel. Hier speel je Impostor Finder en Petryk.
 
@@ -56,7 +56,7 @@ Zo echt mogelijk, alsof je op kniehoogte een foto maakt in een Nederlandse achte
 - Gras, blad en riet staan er als losse sprieten en blaadjes. Ze bewegen in de wind en laten de zon door
 - Een lage, warme zon met zachte schaduwen, koel licht in de schaduw en donkere hoeken waar iets de grond raakt
 - Een lucht met echte wolken en nevel in de verte, met huizen en bomen achter de schutting. Nergens zie je de rand van de wereld
-- Gedempte, natuurlijke kleuren. Alleen de borden, de voerbakken en het picknickkleed mogen opvallen
+- Gedempte, natuurlijke kleuren. Alleen de borden, de voerbakken, de kooien met hun kippen en het picknickkleed mogen opvallen
 - Leesbaar gaat voor mooi: borden, dieren en wat je kunt pakken moet je altijd meteen zien
 
 ### Sfeer
@@ -72,7 +72,7 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | Grond | Tuingras | `#688B44` | Gazons en groen |
 | Accent | Picknickblauw | `#3B6E9C` | Strepen van het kleed en de rand om wat je met het toetsenbord kiest |
 
-| Bord en voerbak | Kleur | Code |
+| Kooi of voerbak | Kleur | Code |
 |---|---|---|
 | Start | Terracotta rood | `#C84B3C` |
 | Instellingen | Mosterdgeel | `#D9A13B` |
@@ -85,6 +85,8 @@ Een gezellig, laagdrempelig partyspel vanuit het perspectief van kleine tuindier
 | RC-race | Olijfgroen | `#7C7D33` |
 | Parkour | Donkerblauw | `#3D4B7C` |
 | Toernooi | Bordeauxrood | `#7A2E3E` |
+
+Bij een spel is dit de kleur van het hout van de kooi en van het voerbakje erin.
 
 Dit zijn de kleuren zoals je ze in beeld ziet. De zon maakt kleuren voller, dus in de tuin is de verf zelf iets matter. Kleine rode letters zijn donkerder dan terracotta, anders zijn ze op perkament slecht te lezen.
 
@@ -109,7 +111,8 @@ Op een aanraakscherm staat er zo weinig mogelijk tekst over de tuin heen. Een co
 - **Meldingen:** hooguit één tegelijk, in een paar woorden. Alleen een fout staat er helemaal, en langer
 - **In de tuin:** boven AI-dieren in Free for All staan alleen hartjes. De tekstballon van het kindje komt naast zijn hoofd als er boven geen plek is
 - **Vensters:** de belangrijkste knop staat naast de titel, dus altijd in beeld
-- **Rechtop:** je kijkt eerst iets naar links, zodat er meer voerbakken in beeld staan
+- **Bij een kooi:** op de groene knop staat de naam van het spel, met eronder wat er gebeurt. Je tikt op die knop of op **Pik**. De knop staat onder de kooien, dus je blijft de kippen zien
+- **Rechtop:** je kijkt eerst iets naar rechts, zodat je Start, de losse kip en de meeste kooien ziet
 
 ### Laadscherm
 Tijdens het laden zie je een foto van de achtertuin met alle dieren op het kleed, de naam van het spel in crème met een bruine rand, en een bord van perkament met een groen balkje. Erbij staat wat er in de tuin gebeurt, zoals "Het gras wordt gemaaid…". Is de tuin klaar, dan vervaagt de foto en komt het menu. Ga je naar een tuin die nog gemaakt moet worden, dan zie je hetzelfde scherm zonder de naam. De foto komt uit het spel zelf: `npm run foto -- laden`, en `icoon` voor het icoon op je beginscherm.
@@ -166,17 +169,20 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
   [groen buurhuis]             [poort]
  +--------- schuur, raam ------+-----+
  |   plant    HANGMAT    plant       |
- S                    o Parkour      |
- C  rieten                  statafel |
- H  stoel  o Red light o RC lantaarns| HUIS
- U      o FFA            o Hide      | raam
- T      o Petryk  o Toernooi         |
- T  o Tikkertje    o Impostor START o  o Dier
- I  BORDJE met code     ZANDBAK   pot|
- N o Instell.   [ blauw-wit kleed ]  |
- G  bankje                           |
+ S  rieten                  statafel |
+ C  stoel                   lantaarns| HUIS
+ H    [1 2 3 4 5 6 7 8 9]            | raam
+ U                                   |
+ T                  kip             o Dier
+ T  BORDJE              o START      |
+ I  met code               ZANDBAK   |
+ N o Instell.                     pot|
+ G              [ blauw-wit ]        |
+ |  bankje      [   kleed   ]        |
  +-----------------------------------+
 ```
+
+De kooien, van links naar rechts: 1 Impostor Finder, 2 Petryk, 3 Hide & seek, 4 Free for All, 5 Tikkertje, 6 Red light, green light, 7 RC-race, 8 Parkour en 9 Toernooi. Bij `kip` staat de kip van het gekozen spel. Alle plekken staan in `src/maps/layout.ts`.
 
 - Een hoge schutting van houten planken met een snoer lampjes
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
@@ -188,23 +194,49 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 - Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Een konijn dat er stilstaat, gaat graven: neus omlaag, krabben met de voorpoten, en het zand vliegt naar achteren. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
 - Zonnig weer met een blauwe lucht
 
-### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. De voerbakken staan verspreid door de tuin, met hun bordje naar het kleed gedraaid. Start is het grootst en staat pal naast de zandbak. Dier staat daarachter tegen de muur van het huis, tussen de lantaarn en de bloempot. De gamemodes staan ruim over de tuin verdeeld, zodat je er van alle kanten bij kunt. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Vanaf het kleed lees je alle andere bordjes zo, en voor Instellingen kijk je even opzij. Geen bordje staat voor een ander.
+### De rij kooien
+Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de hangmat. In elke kooi woont een kip die bij dat spel hoort, zodat je het spel al van ver herkent. De naam staat op het bordje boven haar deurtje. Een kooi is gezellig: stro, voer en een voerbakje in de kleur van het spel.
 
-Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Alle borden zijn even groot, behalve Start: dat is een vijfde groter en heeft een dikkere rode rand. De borden van Red light, green light, Petryk, RC-race en Impostor Finder staan op hogere palen, zodat je ze over de andere heen leest. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
+| Kooi | De kip | Wat ze bij Start doet |
+|---|---|---|
+| **Impostor Finder** | Grijze speurkip met hoed, vergrootglas en plaksnor | Bekijkt spelers door haar vergrootglas, en haar snor valt er steeds af |
+| **Petryk** | Witte kip met een paarse hoofddoek en een slablaadje | Knuffelt haar blaadje en draait weg als je dichtbij komt |
+| **Hide & seek** | Een kartonnen doos met ogen, een kam en pootjes | Zit stil, en schuifelt alleen als jij niet kijkt |
+| **Free for All** | Zwarte bokskip met rode handschoenen, haarband en pleister | Bokst in de lucht en slaat zichzelf soms omver |
+| **Tikkertje** | Oranje kip met een reuzenhand | Rent rondjes om Start en tikt |
+| **Red light, green light** | Kip verkleed als stoplicht | Danst bij groen en staat stil bij rood |
+| **RC-race** | Kip met een helm in een autootje | Rijdt rond en toetert |
+| **Parkour** | Gespikkelde kip die op haar kop staat | Maakt salto's en landt soms op haar kop |
+| **Toernooi** | Gouden kip met kroon, cape en beker | Zwaait en strooit confetti |
+
+- **Kiezen:** alleen de host kiest. Hij pikt het slotje open, het deurtje klapt omhoog en de kip gaat naar haar plek naast Start. Bij Toernooi komt eerst een menuutje: kort of lang, en welke 3 of 5 spellen.
+- **Wisselen:** kies je een ander spel, dan rent de vorige kip zelf terug naar haar voer en valt het deurtje achter haar dicht. De keuze geldt meteen, ook als een kip nog onderweg is. Iedereen moet dan opnieuw klaar zijn, en een aftelling stopt. Pik je nog eens bij het gekozen spel, dan verandert er niets en zie je de regels.
+- **Bij een kooi** staat de naam van het spel in beeld, met eronder wat er gebeurt. De host leest dat hij het slotje openpikt, of dat dit spel al gekozen is. Een gast leest dat de host kiest, en ziet na een pik de regels.
+- **De losse kip** loopt niemand in de weg: je loopt door haar heen. Pik je haar, dan schrikt ze en gaat ze daarna verder. Is er iemand klaar, dan wappert ze naar de rest. Bij het aftellen telt ze mee, met één tok per seconde.
+- **Kooien zijn hard:** je loopt er niet doorheen, en elk dier kan bij elk slotje. Sta je bij een kooi, dan licht het hout op.
+- **Iedereen rekent de kippen zelf uit** (`src/render/hens`). Over het netwerk gaat alleen welk spel gekozen is. Wie later binnenkomt, ziet dus meteen de goede kip bij Start.
+- **Weinig beweging** in je systeem? Dan doen de kippen rustiger aan.
+- **Een nieuw spel** krijgt er een kooi en een kip bij.
+
+### Voerbakken als knoppen
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. Er zijn er drie, met hun bordje naar het kleed gedraaid. Start is het grootst en staat pal naast de zandbak. Dier staat daarachter tegen de muur van het huis, tussen de lantaarn en de bloempot. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Start en Dier lees je zo vanaf het kleed, en voor Instellingen kijk je even opzij.
+
+Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Start is een vijfde groter dan de andere twee en heeft een dikkere rode rand. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
+
+**Op het bord van Start** staat onder elkaar: "Start", welk spel er gekozen is, en hoe het ervoor staat ("2 van 3 klaar", "alleen oefenen", "vanaf 2 spelers" of "Start over 3"). Een lange naam staat op twee regels, en bij een toernooi staat er hoeveel spellen het zijn (`src/ui/cageTexts.ts`).
 
 | Voorwerp | Wat het doet |
 |---|---|
 | **Bordje aan de schutting** | Samen spelen: Snel spelen, vrienden en open tuinen, je kamercode en uitnodigingslink, je tuin openzetten, iemand eruit zetten en een nieuwe code kiezen |
-| **Voerbak Impostor Finder**, **voerbak Petryk**, **voerbak Hide & seek**, **voerbak Free for All**, **voerbak Tikkertje**, **voerbak Red light, green light**, **voerbak RC-race** en **voerbak Parkour** | Elke gamemode heeft een eigen voerbak. De host kiest de gamemode door in die bak te pikken; op het bordje staat dan "gekozen!". Na een wijziging moet iedereen opnieuw klaar zijn. Is de gamemode al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen. Een nieuwe gamemode krijgt er een bak bij |
-| **Voerbak Toernooi** | Staat bij de gamemodes. De host pikt erin en kiest in een menuutje een kort of een lang toernooi, en welke 3 of 5 spellen. Gasten zien de regels en wat er gekozen is. Daarna moet iedereen opnieuw klaar zijn. Kiest de host een gewone gamemode, dan is het toernooi weer uit |
+| **Kooi van een spel** | De host kiest dat spel door het slotje open te pikken. Is het al gekozen, of ben je gast, dan zie je de regels. Tijdens een ronde kun je niet wisselen |
+| **Kooi Toernooi** | De host kiest in een menuutje een kort of een lang toernooi, en welke spellen. Gasten zien de regels en wat er gekozen is. Kiest de host daarna een gewoon spel, dan is het toernooi weer uit |
 | **Voerbak Dier** | Elke speler kiest welk dier hij of zij is; standaard ben je een duif. Je verandert meteen op die plek, in een wolk van opwaaiende veren en stof. Iedereen in de tuin ziet dat, en dit dier ben je ook in het spel, behalve bij Impostor Finder |
 | **Voerbak Instellingen** | Naam, geluid, hoe snel je draait, hoe ver de camera van je dier staat, over welke schouder je kijkt en hoe mooi het beeld is |
 | **Voerbak Start** | Pikken betekent "klaar". Zodra één speler klaar is, zien de anderen groot in beeld "Ren naar Start!". Is iedereen klaar, dan telt het spel af. Ben je alleen, dan begint een oefenronde; alleen bij Tikkertje en een toernooi kan dat niet, en dat staat dan ook op het bordje |
 | **Voerbak Map** (later) | De host kiest de map, zodra er meer dan één is; iedereen ziet de keuze op de bak |
 | **Voerbak Uiterlijk** (later) | Kleur of hoedje voor je dier, alleen zichtbaar in de lobby, want in het spel zou het je verraden |
 
-`Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat. Daar staan ook **Volledig scherm** en wat de tekens in beeld betekenen, en zit de besturing achter een eigen knop. Tijdens een ronde kun je niet bij de voerbakken, dus dan staat **Instellingen** er ook in.
+`Esc` opent een klein menu met alleen wat niet in de tuin staat: verder spelen, stoppen of terug naar je eigen tuin, de besturing en de versie. Op een telefoon doet de knop **Menu** dat. Daar staan ook **Volledig scherm** en wat de tekens in beeld betekenen, en zit de besturing achter een eigen knop. Tijdens een ronde kun je niet bij de voerbak Instellingen, dus dan staat **Instellingen** er ook in.
 
 ## Emotes
 Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond menu met vijf even grote taartpunten; op een telefoon doet de knop **Emote** dat.
@@ -227,7 +259,7 @@ Met een emote laat je zien wat je vindt, zonder chat. Met `F` opent een rond men
 ### Begin van elke ronde
 Dit geldt voor iedere gamemode, behalve vier die geen schuur hebben. Hide & seek begint op het kleed in de tuin, Red light, green light achter het hek bij de startlijn, RC-race in het startvak, en Parkour achter het hek op de vlonder.
 
-1. De gamemode is gekozen en iedereen is klaar.
+1. De gamemode is gekozen bij de kooien en iedereen is klaar.
 2. Alle spelers lopen vanzelf de schuur in, als het dier dat ze bij de voerbak Dier zijn geworden. In de schuur verandert niemand meer. Impostor Finder is de uitzondering: daar word je in de schuur een willekeurig dier.
 3. De deur gaat open en de spelers lopen vanzelf tussen de andere dieren de tuin in. Zo verraadt niemand zich bij de deur. Die andere dieren doen mee als AI-dieren. Alleen bij Tikkertje zijn er geen andere dieren.
 4. Eenmaal in de tuin neemt elke speler de besturing over. De spelers gaan op in de menigte en de ronde begint, zonder apart laadscherm.
@@ -429,7 +461,7 @@ En zo wordt het met alle elf:
 - AI-dieren krijgen dezelfde items met dezelfde kansen.
 
 ## Toernooi
-Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de meeste punten heeft, wint. Een toernooi begint via de voerbak Start, met minstens 2 spelers.
+Meerdere spellen achter elkaar, met steeds een tussenstand. Wie aan het eind de meeste punten heeft, wint. Je kiest het bij de kooi Toernooi en begint bij de voerbak Start, met minstens 2 spelers.
 
 **Kort of lang**
 - **Kort:** 3 spellen. De host kiest welke.

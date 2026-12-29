@@ -17,7 +17,7 @@ npm run dev
 
 Open daarna het adres dat in de terminal verschijnt, meestal http://localhost:5173.
 
-Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, door de Valkentuin op http://localhost:5173/valkentuin.html, door de Tarwetuin op http://localhost:5173/tarwetuin.html, door de Zeiltuin op http://localhost:5173/zeiltuin.html en door de Racetuin op http://localhost:5173/racetuin.html. Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. De RC-auto's staan op http://localhost:5173/autos.html. Die pagina's zijn alleen voor het bouwen en zitten niet in de versie voor spelers.
+Door de schuurtjestuin lopen kan op http://localhost:5173/tuin.html, door de Valkentuin op http://localhost:5173/valkentuin.html, door de Tarwetuin op http://localhost:5173/tarwetuin.html, door de Zeiltuin op http://localhost:5173/zeiltuin.html en door de Racetuin op http://localhost:5173/racetuin.html. Alle dieren bekijken kan op http://localhost:5173/dieren.html. Met de knoppen onderaan hoor je ook hoe elk dier klinkt. De kippen uit de kooien staan op http://localhost:5173/kippen.html. Met `?kip=race&stuk=heen` erachter kies je welke kip je ziet en wat ze doet; de stukken staan in [src/preview/hens.ts](src/preview/hens.ts). Hun geluiden hoor je op http://localhost:5173/geluiden.html. De RC-auto's staan op http://localhost:5173/autos.html. Die pagina's zijn alleen voor het bouwen en zitten niet in de versie voor spelers.
 
 Een nieuw item voor de RC-race zet je in `src/sim/raceItems.ts`; daar staat ook waar je vertelt wat het doet. De race leest de baan uit de map, dus elke tuin met een baan werkt.
 
@@ -31,6 +31,7 @@ Parkour leest zijn baan ook uit de map. Maak van een andere tuin een parkourtuin
 | `npm run check` | Controleert de TypeScript-code |
 | `npm run build` | Maakt een versie om online te zetten |
 | `npm run foto` | Maakt foto's van vaste plekken in alle tuinen, om het beeld te vergelijken. Heeft Chrome nodig |
+| `npm run kippen -- race:heen` | Maakt een strook beelden van een kip uit de kooien, om haar beweging te bekijken. Heeft Chrome nodig |
 
 ## Hoe het beeld werkt
 

@@ -60,6 +60,9 @@ ul { list-style: none; }
   background: var(--paper); border: 3px solid var(--wood); border-radius: var(--round); white-space: nowrap;
 }
 .prompt { bottom: 17%; display: flex; gap: 10px; align-items: center; font-weight: bold; box-shadow: var(--shadow); }
+.prompt .what { display: grid; line-height: 1.25; }
+/* Bij een kooi staat de naam van het spel boven wat er gebeurt. */
+.prompt b:not([hidden]) + span { font-size: 0.88em; font-weight: 500; }
 .hint { bottom: 20px; }
 kbd {
   display: inline-block; min-width: 1.7em; padding: 1px 6px; text-align: center; font: inherit; font-weight: bold;
@@ -422,6 +425,8 @@ html:not(.touch) :is(.crowd, .phone-top) { display: none !important; }
   .touch .phone-top:has(.phone-call:not([hidden])) ~ :is(.toasts, .tag-shout) { top: calc(var(--edge) + 102px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  /* Op een klein scherm iets naar links, zodat de knop Spring vrij blijft. */
+  .touch .prompt { left: min(50%, 100% - var(--edge) - 312px); }
   /* In een ronde is het onderaan leeg. Daar valt een melding over niemand heen. */
   .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts { top: auto; bottom: var(--edge); }
   .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts .toast { max-width: calc(100% - 420px); }

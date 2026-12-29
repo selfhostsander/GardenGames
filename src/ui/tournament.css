@@ -31,6 +31,12 @@
 }
 @keyframes erbij { from { opacity: 0; translate: 0 8px; } }
 
+/* Op een heel smal scherm past de titel anders niet naast de knop. */
+@media (max-width: 340px) {
+  .touch .panel .cup h2 { font-size: 19px; }
+  .touch .panel .cup > .beside { padding-inline: 8px; }
+}
+
 /* Een liggende telefoon is laag: dan staat wat er volgt naast de stand. */
 @media (orientation: landscape) and (max-height: 500px) {
   .touch .panel .games { grid-template-columns: repeat(3, 1fr); }

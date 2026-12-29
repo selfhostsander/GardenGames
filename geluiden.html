@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kippengeluiden beluisteren - Garden Games</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { margin: 0; padding: 20px; background: #fbf3df; color: #3a2a1c; font: 16px 'Trebuchet MS', Verdana, sans-serif; }
+      main { max-width: 860px; margin: auto; }
+      h1 { font-size: 24px; margin: 0 0 6px; }
+      h2 { font-size: 16px; margin: 20px 0 8px; }
+      p { margin: 0 0 12px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      button { font: inherit; color: inherit; background: #ecdcb8; border: 2px solid #8b5636; padding: 7px 12px; min-height: 40px; cursor: pointer; }
+      button.on { background: #8b5636; color: #fbf3df; }
+      label { display: flex; gap: 6px; align-items: center; min-height: 40px; }
+      #now { min-width: 160px; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Kippengeluiden</h1>
+      <p>Klik op een geluid. Elke keer klinkt het een beetje anders.</p>
+      <div class="row">
+        <button id="all" type="button">Alles na elkaar</button>
+        <button id="count" type="button">Aftellen</button>
+        <button id="lobby" type="button">Lobby nadoen</button>
+        <span id="now" aria-live="polite"></span>
+      </div>
+      <div class="row">
+        <label>Afstand <input id="far" type="range" min="0.5" max="8.5" step="0.5" value="1" /> <span id="meters">1 m</span></label>
+        <label><input id="new" type="checkbox" checked /> Steeds als nieuw</label>
+      </div>
+      <p>Zonder "Steeds als nieuw" wordt een geluid dat je vaak speelt zachter en zeldzamer, zoals in het spel. "Lobby nadoen" werkt altijd zo.</p>
+      <div id="sounds"></div>
+      <h2>Motor</h2>
+      <div class="row">
+        <button id="motor" type="button">Aan en uit</button>
+        <label>Snelheid <input id="speed" type="range" min="0" max="2.4" step="0.1" value="1" /></label>
+      </div>
+      <h2>Ter vergelijking: het dier van een andere speler</h2>
+      <div class="row" id="animals"></div>
+    </main>
+    <script type="module" src="/src/preview/henSounds.ts"></script>
+  </body>
+</html>
