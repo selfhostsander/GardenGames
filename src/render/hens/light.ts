@@ -162,6 +162,8 @@ const DANCES = {
     },
   },
 } satisfies Record<string, Dance>;
+/** Een dans duurt twee keer het deuntje, het rondje één keer. */
+const lengthOf = (name: Name) => (name === 'draai' ? TUNE : TUNE * 2);
 const danceOf = (name: Name): Dance => DANCES[name];
 type Name = keyof typeof DANCES;
 
@@ -211,7 +213,6 @@ export class LightHen extends GameHen {
   private readonly frozen: HenPose = { ...STANDING };
   private readonly before: HenPose = { ...STANDING };
   private wobbles = false;
-  private stood: Pas['foot'] = 0;
   /** Eén keer rood onderweg: na zoveel seconden, en zo lang nog. */
   private halt = Infinity;
   /** Hoe ver het kastje opzij hangt (dan kan ze bij haar voer), en hoe het schommelt. */
@@ -270,9 +271,9 @@ export class LightHen extends GameHen {
     const [left, right] = this.shown;
     const up = [left.lift + rig.now.liftL, right.lift + rig.now.liftR];
     // Staat ze op één poot, dan hangt haar lijf daarboven. Anders zou ze omvallen.
-    this.stood = up[0]! > 0.012 ? 1 : up[1]! > 0.012 ? -1 : 0;
-    if (this.stood) this.frozen.aside = this.stood * 0.034;
-    this.wobbles = this.stood !== 0 || this.random() < 0.3;
+    const stood = up[0]! > 0.012 ? 1 : up[1]! > 0.012 ? -1 : 0;
+    if (stood) this.frozen.aside = stood * 0.034;
+    this.wobbles = stood !== 0 || this.random() < 0.3;
   }
 
   /** Stokstijf, met hooguit een wiebeltje om niet om te vallen. */
@@ -294,7 +295,7 @@ export class LightHen extends GameHen {
   // --- Dansen ---
 
   private readonly pick = (w: HenWorld, left: number): Name => {
-    const names = (w.calm ? QUIET : this.where === 'kooi' ? FACING : LIVELY).filter((name) => name !== this.dance && DANCES[name].steps.length <= left);
+    const names = (w.calm ? QUIET : this.where === 'kooi' ? FACING : LIVELY).filter((name) => name !== this.dance && lengthOf(name) <= left);
     return names[floor(this.random() * names.length)] ?? 'stap';
   };
 
@@ -381,7 +382,7 @@ export class LightHen extends GameHen {
       this.stopAt = beat + (freeze.find((n) => n >= 2 && this.random() < 0.6) ?? freeze.at(-1)!);
     } else if (this.lamp === 'groen') {
       if (beat % TUNE === 0 && this.audible(w)) this.say(w, 'dans', this.where === 'kooi' ? 0.3 : 0.9);
-      if (beat > 0 && beat - this.since >= DANCES[this.dance].steps.length * (DANCES[this.dance].steps.length < 4 ? 8 : DANCES[this.dance].steps.length === 4 && this.dance !== 'draai' ? 2 : 1)) {
+      if (beat > 0 && beat - this.since >= lengthOf(this.dance)) {
         this.dance = this.pick(w, this.beats - beat);
         this.since = beat;
       }
