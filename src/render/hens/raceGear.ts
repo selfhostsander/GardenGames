@@ -7,6 +7,7 @@ import { PALETTE } from '../palette';
 import { quality } from '../quality';
 import { merge } from '../shapes';
 import { finish, plain } from '../surface';
+import { pooled } from './pool';
 import { CAR, SCALE, type Drive, type Ride } from './raceDrive';
 
 /** Een helm van een kip: midden en halve maten, om een kop die gewoon staat. */
@@ -32,11 +33,8 @@ function sheet(columns: number, rows: number, at: (u: number, v: number) => THRE
 export function helmet(): THREE.Group {
   const rich = quality().detail > 0.5;
   const group = new THREE.Group();
-  const add = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = true;
-    group.add(mesh);
-  };
+  const parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][] = [];
+  const add = (geometry: THREE.BufferGeometry, material: THREE.MeshStandardMaterial) => void parts.push([geometry, material]);
   const turn = Math.PI * 2;
   const shell = plain('#6f7029', 0.26);
   const leather = plain('#4a3020', 0.7);
@@ -71,7 +69,8 @@ export function helmet(): THREE.Group {
   const glass = finish(new THREE.MeshStandardMaterial({ color: '#cfe6f2', roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false }), { patches: 0 });
   const panes = new THREE.Mesh(merge(...lens.map((matrix) => new THREE.SphereGeometry(0.0142, 14, 5, 0, turn, 0, Math.PI / 2).scale(1, 0.34, 1).rotateX(Math.PI / 2).applyMatrix4(matrix))), glass);
   panes.renderOrder = 3;
-  group.add(panes);
+  // Alleen het glas van de bril apart: daar kijk je doorheen.
+  group.add(pooled(parts, false), panes);
   return group;
 }
 

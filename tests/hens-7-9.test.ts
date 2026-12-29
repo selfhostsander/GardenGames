@@ -4,14 +4,18 @@ import { garden, layout } from '../src/maps/garden';
 import { CAGE } from '../src/maps/layout';
 import type { GameHen } from '../src/render/hens/hen';
 import type { RaceHen } from '../src/render/hens/race';
-import { CAR } from '../src/render/hens/raceDrive';
+import { CAR, Planner } from '../src/render/hens/raceDrive';
 import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
 import { isOver } from '../src/sim/shape';
 import { GRAVITY, wrapAngle } from '../src/sim/pigeon';
+import { seededRandom } from '../src/render/textures';
 import { HenTest } from './henWorld';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const DT = 1 / 60;
 const guest = (x: number, z: number, more: Partial<HenGuest> = {}): HenGuest => ({ id: 1, x, y: 0, z, yaw: 0, pecks: 0, ready: false, ...more });
@@ -77,6 +81,63 @@ describe('de racekip', () => {
     test.chosen = false;
     test.run(10, check);
     expect(hen.where).toBe('kooi');
+  });
+
+  it('vindt vanuit elke stand een weg, hoe vaak en wanneer je ook wisselt, en rekent daar maar af en toe en weinig aan', () => {
+    const planner = new Planner();
+    const checks = vi.spyOn(Planner.prototype, 'short');
+    let [frames, searching, most] = [0, 0, 0];
+    for (let seed = 0; seed < 12; seed++) {
+      const random = seededRandom(seed);
+      const test = new HenTest('race', false, { simple: seed % 2 === 1 });
+      const hen = test.hen as RaceHen;
+      let last = { ...axle(hen), slip: 0 };
+      for (let i = 0; i < 40; i++) {
+        test.chosen = !test.chosen;
+        const goal = test.chosen ? 'start' : 'kooi';
+        const since = test.time;
+        let arrived = false;
+        checks.mockClear();
+        test.run(0.1 + random() ** 2 * 14, () => {
+          arrived ||= hen.where === goal;
+          const label = `reeks ${seed}, wissel ${i}, na ${(test.time - since).toFixed(1)} s ${hen.where}`;
+          if (test.time - since > 12) expect(arrived, label).toBe(true);
+          const now = { ...axle(hen), slip: hen.drive.slip };
+          const middle = last.yaw + wrapAngle(now.yaw - last.yaw) / 2;
+          const [dx, dz] = [now.x - last.x, now.z - last.z];
+          // Ze verspringt nooit, dus de noodoplossing komt er niet aan te pas.
+          expect(Math.hypot(dx, dz), label).toBeLessThan(0.06);
+          if (now.slip === 0 && last.slip === 0) expect(Math.abs(Math.cos(middle) * dx - Math.sin(middle) * dz) / DT, label).toBeLessThan(0.002);
+          last = now;
+          frames++;
+          if (checks.mock.calls.length > 0) searching++;
+          most = Math.max(most, checks.mock.calls.length);
+          checks.mockClear();
+          expect(planner.short(hen.drive, garden), label).toBeLessThan(0.02);
+          checks.mockClear();
+        });
+      }
+    }
+    // Honderd plekken narekenen kost hier nog geen drie milliseconden, en in bijna alle beelden doet ze het niet.
+    expect(most).toBeLessThan(140);
+    expect(searching / frames).toBeLessThan(0.02);
+  }, 60_000);
+
+  it('zit ze echt klem, dan probeert ze het rustig en staat ze na een tijdje toch op haar plek', () => {
+    const test = new HenTest('race', true).run(1);
+    const hen = test.hen as RaceHen;
+    const { x, z } = hen.walker;
+    const walls = [[0.45, 0], [-0.45, 0], [0, 0.5], [0, -0.5]].map(([dx, dz]) => ({ kind: 'circle' as const, x: x + dx!, z: z + dz!, r: 0.12, height: 1 }));
+    test.world.map = { ...garden, colliders: [...garden.colliders, ...walls] };
+    test.chosen = false;
+    const checks = vi.spyOn(Planner.prototype, 'short');
+    let most = 0;
+    test.run(25, () => {
+      most = Math.max(most, checks.mock.calls.length);
+      checks.mockClear();
+    });
+    expect(hen.where).toBe('kooi');
+    expect(most).toBeLessThan(140);
   });
 
   it('remt voor wie in de weg staat, toetert, en rijdt door als het vrij is', () => {

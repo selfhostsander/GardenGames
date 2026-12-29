@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../animals/flesh';
 import { slab } from '../metric';
+import { merge } from '../shapes';
 import { finish, plain } from '../surface';
 import { bundle, merged, wrap } from './ffaGear';
 
@@ -44,7 +45,7 @@ export interface TrafficLight {
   /** De banden, die op haar lijf blijven liggen. */
   straps: THREE.Group;
   /** Hoe fel elke lamp brandt, van 0 tot 1. */
-  shine(lamp: Lamp, power: number): void;
+  shine(lamp: Lamp, bright: number): void;
 }
 
 /** Het stoplichtkastje: een donkere kast met een wit gerand schild, drie bolle glazen en een kapje boven elk glas. */
@@ -76,23 +77,40 @@ export function trafficLight(): TrafficLight {
   }, false)));
   const box = bundle([house, paint], [border, white], [seams, shade], [visors, shade]);
 
-  const lamps = Object.fromEntries(LAMPS.map((lamp, i) => {
-    const glass = finish(new THREE.MeshStandardMaterial({ color: COLORS[lamp].glass, map: raster(), emissive: COLORS[lamp].glow, emissiveMap: raster(), emissiveIntensity: 0, roughness: 0.22 }), { patches: 0 });
+  const power = { value: new THREE.Vector3() };
+  const domes = LAMPS.map((lamp, i) => {
     const dome = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     // Recht van voren geplakt, dan blijft het raster rond.
     const { position, uv } = dome.attributes as Record<string, THREE.BufferAttribute>;
     for (let k = 0; k < position!.count; k++) uv!.setXY(k, position!.getX(k) * 0.5 + 0.5, position!.getZ(k) * 0.5 + 0.5);
-    dome.scale(LENS.radius, 0.0095, LENS.radius).rotateX(-Math.PI / 2).translate(0, at(i), front - 0.0005);
-    box.add(new THREE.Mesh(dome, glass));
-    return [lamp, glass];
-  })) as Record<Lamp, THREE.MeshStandardMaterial>;
+    const fill = (name: string, color: THREE.Color | THREE.Vector3) => dome.setAttribute(name, new THREE.Float32BufferAttribute(Array.from({ length: position!.count }, () => color.toArray()).flat(), 3));
+    fill('color', new THREE.Color(COLORS[lamp].glass));
+    fill('glow', new THREE.Color(COLORS[lamp].glow));
+    // Een 1 bij de lamp waar dit glas van is.
+    fill('lamp', new THREE.Vector3().setComponent(i, 1));
+    return dome.scale(LENS.radius, 0.0095, LENS.radius).rotateX(-Math.PI / 2).translate(0, at(i), front - 0.0005);
+  });
+  // Drie glazen in één keer getekend, en toch elk met hun eigen licht.
+  const glass = finish(new THREE.MeshStandardMaterial({ map: raster(), vertexColors: true, roughness: 0.22 }), {
+    patches: 0, key: 'stoplicht',
+    extend: (shader) => {
+      shader.uniforms.power = power;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 glow;\nattribute vec3 lamp;\nuniform vec3 power;\nvarying vec3 vGlow;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow * dot( lamp, power );');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGlow;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vGlow * texture2D( map, vMapUv ).rgb;');
+    },
+  });
+  box.add(new THREE.Mesh(merge(...domes), glass));
 
   const [root, swing] = [new THREE.Group(), new THREE.Group()];
   swing.position.set(0, top, back);
   box.position.set(0, -top, -back);
   swing.add(box);
   root.add(swing);
-  return { root, swing, straps: straps(), shine: (lamp, power) => (lamps[lamp].emissiveIntensity = power * (lamp === 'groen' ? 2.1 : lamp === 'oranje' ? 2.2 : 2.8)) };
+  return { root, swing, straps: straps(), shine: (lamp, bright) => power.value.setComponent(LAMPS.indexOf(lamp), bright * (lamp === 'groen' ? 2.1 : lamp === 'oranje' ? 2.2 : 2.8)) };
 }
 
 /** Twee petrolkleurige banden over haar schouders en een om haar buik. Ze volgen de vorm van haar veren. */

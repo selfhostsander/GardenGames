@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lerp } from '../animals/flesh';
+import { merge } from '../shapes';
 import { finish, plain } from '../surface';
 import { TextBoard } from '../textures';
 import { bundle, merged, wrap } from './ffaGear';
@@ -56,7 +57,7 @@ export function foamHand(): FoamHand {
   const plate = () => new THREE.PlaneGeometry(0.084, 0.042);
   const front = plate().rotateX(Math.PI / 2).rotateY(Math.PI).translate(-0.002, -thick / 2 - 0.0007, -0.052);
   const back = plate().rotateX(-Math.PI / 2).translate(-0.002, thick / 2 + 0.0007, -0.052);
-  root.add(new THREE.Mesh(front, print), new THREE.Mesh(back, print), finger);
+  root.add(new THREE.Mesh(merge(front, back), print), finger);
   return { root, finger };
 }
 

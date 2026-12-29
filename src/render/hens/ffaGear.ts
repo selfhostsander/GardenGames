@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { V3 } from '../animals/flesh';
 import { plain } from '../surface';
+import { pooled } from './pool';
 
 /** Een gebogen lap: `at` geeft voor elke u (rondom) en v (van boven naar beneden) een punt. Rondom sluit hij vanzelf. */
 export function wrap(around: number, down: number, at: (u: number, v: number) => V3, closed = true): THREE.BufferGeometry {
@@ -44,11 +45,8 @@ const part = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.M
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 };
-export const bundle = (...parts: [THREE.BufferGeometry, THREE.Material][]): THREE.Group => {
-  const group = new THREE.Group();
-  for (const [geometry, material] of parts) group.add(part(geometry, material));
-  return group;
-};
+/** Alles wat samen beweegt, in één tekenopdracht. */
+export const bundle = (...parts: [THREE.BufferGeometry, THREE.MeshStandardMaterial][]): THREE.Group => new THREE.Group().add(pooled(parts));
 
 /** Een haarband net boven haar ogen. De kam steekt er middenin bovenuit. */
 export const headband = (color: string, wide = 0.0125): THREE.Mesh => part(band((a) => {
@@ -152,7 +150,8 @@ export function stars(count: number): THREE.Group {
   const material = new THREE.MeshStandardMaterial({ color: '#f2c230', emissive: '#f0a800', emissiveIntensity: 0.7, roughness: 0.35 });
   const group = new THREE.Group();
   for (let i = 0; i < count; i++) {
-    const star = part(geometry, material);
+    // Ze geven zelf licht, dus ze hebben geen schaduw.
+    const star = new THREE.Mesh(geometry, material);
     star.position.set(Math.sin((i / count) * Math.PI * 2) * 0.09, i % 2 ? 0.012 : -0.006, Math.cos((i / count) * Math.PI * 2) * 0.09);
     group.add(star);
   }
