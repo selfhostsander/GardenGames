@@ -10,7 +10,7 @@ import { inMetres } from './metric';
 import { patchwork } from './patchwork';
 import { plants } from './plants';
 import { quality } from './quality';
-import { softGround } from './softGround';
+import { closeMiddles, softGround } from './softGround';
 import { surface } from './surface';
 import { seededRandom } from './textures';
 
@@ -57,6 +57,7 @@ export function buildGround(root: THREE.Object3D): void {
 
   buildSoil();
   buildPath();
+  closeMiddles(soil);
   buildPaving();
   buildLitter();
   buildLawn();

@@ -17,6 +17,8 @@ export interface Recipe {
   grain?: 'long' | 'up';
   /** Ook te zien in het menu, dat een eigen tekenaar heeft. Dan blijft het plaatje in het gewone geheugen staan. */
   shared?: true;
+  /** Tot hoe schuin het plaatje scherp blijft: 12 is tot vlak langs de grond, 1 helemaal niet. Kost veel, dus voor kleine blaadjes minder. */
+  slant?: number;
   /** Hoe donker kieren en gaten zijn, van 0 tot 1. Standaard 0.8. */
   cavity?: number;
   /** Hoe metaal het is, van 0 tot 1. Standaard 0. */
@@ -234,14 +236,14 @@ interface Order { name: string; recipe: Recipe; size: number; baked: Baked }
 const orders: Order[] = [];
 const made = new Map<string, Order>();
 
-function blank(size: number, metres: readonly [number, number], pixel: readonly [number, number, number, number], colorSpace: THREE.ColorSpace): THREE.DataTexture {
+function blank(size: number, { metres, slant = 12 }: Recipe, pixel: readonly [number, number, number, number], colorSpace: THREE.ColorSpace): THREE.DataTexture {
   // Tot het plaatje gebakken is: één effen punt.
   const texture = new THREE.DataTexture(new Uint8Array(pixel), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = size > 512 ? 12 : 4;
+  texture.anisotropy = size > 512 ? slant : Math.min(slant, 4);
   texture.colorSpace = colorSpace;
   // De uv van een vorm staat in meters, zie src/render/metric.ts.
   texture.repeat.set(1 / metres[0], 1 / metres[1]);
@@ -258,8 +260,8 @@ export function order(name: string, recipe: Recipe): Baked {
     item = {
       name, recipe, size,
       baked: {
-        color: blank(size, recipe.metres, [128, 128, 128, 255], THREE.SRGBColorSpace),
-        detail: blank(size, recipe.metres, [128, 128, 210, 255], THREE.NoColorSpace),
+        color: blank(size, recipe, [128, 128, 128, 255], THREE.SRGBColorSpace),
+        detail: blank(size, recipe, [128, 128, 210, 255], THREE.NoColorSpace),
       },
     };
     made.set(name, item);

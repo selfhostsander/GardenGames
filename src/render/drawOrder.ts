@@ -5,9 +5,9 @@ import type * as THREE from 'three';
  * Maar een videokaart slaat een beeldpunt over als er al iets dichterbij getekend is. Daarom eerst wat dicht is, van
  * dichtbij naar ver weg, dan het gras, en dan pas blad en haar: daarvan weet de videokaart pas laat waar de gaten zitten.
  * Huid komt na de vacht die erop ligt, want daar zie je bijna niets van.
- * De grond komt als laatste, want daar staat bijna overal iets voor.
+ * De grond komt als laatste, want daar staat bijna overal iets voor. Eerst de paden, dan het gazon dat eronder doorloopt.
  */
-const PLACES = { gras: 1, huid: 3, grond: 4 } as const;
+const PLACES = { gras: 1, huid: 3, pad: 4, grond: 5 } as const;
 const [SOLID, HOLED] = [0, 2];
 const places = new WeakMap<THREE.Material, number>();
 

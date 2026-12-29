@@ -8,7 +8,7 @@ import { areaOf, awayFrom, growsAround, type Rect } from './lawnMap';
 import { flagstone, wornRect } from './masonry';
 import { inMetres } from './metric';
 import { plants } from './plants';
-import { softGround } from './softGround';
+import { closeMiddles, softGround } from './softGround';
 import { plain, surface } from './surface';
 import { between, block, cladding, concrete, flat, group, heads, isRich, moss, nailHead, oldWood, put, randomFrom, some, timber, toned, wood } from './yard/kit';
 import { paving } from './yard/ground';
@@ -47,6 +47,7 @@ export function buildGround(root: THREE.Group): void {
       lift: (x, z) => 0.012 + 0.006 * waves(x * 2, z * 2),
     }, { soft: 0.07, wild: 0.24 }));
   }
+  closeMiddles(soil);
 
   root.add(new Lawn({
     bounds, terrain,

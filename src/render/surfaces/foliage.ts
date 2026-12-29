@@ -78,6 +78,7 @@ const leaves: Recipe = {
   metres: [1, 1],
   relief: 0.03,
   scale: 2,
+  slant: 4,
   cavity: 0.35,
   glsl: /* glsl */`
     ${LEAF_GLSL}
@@ -382,6 +383,7 @@ const sprays: Recipe = {
   metres: [1, 1],
   relief: 0.03,
   scale: 2,
+  slant: 4,
   cavity: 0.5,
   glsl: /* glsl */`
     ${LEAF_GLSL}
@@ -548,6 +550,7 @@ const clumps: Recipe = {
   metres: [1, 1],
   relief: 0.03,
   scale: 2,
+  slant: 4,
   cavity: 0.35,
   glsl: /* glsl */`
     ${LEAF_GLSL}

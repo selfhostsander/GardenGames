@@ -9,7 +9,7 @@ import { Lawn } from './lawn';
 import { areaOf, growsAround, type Area } from './lawnMap';
 import { markLoose } from './loose';
 import { plain, surface } from './surface';
-import { ORDER, softGround, softSurface } from './softGround';
+import { closeMiddles, ORDER, softGround, softSurface } from './softGround';
 import { seededRandom } from './textures';
 
 /** De grond van de Racetuin: het gazon, de baan met zijn krijtlijnen, het zand, het pad en de plankenbrug. */
@@ -148,6 +148,7 @@ export function buildGround(root: THREE.Object3D): void {
   soil.add(softGround('zand', { ...sandbox, step: 0.12, terrain, inward: (x, z) => inside(sandbox, x, z) + 0.1, lift: (x, z) => 0.014 + 0.005 * bumps(x, z) }, { ...SAND, soft: 0.05, wild: 0.08 }));
   soil.add(softGround('schelpenpad', { ...drive, step: 0.25, terrain, inward: (x, z) => Math.min(x - drive.minX, drive.maxX - x, z - drive.minZ + 0.3), lift: () => 0.007 }, { soft: 0.12, wild: 0.26, tint: '#efe6d3' }));
   buildTrackGround(soil);
+  closeMiddles(soil);
   finishLine(root);
   buildBridge(root);
 

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { Terrain } from '../maps/terrain';
+import { drawAs } from './drawOrder';
 import { surface, type SurfaceOptions } from './surface';
 import type { SurfaceName } from './surfaces';
 
 /**
  * Grond die zonder harde rand in het gazon overgaat: een pad, een border, een strook zand. Hij ligt een paar millimeter
  * boven het gras en wordt naar de rand toe grillig doorzichtig. Hij wordt na alle vaste dingen getekend en vóór de
- * schaduw onder een dier, dus zet deze vormen in een groep met `userData.apart`.
+ * schaduw onder een dier, dus zet deze vormen in een groep met `userData.apart`, en roep daarna `closeMiddles` aan.
  */
 
 /** Na het gazon, voor de ronde schaduw onder een dier (zie `ABOVE_SHADOW`). */
@@ -20,6 +21,8 @@ export interface SoftOptions extends SurfaceOptions {
 }
 
 const made = new Map<string, THREE.MeshStandardMaterial>();
+/** Per materiaal: zoveel meter van de rand is de grond overal helemaal dicht. */
+const closedFrom = new WeakMap<THREE.Material, number>();
 
 /** De vorm heeft per hoekpunt `inward` nodig: meters tot de rand. */
 export function softSurface(name: SurfaceName, { soft = 0.07, wild = 0.16, ...options }: SoftOptions): THREE.MeshStandardMaterial {
@@ -36,7 +39,9 @@ export function softSurface(name: SurfaceName, { soft = 0.07, wild = 0.16, ...op
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vInward;\nuniform float edgeSoft;\nuniform float edgeWild;')
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-          float ragged = placeNoise( vPlace * 5.0 ) * 0.45 + placeNoise( vPlace * 17.0 + 3.0 ) * 0.33 + placeNoise( vPlace * 61.0 + 7.0 ) * 0.22;
+          // Verder van de rand is alles dicht, wat er ook uit de ruis komt.
+          float ragged = 1.0;
+          if ( vInward < edgeSoft * 2.5 + edgeWild * 0.5 ) ragged = placeNoise( vPlace * 5.0 ) * 0.45 + placeNoise( vPlace * 17.0 + 3.0 ) * 0.33 + placeNoise( vPlace * 61.0 + 7.0 ) * 0.22;
           float shown = smoothstep( 0.0, edgeSoft, vInward + ( ragged - 0.5 ) * edgeWild );
           if ( shown < 0.01 ) discard;
           diffuseColor.a = shown;
@@ -45,8 +50,11 @@ export function softSurface(name: SurfaceName, { soft = 0.07, wild = 0.16, ...op
     },
   });
   material.depthWrite = false;
+  // Van heel ver ligt dit voor de videokaart even hoog als het gazon. Het kleinste stapje is genoeg om dan te winnen.
+  Object.assign(material, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 });
   // Mengt met het gazon eronder, maar telt niet als doorzichtig: dan kwam hij pas na de dieren. Zie groundShadow.ts.
   Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  closedFrom.set(material, soft * 2.5 + wild / 2);
   made.set(key, material);
   return material;
 }
@@ -96,4 +104,78 @@ export function softGround(name: SurfaceName, { minX, maxX, minZ, maxZ, step, te
   mesh.receiveShadow = true;
   mesh.renderOrder = ORDER;
   return mesh;
+}
+
+const middles = new Map<THREE.Material, THREE.Material>();
+/** Hetzelfde materiaal en dezelfde shader, maar wat erachter ligt hoeft niet getekend te worden. */
+function middleOf(material: THREE.Material): THREE.Material {
+  const known = middles.get(material);
+  if (known) return known;
+  const middle = material.clone();
+  Object.assign(middle, { onBeforeCompile: material.onBeforeCompile, customProgramCacheKey: material.customProgramCacheKey, depthWrite: true });
+  middles.set(material, middle);
+  return drawAs(middle, 'pad');
+}
+
+type Layer = THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+/** Zo groot zijn de vakjes waarin we kijken wat er over elkaar ligt, in meters. */
+const CELL = 0.1;
+const [corner, spot] = [new THREE.Vector3(), new THREE.Box3()];
+
+/**
+ * Het midden van een pad is helemaal dicht, maar omdat de rand mengt met het gazon, werd ook daar eerst het hele gazon
+ * eronder uitgerekend. Dit maakt van elk midden een eigen vorm, die vóór het gazon getekend wordt. Je ziet er niets van.
+ *
+ * Waar lagen over elkaar liggen kan dat alleen bij de onderste, en als wat later getekend wordt ook hoger ligt.
+ */
+export function closeMiddles(soil: THREE.Object3D): void {
+  soil.updateMatrixWorld(true);
+  const layers: Layer[] = [];
+  soil.traverse((object) => {
+    if (object instanceof THREE.Mesh && closedFrom.has(object.material as THREE.Material)) layers.push(object as Layer);
+  });
+  // In de volgorde waarin ze getekend worden.
+  layers.sort((a, b) => a.renderOrder - b.renderOrder || a.id - b.id);
+  /** Per vakje: welke lagen er liggen, en hoe laag. */
+  const cells = new Map<string, Map<number, number>>();
+  const under = (layer: Layer, first: number, visit: (key: string) => boolean): boolean => {
+    const { index, attributes: { position } } = layer.geometry;
+    spot.makeEmpty();
+    for (let k = 0; k < 3; k++) spot.expandByPoint(corner.fromBufferAttribute(position!, index!.getX(first + k)).applyMatrix4(layer.matrixWorld));
+    const [left, right, back, front] = [spot.min.x, spot.max.x, spot.min.z, spot.max.z].map((v) => Math.floor(v / CELL)) as [number, number, number, number];
+    for (let x = left; x <= right; x++) for (let z = back; z <= front; z++) if (!visit(`${x} ${z}`)) return false;
+    return true;
+  };
+  layers.forEach((layer, order) => {
+    for (let i = 0; i < layer.geometry.index!.count; i += 3) {
+      under(layer, i, (key) => {
+        const cell = cells.get(key) ?? new Map<number, number>();
+        cells.set(key, cell);
+        cell.set(order, Math.min(cell.get(order) ?? Infinity, spot.min.y));
+        return true;
+      });
+    }
+  });
+  layers.forEach((layer, order) => {
+    const { geometry, material } = layer;
+    const from = closedFrom.get(material)!;
+    const [edge, middle]: [number[], number[]] = [[], []];
+    for (let i = 0; i < geometry.index!.count; i += 3) {
+      const three = [0, 1, 2].map((k) => geometry.index!.getX(i + k));
+      const isClosed = three.every((k) => geometry.attributes.inward!.getX(k) > from) && under(layer, i, (key) => {
+        for (const [other, low] of cells.get(key)!) if (other < order || (other > order && low <= spot.max.y)) return false;
+        return true;
+      });
+      (isClosed ? middle : edge).push(...three);
+    }
+    if (middle.length === 0) return;
+    const part = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(geometry.attributes)) part.setAttribute(name, attribute);
+    part.setIndex(middle);
+    geometry.setIndex(edge);
+    const inner = new THREE.Mesh(part, middleOf(material));
+    inner.name = `${layer.name}, midden`;
+    inner.receiveShadow = true;
+    layer.add(inner);
+  });
 }

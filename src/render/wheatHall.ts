@@ -5,7 +5,7 @@ import { barkMaterial, limb } from './foliage';
 import { board, lathe } from './joinery';
 import { drum, inMetres, slab } from './metric';
 import { quality } from './quality';
-import { softGround } from './softGround';
+import { closeMiddles, softGround } from './softGround';
 import { finish, plain, surface } from './surface';
 import { TextBoard, seededRandom } from './textures';
 
@@ -185,6 +185,7 @@ function buildGround(root: THREE.Object3D): void {
       inward: (px, z) => 0.1 + 0.012 * Math.sin(z * 3) - Math.abs(px - x), lift: () => 0.01,
     }, { soft: 0.05, wild: 0.07 }));
   }
+  closeMiddles(soil);
 }
 
 /** Lage planken tussen de baan en het graan. Ze liggen net buiten de tuin, dus daar loop je tegenaan. */
