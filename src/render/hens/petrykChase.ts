@@ -47,6 +47,8 @@ export function wayTo(from: Spot, to: Spot, map: GameMap): Spot[] {
   const last = WAY.length - 1;
   const [a, b] = [start ? nearest(from) : last, end ? nearest(to) : last];
   const between = a <= b ? WAY.slice(a, b + 1) : WAY.slice(b, a + 1).reverse();
+  // Wat hij al voorbij is, slaat hij over. Anders loopt hij bij elke nieuwe route eerst een stukje terug.
+  if (start) while (between.length > 1 && isClear(from, between[1]!, map, WIDE)) between.shift();
   const head = start ? [] : route(from, WAY[last]!, map).slice(0, -1);
   const tail = end ? [{ ...to }] : route(WAY[last]!, to, map);
   return [...head, ...between.map((spot) => ({ ...spot })), ...tail];

@@ -121,6 +121,21 @@ describe('Petryk', () => {
     expect(gapTo(child.walker, nest)).toBeLessThan(0.12);
   });
 
+  it('hij loopt in één keer om de rij kooien heen, zonder terug te keren', () => {
+    const test = new HenTest('petryk', false).run(1);
+    const { walker } = childOf(test);
+    test.chosen = true;
+    let walked = 0;
+    let last = { x: walker.x, z: walker.z };
+    until(test, () => {
+      walked += gapTo(walker, last);
+      last = { x: walker.x, z: walker.z };
+      return walker.x > -2;
+    }, 25);
+    expect(walker.x).toBeGreaterThan(-2);
+    expect(walked).toBeLessThan(5.6);
+  });
+
   it('hij zit stil achter haar kooi, buiten de tralies', () => {
     const test = new HenTest('petryk', false);
     const { walker } = childOf(test);
