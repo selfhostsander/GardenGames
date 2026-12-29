@@ -424,6 +424,7 @@ export class Game {
     if (after && after.phase !== before?.phase) {
       if (after.phase === 'podium') {
         this.gardenSounds.clear();
+        this.sounds.hens.clear();
         this.sounds.reward();
       }
       if (after.phase === 'playing' && this.room.round) this.ui.toast(`Spel ${after.game} van ${after.size}: ${modeName(this.room.round.mode)}`);
@@ -770,6 +771,7 @@ export class Game {
     this.watching = null;
     this.podium.end();
     this.gardenSounds.clear();
+    this.sounds.hens.clear();
     this.view.clearAnimals();
     this.arriving = this.view.isIn(map) ? null : map;
     this.isWaitShown = false;
