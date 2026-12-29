@@ -3,27 +3,25 @@
 const RAD = Math.PI / 180;
 
 /** Zo schuin mag je telefoon staan zonder dat je stuurt, in graden. Een hand staat nooit helemaal stil. */
-export const DEAD_ZONE = 3;
+export const DEAD_ZONE = 2;
 /** Hoe fel je stuurt op een telefoon. */
 export const STEER_FEELS = ['calm', 'normal', 'sharp'] as const;
 export type SteerFeel = (typeof STEER_FEELS)[number];
 /**
  * `fullLock`: bij zoveel graden stuur je helemaal in. Voor de hoek waarbij een telefoon zijn beeld omdraait, want een iPhone kan
- * dat niet vastzetten. `help`: hoeveel de auto zelf de weg volgt zolang jij niet stuurt.
+ * dat niet vastzetten. `curve`: hoger is preciezer rond het midden. De auto stuurt nooit zelf mee; dit is alles wat er verschilt.
  */
-export const FEELS: Record<SteerFeel, { fullLock: number; help: number }> = {
-  calm: { fullLock: 36, help: 0.7 }, normal: { fullLock: 34, help: 0.6 }, sharp: { fullLock: 26, help: 0.45 },
+export const FEELS: Record<SteerFeel, { fullLock: number; curve: number }> = {
+  calm: { fullLock: 36, curve: 1.7 }, normal: { fullLock: 34, curve: 1.4 }, sharp: { fullLock: 25, curve: 1.4 },
 };
 /** Zoveel mag je ruststand scheef zijn. Samen met `fullLock` blijft het onder de hoek waarbij het beeld omdraait. */
 export const MAX_REST = 8;
-/** Hoger is preciezer rond het midden. Tot halverwege stuur je dus maar voor ruim een derde. */
-const CURVE = 1.4;
-/** Zoveel seconden loopt je stuur achter op je handen. Genoeg tegen trillen, en te kort om te merken. */
-const SMOOTHING = 0.07;
+/** Zoveel seconden loopt je stuur achter op je handen. Genoeg tegen trillen. Langer lijkt rustiger, maar dan stuur je steeds te laat bij. */
+const SMOOTHING = 0.045;
 /** Je ruststand is waar je telefoon ongeveer deze tijd stond. */
 const SETTLING = 0.4;
 /** Hoe zwaar het telt dat een telefoon achterover ligt. Lager maakt sturen dan lichter. */
-const LEANING = 0.8;
+const LEANING = 0.7;
 
 const limit = (value: number, most: number) => Math.min(most, Math.max(-most, value));
 
@@ -45,18 +43,18 @@ export function tiltOf(beta: number | null | undefined, gamma: number | null | u
 }
 
 /** Maakt van een deel van -1 tot 1 een stuur dat rond het midden precies is. */
-export function steerCurve(share: number): number {
-  return Math.sign(share) * Math.min(1, Math.abs(share)) ** CURVE;
+export function steerCurve(share: number, { curve }: { curve: number } = FEELS.normal): number {
+  return Math.sign(share) * Math.min(1, Math.abs(share)) ** curve;
 }
 
 /** Het stuur bij zoveel graden vanaf je ruststand: -1 is helemaal links en 1 helemaal rechts. */
-export function steerAt(degrees: number, fullLock = FEELS.normal.fullLock): number {
-  return Math.sign(degrees) * steerCurve(Math.max(0, Math.abs(degrees) - DEAD_ZONE) / (fullLock - DEAD_ZONE));
+export function steerAt(degrees: number, feel: SteerFeel = 'normal'): number {
+  return Math.sign(degrees) * steerCurve(Math.max(0, Math.abs(degrees) - DEAD_ZONE) / (FEELS[feel].fullLock - DEAD_ZONE), FEELS[feel]);
 }
 
 /** Je telefoon als stuur: onthoudt je ruststand en haalt het trillen eruit. Tijden zijn in seconden. */
 export class TiltWheel {
-  fullLock = FEELS.normal.fullLock;
+  sense: SteerFeel = 'normal';
   private tilt: number | null = null;
   private settled = 0;
   private rest = 0;
@@ -91,6 +89,6 @@ export class TiltWheel {
   }
 
   get steer(): number {
-    return this.tilt === null ? 0 : steerAt(this.tilt - this.rest, this.fullLock);
+    return this.tilt === null ? 0 : steerAt(this.tilt - this.rest, this.sense);
   }
 }

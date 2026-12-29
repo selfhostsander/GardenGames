@@ -86,12 +86,11 @@ describe('van kantelen naar sturen', () => {
     for (const feel of STEER_FEELS) expect(FEELS[feel].fullLock + MAX_REST).toBeLessThan(45);
   });
 
-  it('stuurt rustig minder ver in dan fel, en helpt dan meer', () => {
-    const [calm, normal, sharp] = STEER_FEELS.map((feel) => FEELS[feel]);
-    expect(steerAt(15, calm!.fullLock)).toBeLessThan(steerAt(15, normal!.fullLock));
-    expect(steerAt(15, normal!.fullLock)).toBeLessThan(steerAt(15, sharp!.fullLock));
-    expect(calm!.help).toBeGreaterThan(normal!.help);
-    expect(normal!.help).toBeGreaterThan(sharp!.help);
+  it('stuurt rustig minder ver in dan gewoon, en fel juist verder', () => {
+    for (const degrees of [6, 12, 18, 24]) {
+      expect(steerAt(degrees, 'calm')).toBeLessThan(steerAt(degrees, 'normal'));
+      expect(steerAt(degrees, 'normal')).toBeLessThan(steerAt(degrees, 'sharp'));
+    }
   });
 
   it('stuurt links en rechts even sterk', () => {

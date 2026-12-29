@@ -1,4 +1,4 @@
-import { steerCurve } from './tilt';
+import { FEELS, steerCurve, type SteerFeel } from './tilt';
 
 export type Pedal = 'gas' | 'brake';
 
@@ -9,6 +9,7 @@ const SLIDE_DEAD_ZONE = 0.06;
 
 /** De pedalen en de stuurbalk onder je duimen. Weet niets van het scherm, dus de regels zijn los te testen. */
 export class Pedals {
+  sense: SteerFeel = 'normal';
   private readonly feet = new Map<number, Pedal>();
   private slide: { id: number; share: number } | null = null;
 
@@ -53,6 +54,6 @@ export class Pedals {
 
   get steer(): number {
     const { thumb } = this;
-    return Math.sign(thumb) * steerCurve(Math.max(0, Math.abs(thumb) - SLIDE_DEAD_ZONE) / (FULL_SLIDE - SLIDE_DEAD_ZONE));
+    return Math.sign(thumb) * steerCurve(Math.max(0, Math.abs(thumb) - SLIDE_DEAD_ZONE) / (FULL_SLIDE - SLIDE_DEAD_ZONE), FEELS[this.sense]);
   }
 }

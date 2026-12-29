@@ -257,8 +257,8 @@ describe('in de auto', () => {
   it('zet het stuur recht met een tik', () => {
     const { driven, wheel } = start();
     lean(0);
-    lean(10);
-    expect(driven().right).toBeGreaterThan(0.1);
+    lean(8);
+    expect(driven().right).toBeGreaterThan(0.05);
     down(wheel, 1);
     expect(driven().right).toBeCloseTo(0);
   });
