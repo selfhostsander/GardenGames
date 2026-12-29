@@ -250,7 +250,7 @@ export function potOver(): THREE.Group {
 }
 
 /** Een laken van de waslijn, bol in de wind tussen twee bezemstelen. */
-export function sheetSail(): { root: THREE.Group; wave(time: number): void } {
+export function sheetSail(): { root: THREE.Group; wave(time: number): void; dispose(): void } {
   const { wood, poles } = parts();
   const root = new THREE.Group();
   const { wide, high } = SHEET;
@@ -272,5 +272,6 @@ export function sheetSail(): { root: THREE.Group; wave(time: number): void } {
       position.needsUpdate = true;
       shape.computeVertexNormals();
     },
+    dispose: () => shape.dispose(),
   };
 }

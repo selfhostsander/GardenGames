@@ -54,7 +54,7 @@ const WILD_HEIGHT = 0.12;
 /** Zo ver blijft de voet van elke spriet van een kale plek of een voorwerp. */
 export const GAP = 0.006;
 
-const { clamp, lerp, smoothstep, euclideanModulo } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /** Meters tot de rand van een stuk grond. Erbinnen is dat negatief. */
 export function awayFrom(area: Area, x: number, z: number): number {
@@ -77,9 +77,10 @@ function toSegment(a: { x: number; z: number }, b: { x: number; z: number }, x: 
 
 /** Vloeiende willekeur van 0 tot 1. Eén cel is één meter. */
 function createNoise(random: () => number): (x: number, z: number) => number {
-  const size = 64;
+  // Een macht van twee: dan is `& last` hetzelfde als de rest bij delen, en veel sneller.
+  const [size, last] = [64, 63];
   const grid = Float32Array.from({ length: size * size }, random);
-  const at = (x: number, z: number) => grid[euclideanModulo(z, size) * size + euclideanModulo(x, size)]!;
+  const at = (x: number, z: number) => grid[(z & last) * size + (x & last)]!;
   return (x, z) => {
     const [x0, z0] = [Math.floor(x), Math.floor(z)];
     const [tx, tz] = [smoothstep(x - x0, 0, 1), smoothstep(z - z0, 0, 1)];

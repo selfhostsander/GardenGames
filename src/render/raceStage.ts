@@ -8,6 +8,7 @@ import { pickupsOf } from '../sim/raceCourse';
 import { THING_TIME } from '../sim/raceItems';
 import { createAnimal } from './animals';
 import type { AnimalModel } from './animals/animal';
+import { forgetBones } from './bones';
 import { RaceCar } from './cars/car';
 import { LooseAccu, NestBox, ThingView, potOver, sheetSail } from './raceItems';
 
@@ -189,8 +190,10 @@ export class RaceStage {
     this.map = null;
   }
 
-  private remove(id: number, { car, model }: Driver): void {
+  private remove(id: number, { car, model, sail }: Driver): void {
     model.root.visible = true;
+    forgetBones(model.root);
+    sail.dispose();
     car.dispose();
     this.drivers.delete(id);
   }

@@ -14,17 +14,20 @@ export function blend(a: number, b: number, k: number): number {
   return Math.min(a, b) - h * h * k * 0.25;
 }
 
+/** Hoe ver dit van nul af ligt. Een beeld vraagt dit miljoenen keren, en `Math.hypot` doet er een paar keer zo lang over. */
+export const reach = (x: number, y: number, z = 0): number => Math.sqrt(x * x + y * y + z * z);
+
 /** Een kegel met ronde uiteinden: straal `ra` bij punt a, straal `rb` bij punt b. */
 export function cone(x: number, y: number, z: number, a: readonly number[], b: readonly number[], ra: number, rb: number): number {
   const [ux, uy, uz] = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
   const [px, py, pz] = [x - a[0]!, y - a[1]!, z - a[2]!];
   const t = Math.min(1, Math.max(0, (px * ux + py * uy + pz * uz) / (ux * ux + uy * uy + uz * uz)));
-  return Math.hypot(px - ux * t, py - uy * t, pz - uz * t) - (ra + (rb - ra) * t);
+  return reach(px - ux * t, py - uy * t, pz - uz * t) - (ra + (rb - ra) * t);
 }
 
 export function ellipsoid(x: number, y: number, z: number, at: readonly number[], r: readonly number[]): number {
   const [px, py, pz] = [(x - at[0]!) / r[0]!, (y - at[1]!) / r[1]!, (z - at[2]!) / r[2]!];
-  return (Math.hypot(px, py, pz) - 1) * Math.min(r[0]!, r[1]!, r[2]!);
+  return (reach(px, py, pz) - 1) * Math.min(r[0]!, r[1]!, r[2]!);
 }
 
 const STEPS = 256;
@@ -83,6 +86,11 @@ export function skinOf(field: Field, regions: readonly Region[]): THREE.BufferGe
     const cells: [number, number, number][] = [];
     for (const [i0, j0, k0] of active) for (let k = k0; k < k0 + BLOCK; k++) for (let j = j0; j < j0 + BLOCK; j++) for (let i = i0; i < i0 + BLOCK; i++) {
       const base = at(i, j, k);
+      // De meeste hokjes liggen helemaal binnen of helemaal buiten.
+      const isIn = values[base]! < 0;
+      let isCrossed = false;
+      for (let c = 1; c < 8 && !isCrossed; c++) isCrossed = values[base + corners[c]!]! < 0 !== isIn;
+      if (!isCrossed) continue;
       let [x, y, z, count] = [0, 0, 0, 0];
       for (const [p, q] of edges) {
         const [a, b] = [values[base + corners[p]!]!, values[base + corners[q]!]!];
@@ -93,7 +101,6 @@ export function skinOf(field: Field, regions: readonly Region[]): THREE.BufferGe
         z += (p >> 2) + ((q >> 2) - (p >> 2)) * t;
         count++;
       }
-      if (!count) continue;
       points[base] = position.length / 3;
       cells.push([i, j, k]);
       const p = [place(i, 0) + (x / count) * cell, place(j, 1) + (y / count) * cell, place(k, 2) + (z / count) * cell] as [number, number, number];

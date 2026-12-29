@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bake } from './bake';
 import { drum, inMetres } from './metric';
 import { quality } from './quality';
-import { blend, cone, ellipsoid, profile, skinOf, type Field, type Region } from './sculpt';
+import { blend, cone, ellipsoid, profile, reach, skinOf, type Field, type Region } from './sculpt';
 import { plain, surface } from './surface';
 
 /**
@@ -18,7 +18,7 @@ export interface DollView {
 }
 
 const NECK = 2.86;
-const { max, min, abs, hypot, sin, cos, PI } = Math;
+const { max, min, abs, sin, cos, PI } = Math;
 const { smoothstep, lerp } = THREE.MathUtils;
 
 const SKIN = '#e9bd9f';
@@ -44,14 +44,14 @@ const face: Field = both((x, y, z) => {
   d = blend(d, ellipsoid(x, y, z, [0, 0.36, -0.42], [0.048, 0.042, 0.055]), 0.05);
   d = blend(d, ellipsoid(x, y, z, [0.445, 0.42, 0.03], [0.045, 0.1, 0.07]), 0.03);
   // Oogkassen, met oogleden die om de bol heen liggen.
-  const eye = hypot(x - EYE.x, y - EYE.y, z - EYE.z) - EYE.r;
+  const eye = reach(x - EYE.x, y - EYE.y, z - EYE.z) - EYE.r;
   d = max(d, -(eye - 0.004));
   const slant = y - EYE.y + (x - EYE.x) * 0.1;
   d = blend(d, max(eye - 0.016, 0.064 - slant), 0.012);
   d = blend(d, max(eye - 0.012, slant + 0.068), 0.012);
   // De mond is een dun gleufje dat aan de hoeken omhoog loopt.
   const smile = 0.205 + 1.5 * x * x;
-  const groove = hypot((y - smile) * 1.7, max(0, x - 0.1) * 3) - 0.008;
+  const groove = reach((y - smile) * 1.7, max(0, x - 0.1) * 3) - 0.008;
   return z < -0.2 ? -blend(-d, max(groove, d - 0.012, -d - 0.012) * 0.8, 0.02) : d;
 });
 
@@ -72,14 +72,14 @@ const pigtails: Field = both((x, y, z) => {
   const t = min(1, max(0, (0.24 - y) / 0.68));
   const [cx, cz] = [0.47 + 0.16 * sin(t * 2.2), 0.13 + 0.05 * t];
   const [dx, dz] = [x - cx, z - cz];
-  const round = hypot(dx, dz, y > 0.24 ? y - 0.24 : y < -0.44 ? -0.44 - y : 0);
+  const round = reach(dx, dz, y > 0.24 ? y - 0.24 : y < -0.44 ? -0.44 - y : 0);
   return (round - tail(t, 0) - 0.006 * sin(Math.atan2(dx, dz) * 9 + t * 7)) * 0.75;
 });
 const ribbons: Field = both((x, y, z) => {
   const [px, py, pz] = [x - 0.485, y - 0.2, z - 0.13];
-  const band = max(hypot(px, pz) - 0.098, abs(py) - 0.028);
+  const band = max(reach(px, pz) - 0.098, abs(py) - 0.028);
   const bow = (way: number) => ellipsoid(px, py - 0.03, pz - way * 0.13, [0.08, 0, 0], [0.04, 0.075, 0.11]);
-  return min(blend(band, min(bow(1), bow(-1)), 0.02), hypot(px - 0.105, py - 0.03, pz) - 0.04);
+  return min(blend(band, min(bow(1), bow(-1)), 0.02), reach(px - 0.105, py - 0.03, pz) - 0.04);
 });
 
 const torso: Field = both((x, y, z) => {
@@ -105,7 +105,7 @@ const bodice: Field = (x, y, z) => {
 
 const collar: Field = both((x, y, z) => {
   const flap = z < 0 ? ellipsoid(x, y, z, [0.13, 2.775, -0.13], [0.15, 0.05, 0.13]) : ellipsoid(x, y, z, [0.02, 2.79, 0.08], [0.26, 0.05, 0.19]);
-  return max(min(flap, max(hypot(x, z) - 0.2, abs(y - 2.8) - 0.03)), hypot(x, z - 0.02) < 0.1 ? 0.01 : -9);
+  return max(min(flap, max(reach(x, z) - 0.2, abs(y - 2.8) - 0.03)), reach(x, z - 0.02) < 0.1 ? 0.01 : -9);
 });
 
 const arms: Field = both((x, y, z) => {

@@ -44,6 +44,11 @@ function bonesOf(root: THREE.Object3D): readonly THREE.Skeleton[] {
   return bones;
 }
 
+/** Een dier dat niet meer terugkomt. De rest van een dier wordt gedeeld, maar zijn skelet is van hem alleen. */
+export function forgetBones(root: THREE.Object3D): void {
+  for (const bones of bonesOf(root)) bones.dispose();
+}
+
 /** Tekent een beeld terwijl alle botten van `roots` al op de videokaart staan. Hun plek in de wereld moet al kloppen. */
 export function withBones(renderer: THREE.WebGLRenderer, roots: Iterable<THREE.Object3D>, draw: () => void): void {
   for (const root of roots) for (const bones of bonesOf(root)) {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { Bones, withBones } from '../src/render/bones';
+import { Bones, forgetBones, withBones } from '../src/render/bones';
 
 const joint = () => new THREE.Object3D() as THREE.Bone;
 const wearer = (bones: Bones) => {
@@ -57,4 +57,14 @@ it('stuurt een skelet dat stilstaat niet opnieuw naar de videokaart', () => {
   draw();
   expect(bones.boneTexture!.version).toBeGreaterThan(version);
   expect(at(bones)).toBeCloseTo(0.001);
+});
+
+it('ruimt het plaatje op van een dier dat weg is', () => {
+  const bones = new Bones([joint()]);
+  const root = wearer(bones);
+  withBones(renderer, [root], () => {});
+  let gone = 0;
+  bones.boneTexture!.addEventListener('dispose', () => gone++);
+  forgetBones(root);
+  expect(gone).toBe(1);
 });

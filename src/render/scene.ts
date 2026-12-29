@@ -22,7 +22,7 @@ import { Fallen } from './fallen';
 import { FootballView } from './football';
 import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
-import { withBones } from './bones';
+import { forgetBones, withBones } from './bones';
 import { bakeAgain, bakeFirst, bakeSome, isBaking, isBakingFirst } from './baker';
 import { Daylight, SUNSHINE } from './daylight';
 import { EXPOSURE } from './film';
@@ -547,7 +547,7 @@ export class SceneView {
     this.spray.update(dt);
     this.fallen = this.fallen.filter((fallen) => {
       if (fallen.update(dt)) this.puff(fallen.pose);
-      if (fallen.isGone) this.scene.remove(fallen.model.root);
+      if (fallen.isGone) this.release(fallen.model);
       return !fallen.isGone;
     });
     this.puffs = this.puffs.filter((puff) => {
@@ -557,7 +557,7 @@ export class SceneView {
     });
     for (const [id, { model }] of this.animals) {
       if (present.has(id)) continue;
-      this.scene.remove(model.root);
+      this.release(model);
       this.animals.delete(id);
     }
   }
@@ -600,7 +600,7 @@ export class SceneView {
     if (!animal.swapped && time >= SWAP_TIME) {
       const model = createAnimal(animal.kind);
       model.takeOver(animal.model);
-      this.scene.remove(animal.model.root);
+      this.release(animal.model);
       this.scene.add(model.root);
       animal.model = model;
       animal.swapped = true;
@@ -612,14 +612,20 @@ export class SceneView {
     if (grown === 1) animal.changing = null;
   }
 
+  /** Haalt een dier weg dat niet meer terugkomt. */
+  private release({ root }: AnimalModel): void {
+    this.scene.remove(root);
+    forgetBones(root);
+  }
+
   /** Voor een andere tuin: iedereen landt opnieuw. */
   clearAnimals(): void {
     this.coop.arrive();
     this.stage.clear();
-    for (const { model } of this.animals.values()) this.scene.remove(model.root);
+    for (const { model } of this.animals.values()) this.release(model);
     this.animals.clear();
     this.blinking.clear();
-    for (const { model } of this.fallen) this.scene.remove(model.root);
+    for (const { model } of this.fallen) this.release(model);
     this.fallen = [];
     for (const puff of this.puffs) puff.dispose();
     this.puffs = [];

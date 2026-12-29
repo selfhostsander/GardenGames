@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BUMP_GLSL } from './moss';
 import { quality } from './quality';
-import { blend, cone, ellipsoid, profile, skinOf } from './sculpt';
+import { blend, cone, ellipsoid, profile, reach, skinOf } from './sculpt';
 import { finish } from './surface';
 
 export interface FalconPose {
@@ -28,7 +28,7 @@ const TAIL = profile([[-0.045, 0.066, 0.012, -0.268], [0.06, 0.074, 0.017, -0.22
 /** De neus van de vleugel ligt op `WING`; dit is de plek op de vleugel: van voor (-1) naar achter (1), en meters omlaag vanaf de schouder. */
 const onWing = (y: number, z: number): [number, number] => [(z - WING(y, 1)) / Math.max(0.012, WING(y, 3)), 0.71 - y];
 
-const oval = (x: number, z: number, a: number, b: number) => (Math.hypot(x / a, z / b) - 1) * Math.min(a, b);
+const oval = (x: number, z: number, a: number, b: number) => (reach(x / a, z / b) - 1) * Math.min(a, b);
 /** Boven en onder de lijn van een profiel houdt de vorm op. */
 const within = (d: number, y: number, low: number, high: number) => Math.max(d, low - y, y - high);
 
@@ -58,7 +58,7 @@ function head(x: number, y: number, z: number): number {
   // De oogkas, met het oog erin en een zware wenkbrauw eroverheen: dat geeft een roofvogel zijn strenge blik.
   const socket = ellipsoid(x, y, z, [0.106, 0.892, 0.086], [0.032, 0.028, 0.037]);
   d = -blend(-d, socket, 0.012);
-  d = blend(d, Math.hypot(x - EYE[0], y - EYE[1], z - EYE[2]) - 0.026, 0.002);
+  d = blend(d, reach(x - EYE[0], y - EYE[1], z - EYE[2]) - 0.026, 0.002);
   d = blend(d, cone(x, y, z, [0.046, 0.92, 0.12], [0.099, 0.927, 0.066], 0.012, 0.017), 0.011);
   d = blend(d, cone(x, y, z, [0.099, 0.927, 0.066], [0.1, 0.908, 0.0], 0.017, 0.008), 0.014);
   return blend(d, beak(x, y, z), 0.012);
