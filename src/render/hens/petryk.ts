@@ -315,16 +315,16 @@ export class PetrykHen extends GameHen {
   /** Hij zit achter haar kooi en steekt het blad door de tralies. Ze eet uit haar bakje, maar steeds vaker van het blad. */
   protected override inCage(w: HenWorld): void {
     const { child, walker } = this;
-    if (!child.isHome || !child.isOffering || !this.chance('blad', [2.5, 6], w.dt, 6.5)) {
+    if (!child.isHome || !child.isOffering || !this.chance('blad', [6, 10], w.dt, 4)) {
       this.bitten = 0;
       return super.inCage(w);
     }
-    // Met haar staart naar het deurtje, en haar snavel naar het blad dat tussen de tralies door steekt.
+    // Kort, want met haar staart naar het deurtje zie je haar pluimen niet. Haar snavel gaat naar het blad dat tussen de tralies door steekt.
     const tip = child.baby.leafAt(0.9, this.leafTip);
     if (!walker.face(tip ? headingTo(walker, tip) : wrapAngle(this.inside.yaw + Math.PI), w.dt)) return;
     this.bitten += w.dt;
     if (this.bitten < 0.7) return this.watchChild();
-    const share = smooth(0.7, 1, this.bitten) * (1 - smooth(5, 5.4, this.bitten));
+    const share = smooth(0.7, 1, this.bitten) * (1 - smooth(2.7, 3.1, this.bitten));
     this.peck(w, share, this.bitten);
     if (share < 0.1) this.rig.pose.nod = -0.1;
   }
@@ -340,13 +340,15 @@ export class PetrykHen extends GameHen {
     const step = Math.sin(this.rig.gait.phase * Math.PI * 4) * clamp(walker.speed);
     // Door het deurtje gaan ze plat, anders komen ze tegen de lat.
     const flat = this.where !== 'kooi' && this.inLane ? 0.45 : 0;
+    // Boven haar voerbakje vouwt ze ze naar achteren, vrij van de tralies.
+    const back = this.where === 'kooi' ? clamp(now.nod) * 1.1 : 0;
     this.flaps.forEach(({ up, tip, sweep }, i) => {
       const side = i ? 1 : -1;
       const { short, long } = this.tufts[i]!;
       const goal = 0.3 * clamp(fright * 1.5) - flat + step * 0.1 - drop * 0.06 + now.cock * side * 0.2;
       up.update(goal, dt);
       tip.update(up.now * 1.5, dt);
-      sweep.update(clamp(walker.speed * 0.3, 0, 0.45) - walker.turning * side * 0.05 + now.look * side * 0.08, dt);
+      sweep.update(clamp(walker.speed * 0.3, 0, 0.45) - walker.turning * side * 0.05 + now.look * side * 0.08 + back, dt);
       short.rotation.set(0, -side * sweep.now * 0.6, side * up.now * 0.7);
       long.rotation.set(0, -side * sweep.now, side * clamp(tip.now, -0.7, 0.6));
     });
