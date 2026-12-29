@@ -298,6 +298,10 @@ export class Game {
     window.addEventListener('pageshow', (event) => {
       if (event.persisted) location.reload();
     });
+    // Het script in index.html vond een nieuwere versie en wil verversen.
+    window.addEventListener('garden-games-refresh', (event) => {
+      if (!this.mayRefresh) event.preventDefault();
+    });
     const wake = () => {
       this.network.wake();
       this.entrance?.wake();
@@ -1179,6 +1183,12 @@ export class Game {
 
   private get isAlone(): boolean {
     return this.room.isHost && !this.room.round && this.room.lobby.players.length === 1 && this.room.lobby.phase === 'garden';
+  }
+
+  /** Alleen als er niets verloren gaat. Tijdens het laden mag het ook onderweg naar een vriend: dat onthoudt het tabblad. */
+  private get mayRefresh(): boolean {
+    if (!this.isAlone || this.entrance || this.search) return false;
+    return document.documentElement.classList.contains('loading') || (!this.ui.openPanel && !this.travel.trip);
   }
 
   private async quickPlay(): Promise<void> {

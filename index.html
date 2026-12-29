@@ -66,6 +66,40 @@
       @media (max-height: 420px) { #loading strong { font-size: 13vh; } #loading { font-size: 16px; } #loading .board { padding: 8px 14px 12px; } #loading p { margin-bottom: 6px; } }
     </style>
     <script>document.documentElement.classList.add('loading');</script>
+    <!-- Staat hier en niet in src/, zodat het ook werkt als de rest oud is of niet meer bestaat. Wanneer het ververst: zie PLAN.md. -->
+    <script>
+      (() => {
+        const TRIED = 'garden-games-refreshed';
+        const AWAY_MS = 5 * 60_000;
+        // Op je eigen computer staat er '(lokaal)' achter. Dan valt er niets te vergelijken.
+        const own = Number(/^versie (\d+)$/.exec(document.querySelector('meta[name="version"]')?.content)?.[1]);
+        if (!own) return;
+        const check = async (broken) => {
+          try {
+            // Slaat de bewaarde pagina over en bewaart meteen de nieuwe.
+            const page = await (await fetch(location.href, { cache: 'reload' })).text();
+            const newest = Number(/<meta name="version" content="versie (\d+)">/.exec(page)?.[1]);
+            // Elke versie krijgt per tabblad één kans, dus dit blijft nooit rondgaan.
+            if (!(newest > Number(sessionStorage.getItem(TRIED))) || !(newest > own || broken)) return;
+            // Het spel houdt dit tegen als je met anderen bent of ergens mee bezig bent.
+            if (!dispatchEvent(new Event('garden-games-refresh', { cancelable: true }))) return;
+            sessionStorage.setItem(TRIED, newest);
+            location.reload();
+          } catch { /* Geen internet, of niets mogen bewaren. Dan speel je gewoon deze versie. */ }
+        };
+        check(false);
+        // Een bestand van het spel is er niet meer: deze pagina is van voor de laatste keer online zetten.
+        addEventListener('error', ({ target }) => {
+          if (target.matches?.('script, link[rel="stylesheet"]')) check(true);
+        }, true);
+        // Een telefoon laat het spel soms dagen openstaan zonder het opnieuw te laden.
+        let since = Date.now();
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden && Date.now() - since > AWAY_MS) check(false);
+          since = Date.now();
+        });
+      })();
+    </script>
   </head>
   <body>
     <canvas id="game" class="veiled" aria-label="De tuin"></canvas>

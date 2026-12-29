@@ -134,6 +134,13 @@ Alle dieren, voorwerpen en oppervlakken worden in code gemaakt. De videokaart sc
 
 Het beeld past zich aan. Er zijn drie standen: een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel` en de rest `hoog`. Bij Instellingen kun je zelf een stand kiezen, en dat onthoudt je browser. De tuinen worden voor één stand gebouwd, dus een andere keuze zie je pas als de pagina opnieuw laadt; daar staat een knop voor bij, met wat dat doet met je tuin of je ronde. Loopt een telefoon tijdens het laden vast op een te zware keuze, dan kiest het spel de keer daarna weer zelf. Hapert het toch, dan laat het spel stap voor stap de duurste dingen weg. Op een scherm dat vaker dan 60 keer per seconde ververst, mikt het op 120 beelden per seconde: haalt het dat net niet, dan wordt het beeld een beetje grover, maar licht en schaduw blijven. Wat bij het laden nog niet af is, maakt het spel daarna in kleine stukjes, zodat je er niets van merkt. Om te vergelijken kun je `?beeld=laag`, `middel` of `hoog` achter het adres zetten.
 
+### Een nieuwe versie
+Een browser bewaart de pagina tien minuten, en bij een hersteld tabblad soms veel langer. Daarom vraagt een klein script in `index.html` tijdens het laden aan de website welk versienummer daar staat. Is dat hoger, dan ververst de pagina zichzelf. Hetzelfde gebeurt als je terugkomt in een spel dat langer dan 5 minuten op de achtergrond stond, en één keer als een bestand van het spel niet meer bestaat.
+
+- Verversen gebeurt alleen als je alleen in je eigen tuin bent, zonder ronde, zonder open menu, zonder dat je tuin voor iedereen open staat en zonder dat je onderweg bent of zoekt. Tijdens het eerste laadscherm mag het ook met een open menu of onderweg naar een vriend, want een uitnodiging onthoudt het tabblad.
+- Elke versie krijgt per tabblad één kans, dus het blijft nooit rondgaan. Een lager nummer telt niet.
+- Lukt het vragen niet, of mag het spel niets bewaren, dan speel je gewoon de versie die je hebt. Op je eigen computer wordt niets gevraagd.
+
 ## De lobby
 De lobby is geen los menu: **de tuin is het menu**. Je loopt meteen als duif rond en ziet je vrienden daar ook lopen.
 

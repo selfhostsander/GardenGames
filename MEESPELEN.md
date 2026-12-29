@@ -36,7 +36,7 @@ Tips voor op je telefoon:
   1. Tik op de drie streepjes naast het adres en kies **Deel**. Staat de deelknop er al, een vierkantje met een pijl omhoog? Tik dan daarop.
   2. Tik op het pijltje omlaag en kies **Zet op beginscherm**.
   3. Tik op **Voeg toe** en open het spel voortaan vanaf je beginscherm. Je vult daar één keer opnieuw je naam in.
-- Is er een nieuwe versie van het spel? Sluit het spel op je beginscherm dan helemaal af en open het opnieuw.
+- Een nieuwe versie van het spel komt vanzelf als je het opent. Zie je toch nog een oude, sluit het spel op je beginscherm dan helemaal af en open het opnieuw.
 - Hoor je niets op een iPhone? Kijk of hij op stil staat.
 
 ## Een spel kiezen
@@ -80,7 +80,7 @@ Kies **Snel spelen**, op het welkomstscherm of bij het bord. Je vliegt dan naar 
 
 **De pagina verversen mag.** Ververst de host, dan zien de anderen 'De host is even weg' en komen ze vanzelf terug in de tuin, meestal binnen een paar tellen. Een ronde die bezig was, is dan wel afgelopen. Ververs je als gast, dan kom je ook terug, maar in een lopende ronde kijk je daarna alleen mee. Alleen een open tuin is na verversen van de host weer dicht: wie er via Snel spelen was, gaat dan naar huis.
 
-Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Ververs de pagina dus even voordat je begint.
+Je kunt alleen samen spelen als iedereen dezelfde versie heeft. Bij het openen haalt het spel vanzelf de nieuwste. Stond het al open, ververs de pagina dan even voordat je begint.
 
 ## Problemen en oplossingen
 

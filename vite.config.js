@@ -10,9 +10,10 @@ const version = {
   transformIndexHtml() {
     // GitHub zet CI aan. Overal anders is het je eigen kopie.
     const { text, commit } = readVersion(git, !process.env.CI);
+    // Vooraan, want het script in index.html dat naar een nieuwere versie kijkt leest dit meteen.
     return [
-      { tag: 'meta', injectTo: 'head', attrs: { name: 'version', content: text } },
-      { tag: 'meta', injectTo: 'head', attrs: { name: 'commit', content: commit } },
+      { tag: 'meta', injectTo: 'head-prepend', attrs: { name: 'version', content: text } },
+      { tag: 'meta', injectTo: 'head-prepend', attrs: { name: 'commit', content: commit } },
     ];
   },
 };
