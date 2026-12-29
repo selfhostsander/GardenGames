@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Mesh, SkinnedMesh, Vector3 } from 'three';
+import type { PetrykHen } from '../src/render/hens/petryk';
 import { layout } from '../src/maps/garden';
 import { garden } from '../src/maps/garden';
 import { CAGE } from '../src/maps/layout';
 import { DOOR } from '../src/render/cages';
-import { gapTo, headingTo } from '../src/render/hens/mover';
+import { gapTo } from '../src/render/hens/mover';
 import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
-import { wrapAngle } from '../src/sim/pigeon';
 import { HenTest } from './henWorld';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,66 +66,157 @@ describe('de speurkip', () => {
 });
 
 describe('Petryk', () => {
-  /** Hoe ver ze van iemand afgekeerd staat: 0 is recht aankijken, pi is precies met haar rug naar hem toe. */
-  const turnedFrom = ({ hen: { walker } }: HenTest, at: HenGuest) => Math.abs(wrapAngle(headingTo(walker, at) - walker.yaw));
-  const leafGap = ({ hen }: HenTest) => {
-    const leaf = hen.rig.stand.getObjectByName('slablaadje')!;
-    hen.rig.stand.updateWorldMatrix(true, true);
-    const at = leaf.getWorldPosition(new Vector3());
-    return Math.hypot(at.x - hen.walker.x, at.z - hen.walker.z);
+  const childOf = ({ hen }: HenTest) => (hen as PetrykHen).child;
+  const apart = (test: HenTest) => gapTo(test.hen.walker, childOf(test).walker);
+  const calls = (test: HenTest, from = 0) => test.sounds.filter(({ sound, time }) => sound === 'roep' && time >= from);
+  /** Hoe vaak hij opnieuw begon te roepen. */
+  const shouts = (test: HenTest, from = 0) => calls(test, from).filter(({ time }, i, all) => i === 0 || time - all[i - 1]!.time > 0.3).length;
+  /** Van haar kooi naar Start, een tijd spelen, en weer terug. */
+  const trip = (test: HenTest, each: () => void) => {
+    test.run(5, each);
+    test.chosen = true;
+    test.run(90, each);
+    test.chosen = false;
+    return test.run(30, each);
   };
 
-  it('keert je de rug toe als je dichtbij komt, ook als je om haar heen loopt', () => {
-    const visitor = guest(1, 0, 1);
-    const test = new HenTest('petryk', true, { guests: [visitor] }).run(1.5);
-    let angle = 0;
-    test.run(14, () => {
-      angle += 0.5 / 60;
-      Object.assign(visitor, { x: henSpot.x + Math.sin(angle), z: henSpot.z + Math.cos(angle) });
-      // Als ze gluurt, draait ze een stukje bij, maar nooit zo ver dat je het blaadje ziet.
-      expect(turnedFrom(test, visitor)).toBeGreaterThan(1.9);
-    });
-    expect(test.sounds.some(({ sound }) => sound === 'mijn')).toBe(true);
+  it('het kindje loopt nergens doorheen, ook niet door haar', () => {
+    for (const calm of [false, true]) {
+      const test = new HenTest('petryk', false, { calm });
+      trip(test, () => {
+        const { walker } = childOf(test);
+        expect(isFree(walker, garden, 0.1), `${walker.x.toFixed(2)}, ${walker.z.toFixed(2)}`).toBe(true);
+        expect(apart(test)).toBeGreaterThan(0.4);
+      });
+    }
   });
 
-  it('gluurt over haar schouder of je er nog bent', () => {
-    const visitor = guest(1, 0.2, 1);
-    const test = new HenTest('petryk', true, { guests: [visitor] }).run(1);
-    let looked = 0;
-    test.run(12, ({ rig, walker }) => {
-      const off = Math.abs(wrapAngle(headingTo(walker, visitor) - walker.yaw - rig.now.twist - rig.now.look));
-      if (off < 0.5) looked++;
-    });
-    expect(looked).toBeGreaterThan(40);
+  it('zijn laarsjes glijden niet', () => {
+    const test = new HenTest('petryk', false);
+    const { boots } = childOf(test).baby;
+    const before = boots.map(({ x, z, from }) => ({ x, z, from }));
+    let steps = 0;
+    trip(test, () => boots.forEach((boot, i) => {
+      const was = before[i]!;
+      if (!boot.from && !was.from) expect(gapTo(boot, was)).toBeLessThan(1e-6);
+      if (was.from && !boot.from) steps++;
+      // En hij doet geen reuzenstappen.
+      if (!boot.from) expect(gapTo(boot, childOf(test).walker)).toBeLessThan(0.3);
+      Object.assign(was, { x: boot.x, z: boot.z, from: boot.from });
+    }));
+    expect(steps).toBeGreaterThan(60);
   });
 
-  it('gaat weer gewoon staan als je weg bent', () => {
-    const guests = [guest(1, 0, 1)];
-    const test = new HenTest('petryk', true, { guests }).run(4);
-    guests.length = 0;
-    test.run(5);
-    expect(Math.abs(wrapAngle(test.hen.walker.yaw - henSpot.yaw))).toBeLessThan(0.1);
-  });
-
-  it('laat haar blaadje nooit los, niet onderweg en niet van schrik', () => {
-    const test = new HenTest('petryk', false, { guests: [guest(1, 0, 1)] });
-    const holds = () => expect(leafGap(test)).toBeLessThan(0.34);
-    test.run(4, holds);
+  it('hij gaat achter haar aan als ze los is, en gaat weer zitten als ze thuis is', () => {
+    const test = new HenTest('petryk', false).run(1);
+    const child = childOf(test);
+    const nest = { x: child.walker.x, z: child.walker.z };
+    expect(child.doing).toBe('zit');
     test.chosen = true;
-    test.run(7, holds);
-    test.hen.startle({ ...test.world, dt: 0 }, guest(1, 0, 0.4));
-    test.run(3, holds);
+    expect(until(test, () => apart(test) < 0.75 && test.hen.where === 'start', 25)).toBe(true);
+    test.run(40);
+    expect(gapTo(child.walker, henSpot)).toBeLessThan(3);
     test.chosen = false;
-    test.run(8, holds);
-    expect(test.hen.where).toBe('kooi');
+    expect(until(test, () => child.isHome && child.doing === 'zit', 25)).toBe(true);
+    expect(gapTo(child.walker, nest)).toBeLessThan(0.12);
   });
 
-  it('snoept ervan, maar niet de hele tijd', () => {
-    const test = new HenTest('petryk', true).run(60);
-    const bites = test.sounds.filter(({ sound }) => sound === 'knabbel').length;
-    expect(bites).toBeGreaterThan(5);
-    expect(bites).toBeLessThan(90);
-    expect(test.sounds.some(({ sound }) => sound === 'knuffel')).toBe(true);
+  it('hij zit stil achter haar kooi, buiten de tralies', () => {
+    const test = new HenTest('petryk', false);
+    const { walker } = childOf(test);
+    const start = { x: walker.x, z: walker.z };
+    test.run(30, () => expect(gapTo(walker, start)).toBeLessThan(0.001));
+    const cage = layout.cages.petryk;
+    const [dx, dz] = [walker.x - cage.x, walker.z - cage.z];
+    expect(-(dx * Math.sin(cage.turn) + dz * Math.cos(cage.turn))).toBeGreaterThan(CAGE.depth / 2 + 0.1);
+  });
+
+  it('ze snoept ervan, in haar kooi en bij Start, maar niet de hele tijd', () => {
+    for (const chosen of [false, true]) {
+      const test = new HenTest('petryk', chosen).run(60);
+      const bites = test.sounds.filter(({ sound }) => sound === 'knabbel').length;
+      expect(bites).toBeGreaterThan(5);
+      expect(bites).toBeLessThan(90);
+    }
+  });
+
+  it('ze laat zich steeds weer achternazitten', () => {
+    const test = new HenTest('petryk', true);
+    let walked = 0;
+    let last = { x: test.hen.walker.x, z: test.hen.walker.z };
+    test.run(90, ({ walker }) => {
+      walked += gapTo(walker, last);
+      last = { x: walker.x, z: walker.z };
+      expect(gapTo(walker, henSpot)).toBeLessThan(2.6);
+    });
+    expect(walked).toBeGreaterThan(8);
+  });
+
+  it('hij roept alleen als ze los is', () => {
+    const test = new HenTest('petryk', false).run(40);
+    expect(calls(test)).toEqual([]);
+    test.chosen = true;
+    test.run(60);
+    expect(shouts(test)).toBeGreaterThanOrEqual(5);
+    expect(shouts(test)).toBeLessThanOrEqual(9);
+    test.chosen = false;
+    until(test, () => test.hen.where === 'kooi');
+    const home = test.time + 0.05;
+    test.run(20);
+    expect(calls(test, home)).toEqual([]);
+  });
+
+  it('na een paar minuten roept hij zachter en minder vaak, maar hij houdt nooit op', () => {
+    const loud: { time: number; strength: number }[] = [];
+    const test: HenTest = new HenTest('petryk', true, { play: (sound, _at, strength) => void (sound === 'roep' && loud.push({ time: test.time, strength: strength ?? 1 })) });
+    test.run(420);
+    const starts = loud.filter(({ time }, i) => i === 0 || time - loud[i - 1]!.time > 0.3);
+    const [fresh, late] = [starts.filter(({ time }) => time < 60), starts.filter(({ time }) => time > 360)];
+    expect(late.length).toBeGreaterThan(2);
+    expect(late.length).toBeLessThan(fresh.length);
+    expect(late.at(-1)!.strength).toBeLessThan(fresh[0]!.strength * 0.7);
+    expect(late.at(-1)!.strength).toBeGreaterThan(0.3);
+  });
+
+  it('steeds wisselen brengt ze niet in de war', () => {
+    const test = new HenTest('petryk', false);
+    for (const wait of [0.3, 1, 2.5, 0.6, 4, 7, 1.5]) {
+      test.chosen = !test.chosen;
+      test.run(wait, () => expect(isFree(childOf(test).walker, garden, 0.1)).toBe(true));
+    }
+    test.chosen = false;
+    test.run(35);
+    expect(test.hen.where).toBe('kooi');
+    expect(childOf(test).doing).toBe('zit');
+  });
+
+  it('schrikt zij, dan valt hij op zijn billen, en staat hij daarna weer op', () => {
+    const test = new HenTest('petryk', true);
+    until(test, () => childOf(test).doing === 'staat' && apart(test) < 1);
+    test.hen.startle({ ...test.world, dt: 0 }, guest(1, 0, 0.4));
+    test.run(1);
+    expect(childOf(test).doing).toBe('zit');
+    expect(until(test, () => childOf(test).doing === 'staat', 8)).toBe(true);
+  });
+
+  it('bij rustig beeld valt hij nooit', () => {
+    const test = new HenTest('petryk', true, { calm: true });
+    test.run(90, () => expect(childOf(test).doing).not.toBe('valt'));
+  });
+
+  it('rent achter haar aan als het spel begint', () => {
+    const test = new HenTest('petryk', true).run(3);
+    const { walker } = childOf(test);
+    const from = { x: walker.x, z: walker.z };
+    test.hen.dash([{ x: -1.2, z: 1.5 }, { x: -2.6, z: 1.6 }]);
+    test.run(4);
+    expect(gapTo(walker, from)).toBeGreaterThan(1);
+  });
+
+  it('doet niet mee in een andere tuin', () => {
+    const test = new HenTest('petryk', true, { map: { ...garden, id: 'shed' } }).run(12);
+    expect(test.hen.props.visible).toBe(false);
+    expect(calls(test)).toEqual([]);
   });
 });
 

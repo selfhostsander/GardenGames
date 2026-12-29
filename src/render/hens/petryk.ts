@@ -1,72 +1,63 @@
 import * as THREE from 'three';
 import { wrapAngle } from '../../sim/pigeon';
-import { JOINT } from '../animals/bird';
 import { LID_ANGLE } from '../animals/bareParts';
-import { clamp, lerp, smooth } from '../animals/flesh';
-import { createLeaf } from '../leaf';
+import { JOINT } from '../animals/bird';
+import { clamp, smooth } from '../animals/flesh';
+import { PLAN } from '../animals/chicken';
 import { Spring } from './fitting';
 import { GameHen, type Where } from './hen';
-import { headingTo, type Spot } from './mover';
-import { wearKerchief } from './petrykGear';
-import type { CageDoor, HenGuest, HenWorld } from './world';
+import { gapTo, headingTo, type Spot } from './mover';
+import { Chase, FEEDS, FEEDS_LOW, type Lead } from './petrykChase';
+import { dropTail, growTufts } from './petrykGear';
+import { isClear, isFree } from './route';
+import type { CageDoor, HenWorld } from './world';
 
-/** Wat ze met haar blaadje doet: wiegen, haar wang ertegen wrijven, stiekem een hapje, gewoon vasthouden, of het verstoppen voor wie te dichtbij komt. */
-type Act = 'wieg' | 'wrijf' | 'hap' | 'rust' | 'verstop' | 'zucht';
+/**
+ * Wat ze bij Start doet: op hem wachten, een stukje weglopen, omkijken, zich laten voeren, of van een afstandje kijken terwijl
+ * hij zit en dan toch nieuwsgierig dichterbij komen.
+ */
+type Act = 'wacht' | 'weg' | 'kijk' | 'hap' | 'rust';
 
-/** Komt er iemand zo dichtbij, dan draait ze zich om. Pas een stuk verder weg vertrouwt ze het weer. */
-const [CLOSE, FAR] = [1.35, 1.8];
-/** Zo zitten haar vleugels om het blaadje: open, een beetje omlaag en ver naar voren, tot de punten elkaar kruisen. */
-const HUG = { flap: -0.3, reach: 2.35 } as const;
-/** Het blaadje tegen haar borst, midden op het blad gemeten. */
-const CHEST = { y: 0.219, z: -0.186, tilt: 0.16 } as const;
-const LEAF_SIZE = 0.72;
-/** Een blaadje valt trager dan een steen. */
-const FLOAT = 7;
+/** Zoveel hapjes duren zo lang, en zo lang kijkt ze eerst om zich heen of niemand het ziet. */
+const SLY = 1.15;
+const BITES = 1.7;
+const INNOCENT = 1.3;
+/** Hier mag ze komen: het open gras ten westen van Start, niet te ver van haar plek. */
+const FIELD = { minX: -1.55, maxX: 0.6, minZ: -0.55, maxZ: 1.7, far: 2.25 } as const;
+/** Zo ver blijft ze van hem vandaan als ze ergens heen loopt. */
+const DODGE = 0.5;
 
-/** De kip met de hoofddoek. Ze heeft een slablaadje, en dat is van haar. */
+/** De witte araucana met oorpluimen, en het kindje dat haar met alle geweld sla wil voeren. */
 export class PetrykHen extends GameHen {
-  private readonly kerchief = wearKerchief(this.rig);
-  private readonly leaf = this.rig.wear('body', new THREE.Group());
+  readonly child = new Chase();
+  private readonly tufts = growTufts(this.rig);
+  /** Per pluim: op en neer, en naar voren en achteren. De punten zijn trager. */
+  private readonly flaps = [0, 1].map(() => ({ up: new Spring(17, 0.26), tip: new Spring(10, 0.18), sweep: new Spring(13, 0.25) }));
   private readonly lids: THREE.Object3D[] = [];
-  private act: Act = 'rust';
+  private readonly lead: Lead = { x: 0, z: 0, isLoose: false, flees: false, rests: false, beak: new THREE.Vector3(), bites: false };
+  private readonly leafTip = new THREE.Vector3();
+  private act: Act = 'wacht';
   private since = 0;
-  private lasts = 2;
-  /** Over welke schouder ze kijkt: 1 is links. En hoe lang ze al zo staat. */
-  private shoulder = 1;
-  private peeks = false;
-  private turnClock = 0;
-  private turnLasts = 1.5;
-
-  /** Het blaadje naar haar snavel toe, hoe scheef het hangt, en een tikje omhoog. */
-  private bring = 0;
-  private readonly brought = new Spring(16, 0.7);
-  private readonly tilt = new Spring(11, 0.3);
-  private readonly bounce = new Spring(17, 0.28);
-  /** Het losse blaadje in de lucht: hoogte, snelheid, en hoe lang het onderweg is. */
-  private loft = 0;
-  private lofty = 0;
-  private flight = 0;
-  private flies = false;
-  /** Hoe ver haar ogen dicht zijn. */
+  private lasts = 1;
+  /** Zoveel rondjes nog tot hij even moet gaan zitten. */
+  private laps = 3;
+  private bites = false;
+  /** Zo lang is ze al met het blad van een zittend kindje bezig. */
+  private bitten = 0;
   private shut = 0;
   private readonly shutting = new Spring(20, 0.9);
-  private readonly sway = new Spring(10, 0.18);
-  private readonly blow = new Spring(10, 0.2);
+  private readonly before = { nod: 0, lift: 0 };
 
   constructor(door: CageDoor) {
     super('petryk', 'white', door);
-    const leaf = createLeaf();
-    leaf.scale.setScalar(LEAF_SIZE);
-    leaf.position.y = -0.12 * LEAF_SIZE;
-    this.leaf.add(leaf);
+    dropTail(this.rig);
+    this.props.add(this.child.baby.herald);
     this.rig.root.traverse((part) => {
       if (part instanceof THREE.SkinnedMesh && this.lids.length === 0) this.lids.push(...JOINT.lids.map((i) => part.skeleton.bones[i]!));
     });
   }
 
-  // --- Wat ze doet ---
-
-  private begin(act: Act, lasts: number): void {
+  private begin(act: Act, lasts = 1): void {
     [this.act, this.since, this.lasts] = [act, 0, lasts];
   }
 
@@ -76,317 +67,327 @@ export class PetrykHen extends GameHen {
 
   protected override become(where: Where): void {
     super.become(where);
-    this.begin(where === 'kooi' ? 'hap' : 'rust', where === 'kooi' ? 3.2 : 0.8);
+    this.begin('wacht');
+    this.laps = 3;
   }
+
+  // --- Bij Start ---
 
   protected override atStart(w: HenWorld): void {
     if (this.cheering > 0) return;
     this.since += w.dt;
-    const close = this.nearest(w, this.act === 'verstop' ? FAR : CLOSE);
-    if (close) {
-      if (this.act !== 'verstop') this.hide(w, close);
-      return this.shield(w, close, 1);
-    }
-    if (this.act === 'verstop') this.begin('zucht', 1.9);
-    if (this.act === 'zucht') this.sigh();
-    else if (this.settled(w)) this.cherish(w, true);
-    if (this.since > this.lasts) this.choose(['wieg', 'wrijf', 'hap', 'rust']);
+    const { child, walker } = this;
+    const gap = gapTo(child.walker, walker);
+    if (this.act === 'wacht') {
+      // Hij komt eraan. Tot die tijd staat ze op haar plek, en doet ze alsof ze niets hoort.
+      if (this.settled(w)) this.pretend(w);
+      if (gap < 1.5 && this.since > 0.8) this.begin(this.random() < 0.5 ? 'hap' : 'kijk', 0.8);
+    } else if (this.act === 'weg') this.wander(w, gap);
+    else if (this.act === 'kijk') this.peek(w, gap);
+    else if (this.act === 'hap') this.takeBite(w, gap);
+    else this.comeCloser(w, gap);
   }
 
-  /** Nooit twee keer hetzelfde achter elkaar. */
-  private choose(acts: Act[]): void {
-    const others = acts.filter((act) => act !== this.act);
-    const next = others[Math.floor(this.random() * others.length)]!;
-    this.begin(next, { wieg: this.between(3.5, 6), wrijf: this.between(2.6, 4), hap: this.between(4.4, 5.2), rust: this.between(2, 4.5), verstop: this.between(4, 6), zucht: 1.9 }[next]);
-  }
-
-  /** Alles wat ze doet als niemand haar lastigvalt. */
-  private cherish(w: HenWorld, isSly: boolean): void {
-    if (this.act === 'wieg') this.rock(w);
-    else if (this.act === 'wrijf') this.rub(w);
-    else if (this.act === 'hap') this.nibble(w, isSly);
-    else this.watch(w);
-  }
-
-  /** Heen en weer, als een baby in haar armen. */
-  private rock(w: HenWorld): void {
+  /** Kijkt rond, maar steeds even naar waar het geschreeuw vandaan komt. */
+  private pretend(w: HenWorld): void {
     const { pose } = this.rig;
-    const share = this.share(0.6);
-    const beat = Math.sin(this.since * (w.calm ? 1.7 : 2.6)) * share;
-    Object.assign(pose, { aside: beat * 0.018, lean: beat * 0.11, twist: beat * 0.09, lift: -Math.abs(beat) * 0.006, nod: 0.42 * share, look: -beat * 0.12, cock: beat * 0.16, wag: beat * 0.2 });
-    this.rockWings(beat);
-    this.shut = 0.62 * share;
+    const beat = Math.floor(w.time / 1.3) % 4;
+    if (beat === 1 || beat === 2) this.watchChild();
+    else Object.assign(pose, { look: beat ? 0.7 : -0.6, nod: 0.1 });
   }
 
-  /** Haar wang langs het blad, eerst aan de ene kant en dan aan de andere. Met haar ogen dicht. */
-  private rub(w: HenWorld): void {
-    const { pose } = this.rig;
-    const share = this.share(0.45);
-    const side = Math.sin((this.since / this.lasts) * Math.PI * 2 + 0.2) > 0 ? 1 : -1;
-    const stroke = Math.sin(this.since * 6.5);
-    Object.assign(pose, { nod: (0.52 + stroke * 0.09) * share, look: side * (0.62 + stroke * 0.16) * share, cock: -side * (0.28 + stroke * 0.1) * share, bow: 0.07 * share, tail: 0.25 * share, wag: stroke * 0.16 * share, lean: side * 0.05 * share });
-    this.bring = 0.5 * share;
-    this.shut = share;
-    if (share > 0.7 && this.once('knuffel', 6)) this.say(w, 'knuffel', 0.7);
+  private watchChild(): void {
+    const { walker } = this.child;
+    this.gaze(walker.x, this.rig.floor + (this.child.isDown ? 0.55 : 0.85), walker.z);
   }
 
-  /** Even links, even rechts. Niemand? Dan gauw een hapje, en daarna kijken alsof er niets gebeurd is. */
-  private nibble(w: HenWorld, isSly: boolean): void {
+  /** Een stukje verderop, met een bocht om hem heen. */
+  private wander(w: HenWorld, gap: number): void {
     const { pose } = this.rig;
-    const start = isSly ? 1.35 : 0.2;
-    const end = this.lasts - (isSly ? 1.7 : 0.4);
-    const t = this.since;
-    if (t < start) {
-      pose.look = isSly ? (t < 0.65 ? 1.05 : -1.05) : 0;
-      pose.nod = 0.12;
-      pose.lift = -0.01;
+    if (this.path.length === 0 || this.since > 6 || this.travel(w, this.path, w.calm ? 0.55 : gap < 0.8 ? 1.05 : 0.78)) {
+      this.path = [];
+      this.begin('kijk', this.between(1.4, 2.6));
       return;
     }
+    // Af en toe een blik over haar schouder: is hij er nog? Ja.
+    if (this.since % 1.7 > 1.1) {
+      const turn = wrapAngle(headingTo(this.walker, this.child.walker) - this.walker.yaw);
+      Object.assign(pose, { look: clamp(turn, -1.7, 1.7), nod: -0.05 });
+    }
+    pose.puff = 0.12;
+  }
+
+  private startLap(w: HenWorld): void {
+    const spot = this.pickSpot(w);
+    if (!spot) return this.begin('hap');
+    this.laps--;
+    this.path = spot;
+    this.begin('weg');
+    if (this.once('tok', 5)) this.say(w, 'tok', 0.6);
+  }
+
+  /** Een vrije plek op het gras, en een weg erheen die niet door hem heen gaat. */
+  private pickSpot(w: HenWorld): Spot[] | null {
+    const { walker, child } = this;
+    let best: { path: Spot[]; score: number } | null = null;
+    for (let i = 0; i < 14; i++) {
+      const spot = { x: this.between(FIELD.minX, FIELD.maxX), z: this.between(FIELD.minZ, FIELD.maxZ) };
+      const far = gapTo(spot, walker);
+      if (far < 0.7 || far > 2 || gapTo(spot, this.spot) > FIELD.far || !isFree(spot, w.map, 0.2)) continue;
+      const path = this.around(spot, w);
+      if (!path) continue;
+      const score = Math.min(1.3, gapTo(spot, child.walker)) + this.random() * 0.7 - (w.others.some((other) => gapTo(other, spot) < 0.6) ? 1 : 0);
+      if (!best || score > best.score) best = { path, score };
+    }
+    return best?.path ?? null;
+  }
+
+  private around(to: Spot, w: HenWorld): Spot[] | null {
+    const { walker, child: { walker: child } } = this;
+    const clear = (a: Spot, b: Spot) => {
+      const [dx, dz] = [b.x - a.x, b.z - a.z];
+      const t = clamp(((child.x - a.x) * dx + (child.z - a.z) * dz) / (dx * dx + dz * dz || 1));
+      return Math.hypot(a.x + dx * t - child.x, a.z + dz * t - child.z) > Math.min(DODGE, gapTo(walker, child) - 0.02);
+    };
+    if (clear(walker, to) && isClear(walker, to, w.map, 0.18)) return [to];
+    for (const side of [1, -1]) {
+      const heading = headingTo(walker, child) + side * 1.5;
+      const via = { x: walker.x - Math.sin(heading) * 0.55, z: walker.z - Math.cos(heading) * 0.55 };
+      if (clear(walker, via) && clear(via, to) && isClear(walker, via, w.map, 0.18) && isClear(via, to, w.map, 0.18)) return [via, to];
+    }
+    return null;
+  }
+
+  /** Staat stil en kijkt over haar schouder. Is hij bijna bij haar, dan gaat ze weer, of ze laat zich toch voeren. */
+  private peek(w: HenWorld, gap: number): void {
+    const { walker, rig: { pose }, child } = this;
+    const heading = headingTo(walker, child.walker);
+    const off = wrapAngle(heading - walker.yaw);
+    // Alleen haar kop, tot hij te ver achter haar staat.
+    if (Math.abs(off) > 1.75) walker.face(heading - Math.sign(off) * 1.3, w.dt);
+    else walker.stop(w.dt);
+    Object.assign(pose, { look: clamp(off, -1.75, 1.75), nod: -0.05, cock: child.isDown ? -0.35 * Math.sign(off || 1) : 0.08 });
+    pose.lift = 0.006;
+    if (child.isDown) {
+      // Gevallen. Ze blijft kijken tot hij weer staat.
+      this.lasts = this.since + 0.6;
+      if (Math.sin(w.time * 1.9) > 0) pose.cock *= -1;
+      return;
+    }
+    if (this.since < this.lasts && gap > FEEDS + 0.12) return;
+    if (gap > 1.6 && this.since < 7) return;
+    if (this.laps <= 0) this.begin('rust');
+    else if (gap < 1.2 && this.random() < 0.55) this.begin('hap');
+    else this.startLap(w);
+  }
+
+  /** Draait zich naar hem toe en wacht tot het blad onder haar snavel hangt. Kijkt links, kijkt rechts, en neemt een hapje. */
+  private takeBite(w: HenWorld, gap: number): void {
+    const { walker, child } = this;
+    const faces = walker.face(headingTo(walker, child.walker), w.dt);
+    if (!child.isOffering || !faces || child.isDown) {
+      this.watchChild();
+      // Duurt het te lang, dan gaat ze maar weer.
+      if (this.since > 7) this.startLap(w);
+      this.lasts = this.since;
+      return;
+    }
+    if (this.nibble(w, this.since - this.lasts, BITES)) {
+      if (this.laps <= 0) this.begin('rust');
+      else this.startLap(w);
+    }
+    // Komt hij te dichtbij, dan schuifelt ze een stukje opzij in plaats van door hem heen te staan.
+    if (gap < FEEDS - 0.22) this.startLap(w);
+  }
+
+  /** Links, rechts, niemand? Dan gauw een hapje, en daarna kijken alsof er niets gebeurd is. True als ze klaar is. */
+  private nibble(w: HenWorld, t: number, bites: number): boolean {
+    const { pose } = this.rig;
+    if (t < SLY) {
+      const side = t < SLY / 2 ? 1 : -1;
+      Object.assign(pose, { look: side * 1.15, nod: 0.05, lift: -0.008 });
+      return false;
+    }
+    const end = SLY + bites;
     if (t < end) {
-      const down = smooth(start, start + 0.25, t) * (1 - smooth(end - 0.15, end, t));
-      const bite = Math.max(0, Math.sin((t - start) * 15));
-      Object.assign(pose, { nod: (0.56 + bite * 0.13) * down, bow: 0.05 * down, push: bite * 0.008 });
-      this.bring = down;
-      if (bite > 0.9 && down > 0.8 && this.once('hap', isSly ? 0.3 : 0.7)) {
-        this.say(w, 'knabbel', isSly ? 0.7 : 0.4);
-        this.bounce.speed -= 0.12;
-        this.tilt.speed += (this.random() - 0.5) * 3;
-      }
-      return;
+      this.peck(w, smooth(SLY, SLY + 0.25, t) * (1 - smooth(end - 0.15, end, t)), t);
+      return false;
     }
     // Wie, ik? Kauwt nog even door.
-    const chew = Math.sin((t - end) * 19) * (1 - smooth(end + 0.7, end + 1.1, t));
-    pose.nod = (isSly ? -0.24 : 0.05) + chew * 0.05;
-    if (isSly) pose.look = 0.35 * smooth(end, end + 0.3, t);
-    if (isSly && t > end + 0.5) this.shut = 0.85 * Math.max(0, Math.sin((t - end - 0.5) * 11));
+    const chew = Math.sin((t - end) * 19) * (1 - smooth(0.6, 1, t - end));
+    Object.assign(pose, { nod: -0.24 + chew * 0.05, look: 0.9 * smooth(0, 0.3, t - end) });
+    if (t > end + 0.5) this.shut = 0.85 * Math.max(0, Math.sin((t - end - 0.5) * 11));
+    return t > end + INNOCENT;
   }
 
-  /** Houdt het blaadje vast en kijkt wie er allemaal zijn. */
-  private watch(w: HenWorld): void {
-    const { pose } = this.rig;
-    const guest = this.nearest(w, 4);
-    const beat = Math.floor(w.time / 1.6);
-    if (guest && beat % 3 !== 2) {
-      this.gaze(guest.x, guest.y + 0.3, guest.z);
-      pose.cock = beat % 2 ? 0.14 : -0.1;
-    } else {
-      pose.look = [0.7, -0.5, 0.15, -0.85][beat % 4]!;
-      pose.nod = 0.1;
-    }
-    pose.aside = Math.sin(w.time * 1.1) * 0.006;
-    this.rockWings(Math.sin(w.time * 1.1) * 0.3);
-  }
-
-  /** Zoveel is ze in deze houding: rustig erin, rustig eruit. */
-  private share(ease: number): number {
-    return smooth(0, ease, this.since) * (1 - smooth(this.lasts - ease, this.lasts, this.since));
-  }
-
-  private rockWings(beat: number): void {
-    const { pose } = this.rig;
-    pose.flapR += beat * 0.16;
-    pose.flapL -= beat * 0.16;
-  }
-
-  // --- Van mij ---
-
-  private hide(w: HenWorld, guest: HenGuest): void {
-    this.begin('verstop', 4);
-    this.turnTo(false, 1.1);
-    this.shoulder = Math.sign(this.bearing(guest)) || 1;
-    this.path = [];
-    this.bounce.speed -= 0.4;
-    this.rig.kick('puff', 6);
-    if (this.once('mijn', 4)) this.say(w, 'mijn');
-  }
-
-  private turnTo(peeks: boolean, lasts: number): void {
-    [this.peeks, this.turnClock, this.turnLasts] = [peeks, 0, lasts];
-  }
-
-  /** Hoeveel ze naar links zou moeten draaien om iemand recht aan te kijken. */
-  private bearing(at: Spot): number {
-    return wrapAngle(headingTo(this.walker, at) - this.walker.yaw);
-  }
-
-  /** Met haar rug naar je toe, om het blaadje heen gebogen. Af en toe kijkt ze over haar schouder of je er nog bent. */
-  private shield(w: HenWorld, guest: Spot & { y: number }, deep: number): void {
-    const { rig, walker } = this;
+  /** Met haar snavel bij de top van het blad, zoveel als `share`. */
+  private peck(w: HenWorld, share: number, t: number): void {
+    const { rig, child, leafTip } = this;
     const { pose } = rig;
-    this.turnClock += w.dt;
-    if (this.turnClock > this.turnLasts) {
-      if (this.peeks) {
-        // Je bent er nog. Ze schrikt ervan en duikt weer weg.
-        this.turnTo(false, this.between(1.3, 2.8));
-        rig.kick('puff', 5);
-        rig.kick('lift', 0.25);
-        this.bounce.speed -= 0.3;
-        if (this.once('mijn', 5)) this.say(w, 'mijn', 0.8);
-      } else {
-        this.turnTo(true, this.between(0.9, 1.7));
-        // Net zo vaak over links als over rechts, maar nooit de lange kant om.
-        const bearing = this.bearing(guest);
-        this.shoulder = Math.abs(bearing) < 2.6 ? Math.sign(bearing) : this.random() < 0.5 ? 1 : -1;
-      }
+    const tip = child.baby.leafAt(0.9, leafTip);
+    const bite = Math.max(0, Math.sin(t * 15));
+    if (tip) this.gaze(tip.x, tip.y + 0.02, tip.z);
+    else pose.nod = 0.3;
+    const near = tip ? gapTo(tip, this.walker) - 0.2 : 0;
+    const down = tip ? clamp((rig.floor + 0.41 - tip.y) * 1.6, -0.1, 0.35) : 0.1;
+    Object.assign(pose, { nod: (pose.nod * 0.7 + bite * 0.12) * share, look: pose.look * share, bow: down * share, push: bite * 0.012 * share, ahead: clamp(near, -0.03, 0.06) * share });
+    // In haar kooi blijft ze een stukje achter de tralies, anders steken haar pluimen erdoorheen.
+    if (this.where === 'kooi') Object.assign(pose, { ahead: -0.045 * share, push: 0, bow: pose.bow * 0.5, look: clamp(pose.look, -0.25, 0.25) });
+    this.bites = share > 0.5;
+    if (bite > 0.9 && share > 0.8 && this.once('hap', 0.36)) {
+      this.say(w, 'knabbel', 0.7);
+      child.baby.shake(-2.4);
     }
-    const heading = headingTo(walker, guest);
-    // Om te gluren draait ze haar schouder een stukje bij.
-    walker.face(heading + Math.PI + (this.peeks ? this.shoulder * 0.62 : 0) * deep, w.dt);
-    const bearing = this.bearing(guest);
-    if (this.peeks) {
-      const slow = smooth(0, 0.35, this.turnClock);
-      const way = Math.sign(bearing) === this.shoulder ? Math.abs(bearing) : Math.PI;
-      const twist = 0.4 * slow;
-      Object.assign(pose, { twist: this.shoulder * twist, look: this.shoulder * Math.min(1.95, way - twist) * slow, nod: -0.04, bow: 0.1, lift: -0.008, cock: -this.shoulder * 0.12, puff: 0.15 });
-      // Knijpt haar ogen tot spleetjes.
-      this.shut = 0.42 * smooth(0.45, 0.7, this.turnClock);
-      return;
-    }
-    const tremble = w.calm ? 0 : Math.sin(w.time * 38) * 0.004 * (1 - smooth(0.4, 1.2, this.turnClock));
-    Object.assign(pose, { bow: 0.2, nod: 0.44, lift: -0.02, puff: 0.35, tail: 0.32, aside: tremble, wag: tremble * 20 });
-    pose.reachL = pose.reachR = 0.12;
-    this.bring = 0.2;
   }
 
-  /** Weg? Echt weg? Pfoe. */
-  private sigh(): void {
-    const { pose } = this.rig;
-    this.walker.stop(0);
-    const t = this.since;
-    if (t < 1) {
-      const way = t < 0.5 ? this.shoulder : -this.shoulder;
-      Object.assign(pose, { look: way * 1.45, twist: way * 0.25, lift: 0.008 });
+  /** Hij zit. Ze loopt een eindje weg, kijkt, en komt in stukjes toch naar het blad toe. */
+  private comeCloser(w: HenWorld, gap: number): void {
+    const { walker, child } = this;
+    if (!child.isDown || !child.isOffering) {
+      walker.face(headingTo(walker, child.walker), w.dt);
+      this.watchChild();
+      if (this.since > 8) this.endRest(w);
+      this.lasts = this.since;
       return;
     }
-    const out = smooth(1, 1.3, t) * (1 - smooth(1.6, 1.9, t));
-    Object.assign(pose, { squash: 0.35 * out, lift: -0.014 * out, nod: 0.3 * out, puff: 0.5 * smooth(1, 1.1, t) * (1 - smooth(1.15, 1.5, t)) });
-    this.shut = out;
+    const t = this.since - this.lasts;
+    const { yaw } = child.walker;
+    // Recht voor hem, zo ver dat haar snavel bij het blad komt.
+    const plate = { x: child.walker.x - Math.sin(yaw) * FEEDS_LOW, z: child.walker.z - Math.cos(yaw) * FEEDS_LOW };
+    const left = gapTo(walker, plate);
+    const isThere = left < 0.1 || (gap < FEEDS_LOW + 0.05 && left < 0.25);
+    if (!isThere) {
+      // Drie passen, stilstaan, kijken. Nog drie passen.
+      const steps = t > 1.4 && (t * 0.62) % 1 < 0.55;
+      if (steps && isFree(plate, w.map)) {
+        if (this.path.length === 0) this.path = [plate];
+        this.travel(w, this.path, 0.42);
+        this.rig.pose.nod = 0.12;
+      } else {
+        this.path = [];
+        walker.face(headingTo(walker, child.walker), w.dt);
+        this.watchChild();
+        this.rig.pose.cock = Math.sin(t * 2.1) > 0 ? 0.3 : -0.25;
+      }
+      this.bitten = 0;
+      if (t > 16) this.endRest(w);
+      return;
+    }
+    this.path = [];
+    if (!walker.face(headingTo(walker, child.walker), w.dt)) return;
+    this.bitten += w.dt;
+    if (this.nibble(w, this.bitten, BITES * 1.8)) this.endRest(w);
+  }
+
+  private endRest(w: HenWorld): void {
+    this.laps = 2 + Math.floor(this.random() * 3);
+    this.bitten = 0;
+    this.path = [];
+    this.startLap(w);
   }
 
   // --- Klaar, tellen en schrikken ---
 
-  /** Gooit haar blaadje op van blijdschap, en vangt het weer. */
   protected override cheer(w: HenWorld, left: number): void {
-    const { pose } = this.rig;
-    if (w.calm) {
-      this.rockWings(Math.sin(left * 14));
-      Object.assign(pose, { lean: Math.sin(left * 14) * 0.1, nod: -0.15 });
-      return;
-    }
-    if (!this.flies && left > 0.4 && this.once('gooi', 0.74)) {
-      this.toss(1.95);
-      this.jump(0.95);
-    }
-    Object.assign(pose, { nod: this.flies ? -0.42 : 0.1, wag: Math.sin(left * 40) * 0.25, tail: 0.3 });
+    super.cheer(w, left);
+    if (this.once('juich', 1.6)) this.child.cheer(1.5);
   }
 
   protected override tellDown(w: HenWorld, count: number): void {
     super.tellDown(w, count);
-    this.bounce.speed += 0.75;
-    this.tilt.speed += count % 2 ? 7 : -7;
-  }
-
-  /** Het blaadje schiet uit haar vleugels. Ze grijpt mis, grijpt mis, en heeft het. */
-  protected override scared(w: HenWorld, left: number): void {
-    super.scared(w, left);
-    if (this.flies) this.rig.pose.nod = -0.5;
+    this.child.wave();
   }
 
   override startle(w: HenWorld, from: Spot): void {
     const before = this.fright;
     super.startle(w, from);
     if (this.fright <= before) return;
-    this.begin('rust', 0.5);
-    this.toss(w.calm ? 0.9 : 2.1);
-  }
-
-  private toss(speed: number): void {
-    this.lofty = Math.max(this.lofty, speed);
-    if (!this.flies) this.flight = 0;
-    this.flies = true;
+    this.child.scare(w);
+    this.begin('kijk', 1.2);
+    for (const { up, sweep } of this.flaps) {
+      up.speed += 9;
+      sweep.speed -= 6;
+    }
   }
 
   // --- In de kooi ---
 
-  /** Achter tralies voelt ze zich veilig genoeg om gewoon te eten. */
+  /** Hij zit achter haar kooi en steekt het blad door de tralies. Ze eet uit haar bakje, maar steeds vaker van het blad. */
   protected override inCage(w: HenWorld): void {
-    this.since += w.dt;
-    const guest = this.nearest(w, 2);
-    if (this.act === 'zucht' || (this.act === 'verstop' && !guest)) this.begin('rust', 2);
-    if (this.act === 'verstop' && guest) this.shield(w, guest, 0.8);
-    else if (this.walker.face(this.inside.yaw + Math.sin(w.time * 0.23 + 1) * 0.5, w.dt) || this.since > 0.6) this.cherish(w, false);
-    if (this.since <= this.lasts) return;
-    this.choose(guest ? ['hap', 'wieg', 'wrijf', 'hap', 'rust', 'verstop'] : ['hap', 'wieg', 'wrijf', 'hap', 'rust']);
-    if (this.act === 'verstop' && guest) {
-      const { lasts } = this;
-      this.hide(w, guest);
-      this.lasts = lasts;
+    const { child, walker } = this;
+    if (!child.isHome || !child.isOffering || !this.chance('blad', [2.5, 6], w.dt, 6.5)) {
+      this.bitten = 0;
+      return super.inCage(w);
     }
+    // Met haar staart naar het deurtje, en haar snavel naar het blad dat tussen de tralies door steekt.
+    const tip = child.baby.leafAt(0.9, this.leafTip);
+    if (!walker.face(tip ? headingTo(walker, tip) : wrapAngle(this.inside.yaw + Math.PI), w.dt)) return;
+    this.bitten += w.dt;
+    if (this.bitten < 0.7) return this.watchChild();
+    const share = smooth(0.7, 1, this.bitten) * (1 - smooth(5, 5.4, this.bitten));
+    this.peck(w, share, this.bitten);
+    if (share < 0.1) this.rig.pose.nod = -0.1;
   }
 
-  // --- Het blaadje ---
+  // --- Elk beeld ---
 
-  protected override always(w: HenWorld): void {
-    const { pose } = this.rig;
-    if (this.flies) {
-      // Vleugels wijd, klaar om te vangen.
-      const grab = this.fright > 0 ? Math.sin(w.time * 34) * 0.5 : 0;
-      Object.assign(pose, { open: 1, flapL: 0.05 + grab, flapR: 0.05 - grab, reachL: 1.75, reachR: 1.75 });
-      return;
-    }
-    // Wat ze ook doet, ze laat het niet los. Ook niet om te fladderen.
-    const [left, right] = this.airborne ? [0, 0] : [clamp(pose.flapL, -0.25, 0.25), clamp(pose.flapR, -0.25, 0.25)];
-    const more = 0.12 * this.bring;
-    Object.assign(pose, { open: 1, flapL: HUG.flap + left + more, flapR: HUG.flap + right + more, reachL: HUG.reach + clamp(pose.reachL, 0, 0.2), reachR: HUG.reach + clamp(pose.reachR, 0, 0.2) });
+  /** Haar pluimen veren mee met alles wat haar kop doet, en gaan van schrik recht overeind. */
+  private ruffle(dt: number): void {
+    const { rig: { now }, walker, before, fright } = this;
+    const quick = dt > 0 ? 1 / dt : 0;
+    const drop = clamp(((now.nod - before.nod) * 0.35 + (this.y + now.lift - before.lift) * -2) * quick, -4, 4);
+    Object.assign(before, { nod: now.nod, lift: this.y + now.lift });
+    const step = Math.sin(this.rig.gait.phase * Math.PI * 4) * clamp(walker.speed);
+    // Door het deurtje gaan ze plat, anders komen ze tegen de lat.
+    const flat = this.where !== 'kooi' && this.inLane ? 0.45 : 0;
+    this.flaps.forEach(({ up, tip, sweep }, i) => {
+      const side = i ? 1 : -1;
+      const { short, long } = this.tufts[i]!;
+      const goal = 0.3 * clamp(fright * 1.5) - flat + step * 0.1 - drop * 0.06 + now.cock * side * 0.2;
+      up.update(goal, dt);
+      tip.update(up.now * 1.5, dt);
+      sweep.update(clamp(walker.speed * 0.3, 0, 0.45) - walker.turning * side * 0.05 + now.look * side * 0.08, dt);
+      short.rotation.set(0, -side * sweep.now * 0.6, side * up.now * 0.7);
+      long.rotation.set(0, -side * sweep.now, side * clamp(tip.now, -0.7, 0.6));
+    });
   }
 
-  /** Zet het blaadje tussen haar vleugels, of ergens daarboven. */
-  private moveLeaf(dt: number): void {
-    const { rig: { now }, leaf } = this;
-    if (this.flies) {
-      this.flight += dt;
-      this.lofty -= FLOAT * dt;
-      this.loft += this.lofty * dt;
-      if (this.loft <= 0 && this.lofty < 0) {
-        this.bounce.speed -= 0.7;
-        this.tilt.speed += 5;
-        [this.loft, this.lofty, this.flies] = [0, 0, false];
-        this.rig.kick('nod', 3);
-      }
+  private follow(w: HenWorld): void {
+    const { lead, child, walker, where } = this;
+    // Tijdens verstoppertje is dit dezelfde tuin, maar dan speelt hij niet mee.
+    const isHere = w.map.id === 'garden';
+    const { baby } = child;
+    if (!baby.root.parent && baby.grow(w.simple ? 3 : 4)) {
+      this.props.remove(baby.herald);
+      this.props.add(baby.root);
     }
-    this.brought.update(this.bring, dt);
-    this.tilt.update((now.flapR - now.flapL) * 0.75, dt);
-    this.bounce.update(0, dt);
-    this.sway.update(clamp(this.walker.turning * 0.12, -0.7, 0.7), dt);
-    this.blow.update(clamp(this.walker.speed * 0.45, 0, 0.8) + now.nod * 0.5, dt);
-    const near = clamp(this.brought.now, 0, 1.1);
-    // In de lucht blijft het voor haar snavel langs, en draait het om zijn as.
-    const away = smooth(0, 0.07, this.loft);
-    leaf.position.set(Math.sin(this.flight * 9) * 0.02 * away - Math.sin(this.tilt.now) * 0.02, CHEST.y + near * 0.08 + this.bounce.now + this.loft, CHEST.z - near * 0.026 - away * 0.085);
-    leaf.rotation.set(CHEST.tilt - near * 0.62 - away * 0.2 + Math.sin(this.flight * 11) * 0.3 * away, away * this.flight * 11, -this.tilt.now + this.sway.now * 0.12);
-    for (const [i, end] of this.kerchief.ends.entries()) end.rotation.set(this.blow.now, 0, this.sway.now + (i ? 1 : -1) * Math.abs(this.sway.speed) * 0.02);
-    const shut = clamp(this.shutting.update(this.shut, dt));
+    this.props.visible = isHere;
+    Object.assign(lead, { x: walker.x, z: walker.z, isLoose: where === 'heen' || where === 'start' || where === 'weg', flees: where === 'weg', rests: where === 'start' && this.act === 'rust' && this.cheering <= 0, bites: this.bites });
+    lead.beak.copy(this.rig.worldOf('head', PLAN.beak));
+    if (isHere) child.update(w, lead);
+  }
+
+  override settle(w: HenWorld, chosen: boolean): void {
+    super.settle(w, chosen);
+    this.begin('wacht');
+    [this.laps, this.bitten, this.shut] = [3, 0, 0];
+    // Links achter haar, op weg naar haar toe.
+    const spot = { x: this.spot.x - 0.95, z: this.spot.z + 0.25 };
+    this.child.settle(w, chosen ? { ...spot, yaw: headingTo(spot, this.spot) } : null);
+  }
+
+  override update(w: HenWorld, chosen: boolean): void {
+    this.bites = false;
+    this.shut = 0;
+    super.update(w, chosen);
+    this.ruffle(w.dt);
+    const shut = clamp(this.shutting.update(this.shut, w.dt));
     // Knipperen doet ze zelf al. Dit komt er alleen bovenop.
     for (const [i, lid] of this.lids.entries()) {
       const side = i ? 1 : -1;
       lid.rotation.z = -side * Math.max(shut * LID_ANGLE, Math.abs(lid.rotation.z));
     }
-  }
-
-  override settle(w: HenWorld, chosen: boolean): void {
-    [this.loft, this.lofty, this.flies, this.bring, this.shut] = [0, 0, false, 0, 0];
-    this.brought.put(0);
-    this.begin('rust', lerp(0.6, 2, this.random()));
-    super.settle(w, chosen);
-    this.always(w);
-    this.rig.snap();
-    this.rig.show(0);
-    this.moveLeaf(0);
-  }
-
-  override update(w: HenWorld, chosen: boolean): void {
-    this.bring = this.shut = 0;
-    super.update(w, chosen);
-    this.moveLeaf(w.dt);
+    this.follow(w);
   }
 }
+
