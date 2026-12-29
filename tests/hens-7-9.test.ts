@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Vector3 } from 'three';
 import { garden, layout } from '../src/maps/garden';
+import type { GameHen } from '../src/render/hens/hen';
 import type { RaceHen } from '../src/render/hens/race';
 import { CAR } from '../src/render/hens/raceDrive';
+import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
 import { isOver } from '../src/sim/shape';
-import { wrapAngle } from '../src/sim/pigeon';
+import { GRAVITY, wrapAngle } from '../src/sim/pigeon';
 import { HenTest } from './henWorld';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -127,5 +130,85 @@ describe('de racekip', () => {
     const beeps = test.sounds.filter(({ sound }) => sound === 'achteruit').map(({ time }) => time);
     expect(beeps.length).toBeGreaterThan(1);
     for (let i = 1; i < beeps.length; i++) expect(beeps[i]! - beeps[i - 1]!).toBeGreaterThan(0.75);
+  });
+});
+
+describe('de parkourkip', () => {
+  /** Haar kruin, in de tuin. Daar staat ze op bij een kopstand. */
+  const crown = (hen: GameHen) => hen.rig.worldOf('head', [0, 0.46, -0.135]).clone();
+  const isUpright = ({ rig }: GameHen) => rig.tip === 0 && rig.roll === 0 && rig.whirl === 0;
+
+  it('staat op haar kop zonder te schuiven, doet salto\'s, en heeft ook rustige momenten', () => {
+    const test = new HenTest('parkour', true);
+    let [headstand, still, flips, last] = [0, 0, 0, 0];
+    let pinned: Vector3 | null = null;
+    let slid = 0;
+    test.run(60, (hen) => {
+      const { tip } = hen.rig;
+      if (hen.rig.air > 0.25 && tip > 3 && last <= 3) flips++;
+      const upside = tip > 2.45 && tip < 2.95 && hen.rig.air < 0.08;
+      if (upside) {
+        headstand++;
+        const now = crown(hen);
+        pinned ??= now;
+        slid = Math.max(slid, Math.hypot(now.x - pinned.x, now.z - pinned.z));
+      } else pinned = null;
+      if (isUpright(hen) && hen.rig.air < 0.01 && hen.walker.speed < 0.05) still++;
+      last = tip;
+    });
+    expect(headstand * DT).toBeGreaterThan(8);
+    expect(slid).toBeLessThan(0.05);
+    expect(flips).toBeGreaterThanOrEqual(1);
+    expect(still * DT).toBeGreaterThan(12);
+  });
+
+  it('valt in elke sprong even snel als al het andere in de tuin', () => {
+    const test = new HenTest('parkour', true);
+    const heights: number[] = [];
+    test.run(40, (hen) => heights.push(hen.rig.tip > 0.3 && hen.rig.tip < 6 && hen.rig.air > 0.12 ? hen.rig.air : NaN));
+    let checked = 0;
+    for (let i = 2; i < heights.length; i++) {
+      const fall = (heights[i]! - 2 * heights[i - 1]! + heights[i - 2]!) / DT ** 2;
+      if (Number.isNaN(fall)) continue;
+      expect(fall).toBeCloseTo(-GRAVITY, 0);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(15);
+  });
+
+  it('komt altijd eerst overeind als ze ineens naar huis moet', () => {
+    for (let after = 0.5; after < 32; after += 1.7) {
+      const test = new HenTest('parkour', true).run(after);
+      test.chosen = false;
+      let last = { ...test.hen.walker };
+      test.run(9, (hen) => {
+        // Lopen doet ze alleen rechtop, of met een salto in de lucht.
+        if (hen.where === 'terug' && hen.walker.speed > 0.3 && hen.rig.air < 0.01) expect(isUpright(hen)).toBe(true);
+        expect(Math.hypot(hen.walker.x - last.x, hen.walker.z - last.z)).toBeLessThan(0.09);
+        last = { ...hen.walker };
+      });
+      expect(test.hen.where).toBe('kooi');
+    }
+  });
+
+  it('rolt of springt nergens doorheen, ook niet door wie er bij haar staat', () => {
+    const test = new HenTest('parkour', true);
+    test.run(45, ({ walker, rig }) => {
+      if (rig.air < 0.06) expect(isFree(walker, garden, 0.12)).toBe(true);
+    });
+    // Er staat iemand vlak voor haar: dan is er geen plaats voor een kunstje die kant op.
+    const crowded = new HenTest('parkour', true, { guests: [guest(layout.henSpot.x + 0.1, layout.henSpot.z + 0.6)] });
+    crowded.run(20, ({ walker }) => expect(Math.hypot(walker.x - layout.henSpot.x - 0.1, walker.z - layout.henSpot.z - 0.6)).toBeGreaterThan(0.25));
+  });
+
+  it('telt op haar kop en op haar poten precies één keer per seconde mee', () => {
+    for (const after of [4, 10.5, 16]) {
+      const test = new HenTest('parkour', true).run(after);
+      for (let count = 5; count > 0; count--) {
+        test.world.count = count;
+        test.run(1);
+      }
+      expect(test.sounds.filter(({ sound }) => sound === 'tel')).toHaveLength(5);
+    }
   });
 });
