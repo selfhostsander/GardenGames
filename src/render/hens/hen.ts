@@ -8,7 +8,8 @@ import { clamp } from '../animals/flesh';
 import { seededRandom } from '../textures';
 import { HEN_LEGS, Walker, gapTo, headingTo, type Legs, type Spot } from './mover';
 import { HenRig } from './rig';
-import { HEN_RADIUS, OUTSIDE, isFree, route } from './route';
+import { HEN_RADIUS, OUTSIDE, isClear, route } from './route';
+import type { Stretch } from './runAhead';
 import type { CageDoor, HenGuest, HenWorld } from './world';
 
 /**
@@ -61,8 +62,20 @@ export class GameHen {
   protected y = 0;
   protected vy = 0;
   protected airborne = false;
+  /** Zo hard valt ze. Alleen anders zolang ze ergens overheen fladdert. */
+  private pull: number = GRAVITY;
+  private flies = false;
   protected cheering = 0;
   protected fright = 0;
+  /** Zo hard rent ze weg als het spel begint, en de kant op waar ze toen heen keek. */
+  private hurry = 0;
+  protected facing = 0;
+  /** Een punt opzij van een andere kip, om er met een boogje omheen te lopen. */
+  private dodge: Spot | null = null;
+  /** Zoveel seconden houdt ze nog in voor een andere kip. */
+  private holds = 0;
+  /** Zoveel ruimte neemt ze in, van haar midden naar opzij. De auto is breder, en die zoekt zelf zijn weg. */
+  readonly girth: number;
   private seenReady = 0;
   private seenCount: number | null = null;
   private readonly timers = new Map<string, number>();
@@ -76,6 +89,7 @@ export class GameHen {
     this.inside = { ...beforeCage(this.cage, -0.04), yaw: wrapAngle(turn + Math.PI) };
     this.outside = beforeCage(this.cage, OUTSIDE);
     this.dish = this.local(DISH.right, DISH.front);
+    this.girth = id === 'race' ? 0.26 : HEN_RADIUS * size;
   }
 
   /** Een plek in de kooi: zoveel naar rechts en naar voren, gezien door iemand die ervoor staat. */
@@ -138,6 +152,17 @@ export class GameHen {
     pose.nod = -0.35;
     pose.open = 0.8 * left;
     pose.flapL = pose.flapR = Math.sin(left * FRIGHT * 44) * 0.7;
+  }
+
+  /** Het spel begint zo: ze staat vooraan bij de schuurdeur en kan niet wachten. */
+  protected waits(w: HenWorld): void {
+    const { rig, walker } = this;
+    // Steeds even omkijken of de rest al komt, en dan weer met haar snavel naar de deur.
+    const beat = this.clock % 1.9;
+    walker.face(this.facing + (beat > 1.15 ? 1.1 : 0), w.dt);
+    rig.pose.look = beat > 1.15 ? 1 : Math.sin(this.clock * 7) * 0.2;
+    if (beat < 1.15 && !w.calm && this.once('trappel', 0.42)) this.jump(0.95);
+    if (this.once('kom', 1.5)) this.say(w, 'tok', 0.8);
   }
 
   /** Voor iets dat elk beeld moet, wat ze ook aan het doen is: een glas laten slingeren, een wiel laten draaien. */
@@ -218,9 +243,10 @@ export class GameHen {
     this.where = chosen ? 'start' : 'kooi';
     this.clock = chosen ? 0 : 10 + this.random() * 5;
     this.walker.put(chosen ? this.spot : this.inside);
-    Object.assign(this, { path: [], vy: 0, airborne: false, cheering: 0, fright: 0, seenReady: w.ready, seenCount: w.count });
+    Object.assign(this, { path: [], vy: 0, pull: GRAVITY, flies: false, airborne: false, cheering: 0, fright: 0, dodge: null, holds: 0, seenReady: w.ready, seenCount: w.count });
     this.y = this.floorAt(w, this.walker);
     this.door.wants = chosen;
+    this.door.snap?.();
     this.rig.rest();
     this.place({ ...w, dt: 0 });
     this.rig.snap();
@@ -236,14 +262,88 @@ export class GameHen {
     if (this.where !== 'start') return;
     // De kant op van haar vandaan, en anders een kwartslag verder.
     const away = headingTo(from, this.walker);
-    const goal = [0, 0.8, -0.8, 1.6, -1.6].map((turn) => ({ x: this.walker.x - Math.sin(away + turn) * 0.55, z: this.walker.z - Math.cos(away + turn) * 0.55 })).find((spot) => isFree(spot, w.map));
+    const goal = [0, 0.8, -0.8, 1.6, -1.6].map((turn) => ({ x: this.walker.x - Math.sin(away + turn) * 0.55, z: this.walker.z - Math.cos(away + turn) * 0.55 })).find((spot) => isClear(this.walker, spot, w.map));
     this.path = goal ? [goal] : [];
   }
 
   /** Rent langs deze punten weg, omdat het spel begint. */
-  dash(path: readonly Spot[]): void {
+  dash(path: readonly Stretch[], pace = this.pace.ahead): void {
     this.become('weg');
     this.path = path.map((spot) => ({ ...spot }));
+    this.hurry = pace;
+  }
+
+  /** Het spel begint toch niet: terug naar haar plek bij Start. */
+  comeBack(w: HenWorld): void {
+    this.become('heen');
+    this.path = route(this.walker, this.spot, w.map);
+  }
+
+  /**
+   * Staat ineens in de tuin van een ronde, met haar snavel naar het eerste punt van `path`, en rent weg. Wie haar plek ergens
+   * anders bijhoudt dan in `walker`, neemt die over in `putAt`.
+   */
+  appear(w: HenWorld, at: Spot, path: readonly Stretch[], pace?: number): void {
+    this.settle(w, false);
+    this.facing = headingTo(at, path[0]!);
+    this.dash(path, pace);
+    this.putAt(w, { x: at.x, z: at.z, yaw: this.facing });
+    this.y = this.floorAt(w, at);
+    this.rig.rest();
+    this.place({ ...w, dt: 0 });
+    this.rig.snap();
+    this.rig.show(0);
+  }
+
+  protected putAt(_w: HenWorld, at: Spot & { yaw: number }): void {
+    this.walker.put(at);
+  }
+
+  /** Loopt ze los rond, buiten haar kooi en het stukje ervoor? */
+  get isLoose(): boolean {
+    return this.where !== 'kooi' && !this.inLane;
+  }
+
+  /** Is ze aan het eind van de weg waar ze langs moest rennen? */
+  get isAway(): boolean {
+    return this.where === 'weg' && this.path.length === 0 && !this.airborne;
+  }
+
+  /**
+   * Er loopt nog een kip los. Komen ze elkaar te na, dan gaat ze er met een boogje omheen: rechts, tenzij de ander daar al
+   * loopt. Is er nergens plek, dan houdt wie naar huis gaat even in.
+   */
+  meet(w: HenWorld, other: GameHen): void {
+    const { walker: me, path } = this;
+    if (this.dodge && path[0] !== this.dodge) this.dodge = null;
+    if (this.id === 'race' || this.inLane || (this.where !== 'heen' && this.where !== 'terug')) return;
+    const { walker: you } = other;
+    const [fx, fz] = [-Math.sin(me.yaw), -Math.cos(me.yaw)];
+    // Is ze er al voorbij, dan hoeft ze niet meer terug naar dat punt.
+    if (this.dodge && (this.dodge.x - me.x) * fx + (this.dodge.z - me.z) * fz < 0) {
+      path.shift();
+      this.dodge = null;
+    }
+    const room = this.girth + other.girth + 0.06;
+    const [dx, dz] = [you.x - me.x, you.z - me.z];
+    const [ux, uz] = [-Math.sin(you.yaw) * you.speed, -Math.cos(you.yaw) * you.speed];
+    const [vx, vz] = [ux - fx * me.speed, uz - fz * me.speed];
+    const closing = -(dx * vx + dz * vz);
+    if (closing <= 0) return;
+    const soon = Math.min(1.3, closing / (vx * vx + vz * vz));
+    const [nearX, nearZ] = [dx + vx * soon, dz + vz * soon];
+    if (Math.hypot(nearX, nearZ) > room) return;
+    const [rx, rz] = [Math.cos(me.yaw), -Math.sin(me.yaw)];
+    const at = { x: you.x + ux * soon, z: you.z + uz * soon };
+    const after = path[this.dodge ? 1 : 0];
+    for (const side of nearX * rx + nearZ * rz > 0.05 ? [-1, 1] : [1, -1]) {
+      const spot = { x: at.x + rx * side * room * 1.2, z: at.z + rz * side * room * 1.2 };
+      if (!isClear(me, spot, w.map) || (after && !isClear(spot, after, w.map) && isClear(me, after, w.map))) continue;
+      if (this.dodge) path.shift();
+      path.unshift((this.dodge = spot));
+      return;
+    }
+    if (this.where === 'terug') this.holds = 0.2;
   }
 
   protected become(where: Where): void {
@@ -253,6 +353,8 @@ export class GameHen {
 
   /** Is ze tussen haar kooi en de plek ervoor? Daar botst ze niet tegen haar eigen tralies. */
   protected get inLane(): boolean {
+    // In de tuin van een ronde ligt op die plek iets anders.
+    if (this.where === 'weg') return false;
     const { x, z, turn } = this.cage;
     const [dx, dz] = [this.walker.x - x, this.walker.z - z];
     const [right, front] = [dx * Math.cos(turn) - dz * Math.sin(turn), dx * Math.sin(turn) + dz * Math.cos(turn)];
@@ -263,7 +365,7 @@ export class GameHen {
     const { cage } = this;
     const [dx, dz] = [x - cage.x, z - cage.z];
     const [right, front] = [dx * Math.cos(cage.turn) - dz * Math.sin(cage.turn), dx * Math.sin(cage.turn) + dz * Math.cos(cage.turn)];
-    const isIn = Math.abs(right) < CAGE.width / 2 && Math.abs(front) < CAGE.depth / 2;
+    const isIn = this.where !== 'weg' && Math.abs(right) < CAGE.width / 2 && Math.abs(front) < CAGE.depth / 2;
     return isIn ? w.map.terrain(cage.x, cage.z) + CAGE.tray : w.floor(x, z);
   }
 
@@ -274,8 +376,12 @@ export class GameHen {
     this.react(w);
     rig.rest();
     if (this.where === 'weg') {
-      if (this.path.length > 0) this.travel(w, this.path, this.pace.ahead);
-      else walker.stop(w.dt);
+      if (this.path.length === 0) this.waits(w);
+      else {
+        this.travel(w, this.path, this.hurry);
+        const next: Stretch | undefined = this.path[0];
+        if (next?.over && !this.flies) this.flyOver(w, next, next.over);
+      }
     } else if (chosen && (this.where === 'kooi' || this.where === 'terug')) {
       door.wants = true;
       if (this.where === 'terug' && !this.inLane) this.path = route(walker, this.spot, w.map);
@@ -291,7 +397,9 @@ export class GameHen {
       door.wants = true;
       this.become('terug');
     }
-    if (this.where === 'heen' && this.travel(w, this.path, this.pace.out)) this.become('start');
+    this.holds = Math.max(0, this.holds - w.dt);
+    if (this.holds > 0 && (this.where === 'heen' || this.where === 'terug')) walker.stop(w.dt);
+    else if (this.where === 'heen' && this.travel(w, this.path, this.pace.out)) this.become('start');
     else if (this.where === 'terug' && this.travel(w, this.path, this.pace.home)) {
       this.become('kooi');
       this.say(w, 'tok', 0.7);
@@ -328,11 +436,23 @@ export class GameHen {
     this.seenCount = w.count;
   }
 
+  /** Fladdert over een hek of een schutting van zo hoog, en komt neer op `to`. */
+  private flyOver(w: HenWorld, to: Spot, height: number): void {
+    const { walker } = this;
+    // Een boog die halverwege het hoogst is, op de snelheid die ze nu heeft.
+    const time = gapTo(walker, to) / Math.max(1.4, walker.speed);
+    this.flies = this.airborne = true;
+    this.vy = (4 * (height + 0.15)) / time;
+    this.pull = (2 * this.vy) / time;
+    this.rig.kick('lift', 0.6);
+    this.say(w, 'fladder');
+  }
+
   /** Zet haar op de grond of in de lucht, en springt vanzelf over een randje. */
   protected place(w: HenWorld): void {
     const { rig, walker } = this;
     // Voor de zekerheid: buiten haar kooi loopt ze nergens doorheen.
-    if (!this.inLane && this.where !== 'kooi') Object.assign(walker, resolveCollisions(walker.x, walker.z, HEN_RADIUS * rig.size * 0.9, w.map, this.y));
+    if (!this.flies && !this.inLane && this.where !== 'kooi') Object.assign(walker, resolveCollisions(walker.x, walker.z, HEN_RADIUS * rig.size * 0.9, w.map, this.y));
     const floor = this.floorAt(w, walker);
     if (!this.airborne) {
       const next = this.floorAt(w, { x: walker.x - Math.sin(walker.yaw) * PROBE, z: walker.z - Math.cos(walker.yaw) * PROBE });
@@ -343,7 +463,7 @@ export class GameHen {
       }
     }
     if (this.airborne) {
-      this.vy -= GRAVITY * w.dt;
+      this.vy -= this.pull * w.dt;
       this.y += this.vy * w.dt;
       if (this.y > floor + 0.04) {
         rig.pose.open = Math.max(rig.pose.open, 0.85);
@@ -352,7 +472,8 @@ export class GameHen {
       }
       if (this.y <= floor && this.vy <= 0) {
         this.land(w, -this.vy);
-        [this.y, this.vy, this.airborne] = [floor, 0, false];
+        [this.y, this.vy, this.pull] = [floor, 0, GRAVITY];
+        this.airborne = this.flies = false;
       }
     } else this.y = floor;
     Object.assign(rig, { x: walker.x, z: walker.z, yaw: walker.yaw, floor, air: Math.max(0, this.y - floor) });

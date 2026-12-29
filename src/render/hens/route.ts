@@ -23,11 +23,11 @@ export function isClear(from: Spot, to: Spot, map: GameMap, radius = HEN_RADIUS)
 }
 
 let corners: readonly Spot[] | null = null;
-/** Plekken om via te lopen als het niet recht kan: voor elke kooi, en rond Start. */
+/** Plekken om via te lopen als het niet recht kan: voor elke kooi, rond Start, en rechts langs de rij naar de schuur. */
 const via = (): readonly Spot[] => (corners ??= [
   ...CHOICES.map((id) => beforeCage(layout.cages[id], OUTSIDE)),
   ...Array.from({ length: 12 }, (_, i) => ({ x: layout.bowls.start.x + Math.sin((i * Math.PI) / 6) * 0.72, z: layout.bowls.start.z + Math.cos((i * Math.PI) / 6) * 0.72 })),
-  layout.henSpot, { x: -1, z: 0.6 }, { x: 3.4, z: 0.2 },
+  layout.henSpot, { x: -1, z: 0.6 }, { x: 3.4, z: 0.2 }, { x: 1.45, z: -0.12 }, { x: 2.35, z: -0.75 }, { x: 2.7, z: -2.6 },
 ]);
 
 /** De kortste weg van hier naar daar, zonder het beginpunt. Is er geen, dan recht erop af. */

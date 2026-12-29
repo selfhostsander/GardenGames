@@ -45,4 +45,6 @@ export interface CageDoor {
   wants: boolean;
   /** 0 is dicht, 1 is helemaal open. */
   readonly open: number;
+  /** Meteen in de goede stand, zonder geluid: de kip staat ook ineens ergens anders. */
+  snap?(): void;
 }

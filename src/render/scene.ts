@@ -211,7 +211,7 @@ export class SceneView {
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
-    this.coop = new Coop(this.garden.cages);
+    this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translate(hen));
     this.scene.add(this.garden.root, this.coop.root);
     // Eén keer per beeld is genoeg, zie `render`. Anders gebeurt het voor elk spiegelbeeld opnieuw.
     this.scene.matrixWorldAutoUpdate = false;
@@ -345,7 +345,7 @@ export class SceneView {
     camera.updateMatrixWorld();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const point = new THREE.Vector3();
-    this.coop.update(state, { map, dt, calm: this.calm.matches, camera: camera.position, sees: (x, y, z) => frustum.containsPoint(point.set(x, y, z)) }, ears);
+    this.coop.update(state, { map, dt, calm: this.calm.matches, camera: camera.position, sees: (x, y, z, around = 0) => frustum.intersectsSphere(new THREE.Sphere(point.set(x, y, z), around)) }, ears);
     if (!garden.root.visible) return;
     for (const [id, cage] of Object.entries(garden.cages) as [keyof typeof garden.cages, (typeof garden.cages)['tag']][]) {
       const { x, z } = layout.cages[id];
@@ -522,6 +522,7 @@ export class SceneView {
 
   /** Voor een andere tuin: iedereen landt opnieuw. */
   clearAnimals(): void {
+    this.coop.arrive();
     this.stage.clear();
     for (const { model } of this.animals.values()) this.scene.remove(model.root);
     this.animals.clear();
@@ -686,6 +687,15 @@ export class SceneView {
     else translate();
   }
 
+  /** Laat de browser de shaders van iets nieuws vertalen, en wacht tot dat klaar is. */
+  private translate(object: THREE.Object3D): Promise<unknown> {
+    let done: Promise<unknown> = Promise.resolve();
+    const start = () => { done = this.renderer.compileAsync(object, this.camera, this.scene); };
+    if (this.post) this.post.within(start);
+    else start();
+    return done;
+  }
+
   /** Haalt er een paar uit de rij die de browser vertaald heeft. */
   private takeReady(from: Newcomer[], count: number): Newcomer[] {
     const ready = from.filter(({ state }) => state === 'klaar').slice(0, count);
@@ -719,7 +729,7 @@ export class SceneView {
       const fresh = this.isPostReady ? this.takeReady(this.unseen, NEW_PER_FRAME) : [];
       for (const { material } of fresh) material.visible = true;
       this.translateSome();
-      isReady = this.isPostReady && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
+      isReady = this.isPostReady && (this.coop.isComplete || !this.garden.root.visible) && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
       if (isReady) {
         extra = this.takeReady(this.later, NEW_PER_FRAME);
         this.patience -= dt;

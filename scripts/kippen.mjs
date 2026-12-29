@@ -3,7 +3,8 @@
 //   npm run kippen -- race:start tag:start           meer stukken achter elkaar in dezelfde browser: dat scheelt opstarten
 //   npm run kippen -- race:heen --begin 1 --stap 0.05 --aantal 16 --kolommen 4
 //   npm run kippen -- race:start --uit /tmp/kip --breed 600 --maat 960x640 --beeld laag --vraag "van=0,1,3&naar=0,0,0&hoek=40"
-// De stukken staan in src/preview/hens.ts: kooi, deur, heen, start, startwijd, boven, langs, terug, thuis, schrik, klaar, tellen, wissel, rij.
+// De stukken staan in src/preview/hens.ts: kooi, deur, heen, start, startwijd, boven, langs, terug, thuis, schrik, klaar, tellen, wissel, rij,
+// weg (de laatste tellen voor een spel) en ronde (het begin van een ronde; met --vraag "spel=tag" in de tuin van een ander spel).
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
