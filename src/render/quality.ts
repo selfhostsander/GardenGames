@@ -1,7 +1,7 @@
 import { loadSettings, type QualityChoice } from '../settings';
 import { COMPUTER_SLOW, COMPUTER_STEPS, PHONE_SLOW, PHONE_STEPS, type Step } from './sharpness';
 
-/** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel`, en de rest `hoog`. */
+/** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel`, en de rest `hoog`. Zie `tierFor`. */
 export type Tier = 'laag' | 'middel' | 'hoog';
 
 export interface Quality {
@@ -45,10 +45,24 @@ export function videoCard(): Card {
   return (card = { name, floats });
 }
 
-/** Een videokaart die in de processor zit, of helemaal geen. Die redt de rijkste tuin niet. */
-function isModest(): boolean {
-  const { name } = videoCard();
-  return /Intel(?!.*\bArc\b)|Radeon\(TM\)( Vega \d+)? Graphics|SwiftShader|llvmpipe|Basic Render/i.test(name);
+/** Geen videokaart: dan tekent de processor alles. Of de videokaart van een telefoon, zoals in een Chromebook. */
+const FEEBLE = /SwiftShader|llvmpipe|softpipe|Basic Render|\bMali\b|PowerVR|Adreno/i;
+/**
+ * Een videokaart die in de processor zit, of een heel kleine losse. Die redt de rijkste tuin niet. Een losse Arc heet
+ * naar een letter met cijfers (A770, B580), een ingebouwde heet gewoon Arc of eindigt op een V of T.
+ */
+const MODEST = [
+  /Intel(?!.*\bArc\b.*\b[AB]\d{2,3}M?\b)/i,
+  /Radeon(\(TM\))?( RX)?( Vega (\d|1[01])| R\d| \d{3}M)? Graphics/i,
+  /GeForce (MX ?\d|GT 1030|9[1-4]0M)/i,
+  // Laptops met een processor van Snapdragon. De rest van Adreno zit in telefoons.
+  /Adreno\D*(X\d|6[89]0)/i,
+];
+
+/** Wat past bij de videokaart met deze naam. Een kaart die we niet kennen, krijgt het rijkste beeld. */
+export function tierFor(name: string): Tier {
+  if (MODEST.some((cards) => cards.test(name))) return 'middel';
+  return FEEBLE.test(name) ? 'laag' : 'hoog';
 }
 
 let automatic: Tier | null = null;
@@ -57,7 +71,7 @@ let automatic: Tier | null = null;
 export function automaticTier(): Tier {
   // In de tests is er geen scherm. Daar controleren we de rijkste tuin.
   if (typeof matchMedia === 'undefined' || typeof location === 'undefined') return 'hoog';
-  return (automatic ??= matchMedia('(pointer: coarse)').matches ? 'laag' : isModest() ? 'middel' : 'hoog');
+  return (automatic ??= matchMedia('(pointer: coarse)').matches ? 'laag' : tierFor(videoCard().name));
 }
 
 /** Wat je met deze keuze te zien krijgt. */
