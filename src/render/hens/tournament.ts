@@ -55,7 +55,8 @@ export class TournamentHen extends GameHen {
   private end(): void {
     this.act = null;
     this.host = null;
-    this.rest = 1.1 + this.random() * 1.6;
+    // In de kooi heeft ze alle tijd: daar zit meer rust tussen.
+    this.rest = this.where === 'kooi' ? 5 + this.random() * 6 : 1.1 + this.random() * 1.6;
   }
 
   // --- Bij Start ---
@@ -226,6 +227,8 @@ export class TournamentHen extends GameHen {
 
   protected override travel(w: HenWorld, path: Spot[], pace: number): boolean {
     this.proud(w);
+    // Door het deurtje bukt ze, anders stoot ze haar kroon.
+    if (this.inLane) Object.assign(this.rig.pose, { nod: 0.42, bow: 0.12, lift: -0.012, look: 0 });
     return super.travel(w, path, pace);
   }
 
