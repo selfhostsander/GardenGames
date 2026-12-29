@@ -5,7 +5,9 @@ import { orchard } from '../src/maps/orchard';
 import { toPose } from '../src/net/room';
 import { ANIMALS, type AnimalKind } from '../src/sim/animals';
 import { NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, resolveCollisions, spawnPigeon, stepPigeon, type PigeonInput, type PigeonState } from '../src/sim/pigeon';
+import { CHOICES } from '../src/sim/modes';
 import { BATH_DELAY, digs, inSand, isBathing, likesSand, restInSand, shakeAt, shakeCount } from '../src/sim/sandBath';
+import { walkTo } from './walk';
 
 const { sandbox, bowls } = layout;
 const [sin, cos] = [Math.sin(sandbox.turn), Math.cos(sandbox.turn)];
@@ -75,10 +77,11 @@ describe('zandbak', () => {
   });
 
   it('staat nergens in de weg', () => {
-    // Van elke startplek recht naar elke bak en naar de keukendeur, zonder de rand te raken.
+    // Van elke startplek recht naar elke kooi, Start, Instellingen en de keukendeur, zonder de rand te raken.
     const onlySandbox = { ...garden, colliders: garden.colliders.filter((c) => Math.hypot(c.x - sandbox.x, c.z - sandbox.z) < 1.1) };
     expect(onlySandbox.colliders).toHaveLength(9);
-    const goals = [...Object.values(bowls), { x: layout.house.front, z: layout.house.door.z }];
+    const goals = [bowls.start, bowls.settings, ...garden.interactables.filter(({ id }) => CHOICES.some((choice) => choice === id)), { x: layout.house.front, z: layout.house.door.z }];
+    expect(goals).toHaveLength(12);
     for (let player = 0; player < 8; player++) {
       const start = spawnPigeon(garden, player);
       for (const goal of goals) {
@@ -88,13 +91,23 @@ describe('zandbak', () => {
         }
       }
     }
-    // En eromheen is overal ruimte voor een dier.
+    // Dier staat er met opzet achter. Daar loop je met een flauwe knik langs, zonder te springen.
+    for (let player = 0; player < 8; player++) {
+      const start = spawnPigeon(garden, player);
+      const { x, z, reach } = bowls.animal;
+      const walked = walkTo(garden, start, bowls.animal, (state) => Math.hypot(state.x - x, state.z - z) < reach);
+      expect(walked?.metres, `speler ${player}`).toBeLessThan(1.25 * (Math.hypot(start.x - x, start.z - z) - reach));
+    }
+    // En eromheen is overal ruimte voor een dier, behalve aan de kant waar Start er pal naast staat.
+    let taken = 0;
     const [w, d] = [sandbox.width / 2 + 0.3, sandbox.depth / 2 + 0.3];
     for (let i = 0; i < 40; i++) {
       const t = (i / 40) * Math.PI * 2;
       const { x, z } = spot(Math.max(-1, Math.min(1, Math.sin(t) * 1.5)) * w, Math.max(-1, Math.min(1, Math.cos(t) * 1.5)) * d);
-      expect(resolveCollisions(x, z, PIGEON_RADIUS, garden, garden.terrain(x, z))).toEqual({ x, z });
+      if (Math.hypot(x - bowls.start.x, z - bowls.start.z) < 0.72) taken++;
+      else expect(resolveCollisions(x, z, PIGEON_RADIUS, garden, garden.terrain(x, z))).toEqual({ x, z });
     }
+    expect(taken).toBeLessThanOrEqual(7);
   });
 });
 
