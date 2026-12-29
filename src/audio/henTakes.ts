@@ -244,7 +244,7 @@ const groove = (tune: readonly (number | null)[]) => mix((random) => {
   const kicks = [kick(0, 1), kick(4, 0.9), kick(5, 0.5)];
   return {
     tones: kicks.map(({ tone }) => tone),
-    puffs: [...kicks.map(({ puff: slap }) => slap), ...[2, 6].map((at) => puff(at * beat, 0.07, 1900, 1500, 0.42, 0.08, 1)), ...[1, 3, 5, 7].map((at) => puff(at * beat, 0.025, 3000, 2800, 0.12, 0.1, 1.4))],
+    puffs: [...kicks.map(({ puff: slap }) => slap), ...[2, 6].map((at) => puff(at * beat, 0.07, 1900, 1500, 0.6, 0.08, 1)), ...[1, 3, 5, 7].map((at) => puff(at * beat, 0.025, 3000, 2800, 0.12, 0.1, 1.4))],
     songs: tune.flatMap((step, i) => (step === null ? [] : [tok(random, i * beat, 0.7, up(step), { rough: 0.05, pitch: scale([[0, 1.04], [0.4, 1], [1, 0.9]], TOK * up(step)) })])),
   };
 });
@@ -301,13 +301,13 @@ const fanfare = (chords: readonly (readonly number[])[]) => mix((random) => ({
 
 const party = mix((random) => ({
   tones: [plop(0, 170, 460, 1, 0.08), { ...thud(0, 130, 0.5).tone, seconds: 0.09 }],
-  puffs: [puff(0, 0.07, 700, 1000, 0.6), ...grains(random, 0.1, 0.55, 11, 1500, 2700, 0.2, 0.05)],
+  puffs: [puff(0, 0.07, 700, 1000, 0.6), ...grains(random, 0.1, 0.55, 11, 1500, 2700, 0.38, 0.05)],
 }));
 
 const cup = mix((random) => {
   const hz = between(random, 560, 620);
-  const cling = (start: number, gain: number): Tone => ({ start, seconds: 1.1, pitch: flat(hz), partials: [[1, 1], [1.003, 0.5], [2.74, 0.28, 1.5], [5.2, 0.06, 2.5]], gain });
-  return { tones: [cling(0, 0.9), cling(0.17, 0.6)], puffs: [puff(0, 0.012, 1500, 1200, 0.25)] };
+  const cling = (start: number, gain: number, tune = 1): Tone => ({ start, seconds: 1.1, pitch: flat(hz * tune), partials: [[1, 1], [1.003, 0.5], [2.74, 0.28, 1.5], [5.2, 0.06, 2.5]], gain });
+  return { tones: [cling(0, 0.9), cling(0.17, 0.7, up(3))], puffs: [puff(0, 0.012, 1500, 1200, 0.25)] };
 });
 
 const lock = mix((random) => ({

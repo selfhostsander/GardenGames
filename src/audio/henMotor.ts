@@ -9,7 +9,7 @@ const STEP = 0.04;
 /** Zo snel zwelt hij aan en af, en zo lang na het laatste geluid ruimt hij zichzelf op. */
 const FADE = 0.07;
 const TAIL = 0.6;
-const LOUDNESS = 0.03;
+const LOUDNESS = 0.022;
 /** Een motor die blijft zoemen, wordt in zoveel seconden een stuk zachter. Na even stilte is hij weer nieuw. */
 const WEARY = 10;
 const RECOVER = 25;
