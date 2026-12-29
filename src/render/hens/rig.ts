@@ -176,7 +176,7 @@ export class HenRig extends Bird {
   /** Waar een deel van haar nu in de wereld is, voor iets dat ze loslaat of om naar te kijken. */
   worldOf(anchor: Anchor, at: V3): THREE.Vector3 {
     const [part, rest] = this.anchor(anchor);
-    this.stand.updateWorldMatrix(true, true);
+    part.updateWorldMatrix(true, false);
     return part.localToWorld(new THREE.Vector3(at[0] - rest[0], at[1] - rest[1], at[2] - rest[2]));
   }
 

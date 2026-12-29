@@ -34,9 +34,13 @@ export function groundShadowMaterial(opacity: number): THREE.MeshBasicMaterial {
   return material;
 }
 
+const NAME = 'ronde schaduw';
+export const isGroundShadow = ({ name }: THREE.Object3D): boolean => name === NAME;
+
 /** Tekent de schaduw na de grond en vóór de dieren. */
 export function groundShadow(shape: THREE.PlaneGeometry, material: THREE.MeshBasicMaterial): THREE.Mesh {
   const mesh = new THREE.Mesh(shape, material);
+  mesh.name = NAME;
   mesh.renderOrder = ABOVE_SHADOW - 1;
   return mesh;
 }

@@ -43,3 +43,18 @@ it('laat na een fout in het tekenen niets vaststaan', () => {
   bones.update();
   expect(at(bones)).toBe(4);
 });
+
+it('stuurt een skelet dat stilstaat niet opnieuw naar de videokaart', () => {
+  const bone = joint();
+  const bones = new Bones([bone]);
+  const root = wearer(bones);
+  const draw = () => withBones(renderer, [root], () => {});
+  draw();
+  const { version } = bones.boneTexture!;
+  draw();
+  expect(bones.boneTexture!.version).toBe(version);
+  bone.matrixWorld.makeTranslation(0.001, 0, 0);
+  draw();
+  expect(bones.boneTexture!.version).toBeGreaterThan(version);
+  expect(at(bones)).toBeCloseTo(0.001);
+});

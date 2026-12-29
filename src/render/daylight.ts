@@ -3,7 +3,7 @@ import type { GameMap } from '../maps/types';
 import { useHaze } from './haze';
 import { quality } from './quality';
 import { fitShadow, SUN_MAP, useSoftShadows } from './shadows';
-import { bakeClouds, drawsFloats, lightFromSky, MOONLIGHT, SKY_LAMP, SKY_WEATHER, skyMaterial, SUN } from './sky';
+import { bakeClouds, drawsFloats, lightFromSky, MOONLIGHT, SKY_WEATHER, skyMaterial, SUN } from './sky';
 import { SkyLights } from './skyLights';
 import { WORLD } from './surface';
 import { hazeOf, LOOKS, type Look, type WeatherBlend } from './weather';
@@ -27,6 +27,8 @@ export class Daylight {
   private readonly dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private clouds: THREE.WebGLRenderTarget | null = null;
   private lights: SkyLights | null = null;
+  /** Alleen als er geen licht uit een hemelplaatje kan komen. */
+  private lamp: THREE.HemisphereLight | null = null;
   private map: GameMap | null = null;
   private look: Look = LOOKS.sun;
   /** Staat de lamp nu op de plek van de maan? */
@@ -65,7 +67,7 @@ export class Daylight {
     this.lights?.dispose();
     this.lights = drawsFloats(renderer) ? new SkyLights(renderer, this.clouds.texture, this.weather.weather) : null;
     if (this.lights) scene.environment = this.lights.at(this.weather.weather, 1);
-    else lightFromSky(renderer, scene);
+    else this.lamp = lightFromSky(renderer, scene);
   }
 
   /** Er komt ander weer. Bij `instant` staat het er meteen. */
@@ -96,9 +98,7 @@ export class Daylight {
     renderer.shadowMap.autoUpdate = sun.intensity > 0;
     SKY_WEATHER.skyFlash.value = flash;
     scene.environmentIntensity = look.shade * (1 + FLASH_LIGHT * flash);
-    // Zoeken door de hele tuin kost tijd, dus alleen als die lamp er kan zijn.
-    const lamp = this.lights ? undefined : scene.getObjectByName(SKY_LAMP) as THREE.HemisphereLight | undefined;
-    if (lamp) lamp.intensity = 1.85 * scene.environmentIntensity * (this.isMoon ? 0.05 : look.air[1] * (look.sun + (1 - look.sun) * 0.6));
+    if (this.lamp) this.lamp.intensity = 1.85 * scene.environmentIntensity * (this.isMoon ? 0.05 : look.air[1] * (look.sun + (1 - look.sun) * 0.6));
   }
 
   /** Vlak voor het tekenen. De schaduwkaart zelf is er pas na het eerste beeld. */

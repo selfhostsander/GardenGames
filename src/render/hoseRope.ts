@@ -161,16 +161,20 @@ export class HoseRope {
     const { rings, sides, curve, mesh } = this;
     const { position, normal } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
     const [at, along, right, back] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(1, 0, 0), new THREE.Vector3()];
+    const around = Array.from({ length: sides + 1 }, (_, s) => [Math.cos((s / sides) * Math.PI * 2), Math.sin((s / sides) * Math.PI * 2)] as const);
     for (let i = 0; i < rings; i++) {
       const t = i / (rings - 1);
-      curve.getPoint(t, at);
-      curve.getTangent(t, along);
+      // Het midden tussen twee punten vlak naast elkaar is de plek, en het verschil de richting. Dat scheelt een derde van het rekenen.
+      curve.getPoint(Math.max(0, t - 0.0001), at);
+      curve.getPoint(Math.min(1, t + 0.0001), along);
+      along.sub(at);
+      at.addScaledVector(along, 0.5);
+      along.normalize();
       // Draait de ring zo min mogelijk ten opzichte van de vorige.
       right.addScaledVector(along, -right.dot(along)).normalize();
       back.copy(along).cross(right);
       for (let s = 0; s <= sides; s++) {
-        const angle = (s / sides) * Math.PI * 2;
-        const [c, d] = [Math.cos(angle), Math.sin(angle)];
+        const [c, d] = around[s]!;
         const corner = i * (sides + 1) + s;
         const [nx, ny, nz] = [right.x * c + back.x * d, right.y * c + back.y * d, right.z * c + back.z * d];
         normal!.setXYZ(corner, nx, ny, nz);

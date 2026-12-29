@@ -9,7 +9,7 @@ import { parkourGarden } from '../src/maps/sail';
 import { race } from '../src/maps/race';
 import { wheat } from '../src/maps/wheat';
 import { yard } from '../src/maps/yard';
-import { SHADOW_REACH, groundShadowMaterial } from '../src/render/groundShadow';
+import { SHADOW_REACH, groundShadowMaterial, isGroundShadow } from '../src/render/groundShadow';
 import { createAnimal } from '../src/render/animals';
 import { ANIMALS } from '../src/sim/animals';
 import { groundHeight } from '../src/sim/pigeon';
@@ -143,8 +143,8 @@ describe('de schaduw onder een dier', () => {
       const orders: Record<'shadow' | 'body', number[]> = { shadow: [], body: [] };
       createAnimal(kind).root.traverse((part) => {
         if (!(part instanceof THREE.Mesh)) return;
-        orders[part.castShadow ? 'body' : 'shadow'].push(part.renderOrder);
-        if (!part.castShadow) expect((part.material as THREE.Material).transparent).toBe(false);
+        orders[isGroundShadow(part) ? 'shadow' : 'body'].push(part.renderOrder);
+        if (isGroundShadow(part)) expect((part.material as THREE.Material).transparent).toBe(false);
       });
       expect(orders.shadow, kind).toHaveLength(1);
       expect(Math.min(...orders.body), kind).toBeGreaterThan(orders.shadow[0]!);

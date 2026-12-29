@@ -4,6 +4,7 @@ import { createAnimal } from './animals';
 import type { AnimalModel } from './animals/animal';
 import { whenBaked } from './baker';
 import { EXPOSURE } from './film';
+import { isGroundShadow } from './groundShadow';
 import { PortraitActor, type PortraitMode } from './portraitActor';
 import { quality } from './quality';
 import { fitShadow } from './shadows';
@@ -118,7 +119,7 @@ export class AnimalPortraits {
     // De schaduw op de grond hoort niet op het plaatje.
     const flat: THREE.Object3D[] = [];
     model.root.traverse((part) => {
-      if (part instanceof THREE.Mesh && !part.castShadow) flat.push(part);
+      if (isGroundShadow(part)) flat.push(part);
     });
     for (const part of flat) part.removeFromParent();
 

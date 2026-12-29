@@ -9,8 +9,26 @@ const ready = new Set<THREE.Skeleton>();
  * in stukjes en moet dan alles wegschrijven en weer ophalen, voor elk dier opnieuw. `readyBones` doet het vooraf.
  */
 export class Bones extends THREE.Skeleton {
+  /** Waar elk bot was toen het skelet voor het laatst is uitgerekend. */
+  private readonly before = new Float64Array(this.bones.length * 16).fill(NaN);
+
   override update(): void {
-    if (!ready.has(this)) super.update();
+    if (!ready.has(this) && this.hasMoved()) super.update();
+  }
+
+  /** Een kip die stilzit in haar kooi hoeft niet elk beeld opnieuw naar de videokaart. */
+  private hasMoved(): boolean {
+    const { bones, before } = this;
+    let moved = false;
+    for (let i = 0, at = 0; i < bones.length; i++) {
+      const { elements } = bones[i]!.matrixWorld;
+      for (let k = 0; k < 16; k++, at++) {
+        if (before[at] === elements[k]) continue;
+        before[at] = elements[k]!;
+        moved = true;
+      }
+    }
+    return moved;
   }
 }
 

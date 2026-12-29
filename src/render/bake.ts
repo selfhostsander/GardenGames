@@ -177,4 +177,15 @@ export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[])
     }
     root.add(baked);
   }
+  prune(root, moving);
+}
+
+/** Haalt weg wat na het samenvoegen leeg is. Three.js loopt elke groep een paar keer per beeld langs, ook als er niets in zit. */
+function prune(object: THREE.Object3D, moving: readonly THREE.Object3D[]): void {
+  for (const child of [...object.children]) {
+    if (moving.includes(child) || child.userData.apart) continue;
+    prune(child, moving);
+    const isPlain = child.type === 'Group' || child.type === 'Object3D';
+    if (isPlain && child.children.length === 0 && Object.keys(child.userData).length === 0) child.removeFromParent();
+  }
 }

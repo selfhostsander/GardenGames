@@ -3,6 +3,7 @@ import type { RaceMap } from '../maps/types';
 import { TRAIL } from '../sim/race';
 import type { ThingKind } from '../sim/raceItems';
 import { ABOVE_SHADOW } from './groundShadow';
+import { pooled } from './hens/pool';
 import { markLoose } from './loose';
 import { drum, slab } from './metric';
 import { PALETTE } from './palette';
@@ -22,42 +23,101 @@ function add(parent: THREE.Object3D, shape: THREE.BufferGeometry, material: THRE
   return mesh;
 }
 
+type Piece = readonly [shape: THREE.BufferGeometry, material: THREE.MeshStandardMaterial, at?: Place];
+
+/** Effen stukken die samen bewegen, in één keer te tekenen. Alles van dezelfde soort deelt deze vorm. */
+function whole(...pieces: Piece[]): [THREE.BufferGeometry, THREE.Material] {
+  const { geometry, material } = pooled(pieces.map(([shape, material, at = [0, 0, 0]]) => [shape.translate(...at), material]));
+  return [geometry, material as THREE.Material];
+}
+
 const ball = (r: number, wide = 1, high = 1, deep = 1) => new THREE.SphereGeometry(r, 18, 12).scale(wide, high, deep);
+
+/** Zo groot is het laken achter een auto. */
+const SHEET = { wide: 0.68, high: 0.42 };
 
 let shared: ReturnType<typeof makeShared> | null = null;
 /** Vormen en materialen die elk ding van dezelfde soort deelt. */
 function makeShared() {
+  const wood = surface('hout', { tint: '#b99a72', grime: 0.35 });
+  const dark = plain('#1d1712', 0.9);
+  const [shell, brass] = [plain('#2f6f3d', 0.35, 0.3), plain('#d9a441', 0.3, 0.7)];
   const roof = [-1, 1].map((side) => slab(0.25, 0.022, 0.36, 'long', 0.006).rotateZ(-side * 0.62).translate(side * 0.095, 0.5, 0.01));
   return {
-    wood: surface('hout', { tint: '#b99a72', grime: 0.35 }),
-    dark: plain('#1d1712', 0.9),
-    mustard: plain(PALETTE.mustard, 0.62),
+    wood,
     boxBody: merge(slab(0.3, 0.34, 0.26, 'up', 0.01).translate(0, 0.28, 0), slab(0.05, 0.14, 0.05, 'up', 0.006).translate(0, 0.07, 0)),
-    boxRoof: merge(...roof),
     boxDoor: slab(0.26, 0.29, 0.016, 'up', 0.005).translate(0.13, 0, 0),
-    hole: new THREE.CircleGeometry(0.052, 20),
-    shell: plain('#2f6f3d', 0.35, 0.3),
-    brass: plain('#d9a441', 0.3, 0.7),
-    accuBody: drum(0.085, 0.085, 0.2, 20),
-    accuBand: drum(0.088, 0.088, 0.06, 20),
-    accuTop: drum(0.034, 0.034, 0.035, 14),
+    boxRoof: whole([merge(...roof), plain(PALETTE.mustard, 0.62)], [slab(0.25, 0.28, 0.004, 'flat', 0.001), dark, [0, 0.27, 0.131]]),
+    boxHole: whole([new THREE.CircleGeometry(0.052, 20), dark]),
+    accu: whole([drum(0.085, 0.085, 0.2, 20), shell], [drum(0.088, 0.088, 0.06, 20), brass, [0, 0.05, 0]], [drum(0.034, 0.034, 0.035, 14), brass, [0, 0.115, 0]]),
     slime: new THREE.MeshStandardMaterial({ color: '#dff3c8', roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false }),
-    snail: plain('#8a6a45', 0.4),
-    snailShell: plain('#b5793f', 0.45),
-    skin: plain('#d9a07a', 0.6),
-    red: plain('#b8372b', 0.6),
-    blue: plain('#355f8d', 0.65),
-    white: plain('#efe9dc', 0.8),
-    boot: plain('#3a2c21', 0.6),
-    earth: plain('#5b4331', 1),
-    fur: plain('#3b3431', 0.9),
-    pink: plain('#d99a94', 0.55),
-    clay: plain('#b5603e', 0.85),
-    sheet: plain('#eef0ee', 0.9, 0, { side: THREE.DoubleSide }),
-    stripe: plain(PALETTE.steel, 0.9, 0, { side: THREE.DoubleSide }),
+    snail: snail(),
+    gnome: gnome(dark),
+    ...mole(),
+    pot: pot(dark),
+    poles: merge(...[-1, 1].map((side) => drum(0.011, 0.013, SHEET.high + 0.32, 8).translate(side * SHEET.wide * 0.5, 0.42, -0.3))),
   };
 }
 const parts = () => (shared ??= makeShared());
+
+function snail(): ReturnType<typeof whole> {
+  const skin = plain('#8a6a45', 0.4);
+  return whole(
+    [ball(0.06, 0.8, 0.55, 2.1), skin, [0.05, 0.035, -TRAIL.halfL + 0.15]],
+    [ball(0.075, 0.75, 1, 1), plain('#b5793f', 0.45), [0.05, 0.1, -TRAIL.halfL + 0.18]],
+    ...[-1, 1].map((side): Piece => [new THREE.CylinderGeometry(0.006, 0.008, 0.07, 6), skin, [0.05 + side * 0.022, 0.085, -TRAIL.halfL + 0.04]]),
+  );
+}
+
+function gnome(dark: THREE.MeshStandardMaterial): ReturnType<typeof whole> {
+  const [boot, blue, skin, white] = [plain('#3a2c21', 0.6), plain('#355f8d', 0.65), plain('#d9a07a', 0.6), plain('#efe9dc', 0.8)];
+  return whole(
+    ...[-1, 1].map((side): Piece => [ball(0.045, 0.9, 0.7, 1.4), boot, [side * 0.045, 0.03, 0.015]]),
+    [drum(0.065, 0.1, 0.17, 18), blue, [0, 0.135, 0]],
+    [drum(0.098, 0.1, 0.025, 18), boot, [0, 0.11, 0]],
+    // De armen over elkaar.
+    ...[-1, 1].map((side): Piece => [new THREE.CapsuleGeometry(0.024, 0.1, 4, 10).rotateZ(Math.PI / 2 + side * 0.3), blue, [side * 0.02, 0.165 + side * 0.008, 0.085]]),
+    [ball(0.066), skin, [0, 0.265, 0]],
+    [ball(0.06, 1, 1.15, 0.6), white, [0, 0.225, 0.045]],
+    [ball(0.017), skin, [0, 0.268, 0.07]],
+    // Boze wenkbrauwen.
+    ...[-1, 1].flatMap((side): Piece[] => [
+      [ball(0.0085), dark, [side * 0.026, 0.283, 0.06]],
+      [slab(0.036, 0.011, 0.012, 'flat', 0.003).rotateZ(side * 0.45), white, [side * 0.028, 0.299, 0.062]],
+    ]),
+    [new THREE.ConeGeometry(0.075, 0.2, 18), plain('#b8372b', 0.6), [0, 0.4, -0.004]],
+  );
+}
+
+/** De mol komt uit zijn bult omhoog, dus die twee blijven los van elkaar. */
+function mole(): { heap: ReturnType<typeof whole>; mole: ReturnType<typeof whole> } {
+  const [earth, pink] = [plain('#5b4331', 1), plain('#d99a94', 0.55)];
+  return {
+    heap: whole(
+      [ball(0.27, 1, 0.5, 1.15), earth],
+      ...Array.from({ length: 9 }, (_, i): Piece => [ball(0.035 + (i % 3) * 0.012, 1, 0.8, 1), earth, [Math.sin(i * 2.4) * 0.24, 0.045 + (i % 2) * 0.03, 0.05 + Math.cos(i * 1.9) * 0.24]]),
+    ),
+    mole: whole(
+      [ball(0.1, 0.9, 1.25, 0.9), plain('#3b3431', 0.9), [0, 0.05, 0]],
+      // De neus wijst de rijrichting in, en steekt altijd een stukje uit de bult.
+      [new THREE.ConeGeometry(0.035, 0.09, 12).rotateX(-Math.PI / 2), pink, [0, 0.11, -0.11]],
+      ...[-1, 1].map((side): Piece => [ball(0.045, 1, 0.45, 1.2), pink, [side * 0.1, 0.1, -0.05]]),
+    ),
+  };
+}
+
+function pot(dark: THREE.MeshStandardMaterial): ReturnType<typeof whole> {
+  const [clay, white] = [plain('#b5603e', 0.85), plain('#efe9dc', 0.8)];
+  return whole(
+    [drum(0.15, 0.2, 0.34, 26), clay, [0, 0.47, 0.06]],
+    [drum(0.222, 0.222, 0.07, 26), clay, [0, 0.33, 0.06]],
+    [slab(0.2, 0.055, 0.02, 'flat', 0.008), dark, [0, 0.49, -0.118]],
+    ...[-1, 1].flatMap((side): Piece[] => [
+      [ball(0.021, 1, 1, 0.5), white, [side * 0.042, 0.49, -0.129]],
+      [ball(0.01, 1, 1, 0.6), dark, [side * 0.042, 0.488, -0.139]],
+    ]),
+  );
+}
 
 /** Een nestkastje met een item erin. Het deurtje kijkt naar wie eraan komt rijden. */
 export class NestBox {
@@ -69,10 +129,9 @@ export class NestBox {
   constructor() {
     const p = parts();
     add(this.root, p.boxBody, p.wood);
-    add(this.root, p.boxRoof, p.mustard);
+    add(this.root, ...p.boxRoof);
     this.door = add(this.root, p.boxDoor, p.wood, [-0.13, 0.27, 0.139]);
-    add(this.door, p.hole, p.dark, [0.13, 0.035, 0.0095]);
-    add(this.root, slab(0.25, 0.28, 0.004, 'flat', 0.001), p.dark, [0, 0.27, 0.131]);
+    add(this.door, ...p.boxHole, [0.13, 0.035, 0.0095]);
   }
 
   update(isTaken: boolean, dt: number): void {
@@ -87,15 +146,10 @@ export class NestBox {
 /** Een losse accu die net boven de baan zweeft en rustig ronddraait. */
 export class LooseAccu {
   readonly root = new THREE.Group();
-  private readonly body = new THREE.Group();
+  private readonly body = add(this.root, ...parts().accu);
 
   constructor() {
-    const p = parts();
-    add(this.body, p.accuBody, p.shell);
-    add(this.body, p.accuBand, p.brass, [0, 0.05, 0]);
-    add(this.body, p.accuTop, p.brass, [0, 0.115, 0]);
     this.body.rotation.z = 0.35;
-    this.root.add(this.body);
   }
 
   update(isTaken: boolean, time: number): void {
@@ -118,9 +172,15 @@ export class ThingView {
 
   constructor(readonly kind: ThingKind, private readonly map: RaceMap, x: number, z: number, yaw: number) {
     this.root.add(this.inner);
-    if (kind === 'slak') this.snail(x, z, yaw);
-    else if (kind === 'kabouter') this.gnome();
-    else this.mole();
+    const { snail, gnome, heap, mole } = parts();
+    if (kind === 'slak') {
+      this.trail(x, z, yaw);
+      add(this.inner, ...snail);
+    } else if (kind === 'kabouter') add(this.inner, ...gnome);
+    else {
+      add(this.inner, ...heap);
+      add(this.inner, ...mole);
+    }
     this.place(x, z, yaw);
   }
 
@@ -164,8 +224,7 @@ export class ThingView {
     this.slime?.dispose();
   }
 
-  private snail(x: number, z: number, yaw: number): void {
-    const p = parts();
+  private trail(x: number, z: number, yaw: number): void {
     // Het spoor ligt op de grond, dus het volgt elk bultje.
     const shape = (this.slime = new THREE.PlaneGeometry(TRAIL.halfW * 2, TRAIL.halfL * 2, 6, 16).rotateX(-Math.PI / 2));
     const { position } = shape.attributes as { position: THREE.BufferAttribute };
@@ -178,85 +237,40 @@ export class ThingView {
       position.setXYZ(i, across, this.map.terrain(atX, atZ) - floor + 0.014, long);
     }
     shape.computeVertexNormals();
-    const trail = add(this.inner, shape, p.slime);
-    trail.castShadow = false;
-    add(this.inner, ball(0.06, 0.8, 0.55, 2.1), p.snail, [0.05, 0.035, -TRAIL.halfL + 0.15]);
-    add(this.inner, ball(0.075, 0.75, 1, 1), p.snailShell, [0.05, 0.1, -TRAIL.halfL + 0.18]);
-    for (const side of [-1, 1]) add(this.inner, new THREE.CylinderGeometry(0.006, 0.008, 0.07, 6), p.snail, [0.05 + side * 0.022, 0.085, -TRAIL.halfL + 0.04]);
-  }
-
-  private gnome(): void {
-    const p = parts();
-    const { inner } = this;
-    for (const side of [-1, 1]) add(inner, ball(0.045, 0.9, 0.7, 1.4), p.boot, [side * 0.045, 0.03, 0.015]);
-    add(inner, drum(0.065, 0.1, 0.17, 18), p.blue, [0, 0.135, 0]);
-    add(inner, drum(0.098, 0.1, 0.025, 18), p.boot, [0, 0.11, 0]);
-    // De armen over elkaar.
-    for (const side of [-1, 1]) add(inner, new THREE.CapsuleGeometry(0.024, 0.1, 4, 10).rotateZ(Math.PI / 2 + side * 0.3), p.blue, [side * 0.02, 0.165 + side * 0.008, 0.085]);
-    add(inner, ball(0.066), p.skin, [0, 0.265, 0]);
-    add(inner, ball(0.06, 1, 1.15, 0.6), p.white, [0, 0.225, 0.045]);
-    add(inner, ball(0.017), p.skin, [0, 0.268, 0.07]);
-    // Boze wenkbrauwen.
-    for (const side of [-1, 1]) {
-      add(inner, ball(0.0085), p.dark, [side * 0.026, 0.283, 0.06]);
-      add(inner, slab(0.036, 0.011, 0.012, 'flat', 0.003).rotateZ(side * 0.45), p.white, [side * 0.028, 0.299, 0.062]);
-    }
-    add(inner, new THREE.ConeGeometry(0.075, 0.2, 18), p.red, [0, 0.4, -0.004]);
-  }
-
-  private mole(): void {
-    const p = parts();
-    const { inner } = this;
-    add(inner, ball(0.27, 1, 0.5, 1.15), p.earth, [0, 0, 0]);
-    for (let i = 0; i < 9; i++) add(inner, ball(0.035 + (i % 3) * 0.012, 1, 0.8, 1), p.earth, [Math.sin(i * 2.4) * 0.24, 0.045 + (i % 2) * 0.03, 0.05 + Math.cos(i * 1.9) * 0.24]);
-    const mole = new THREE.Group();
-    add(mole, ball(0.1, 0.9, 1.25, 0.9), p.fur, [0, 0.05, 0]);
-    // De neus wijst de rijrichting in, en steekt altijd een stukje uit de bult.
-    add(mole, new THREE.ConeGeometry(0.035, 0.09, 12).rotateX(-Math.PI / 2), p.pink, [0, 0.11, -0.11]);
-    for (const side of [-1, 1]) add(mole, ball(0.045, 1, 0.45, 1.2), p.pink, [side * 0.1, 0.1, -0.05]);
-    inner.add(mole);
+    add(this.inner, shape, parts().slime).castShadow = false;
   }
 }
 
 /** Een omgekeerde bloempot over het dier, met ogen die door een spleet kijken. */
 export function potOver(): THREE.Group {
-  const p = parts();
   const root = new THREE.Group();
-  add(root, drum(0.15, 0.2, 0.34, 26), p.clay, [0, 0.47, 0.06]);
-  add(root, drum(0.222, 0.222, 0.07, 26), p.clay, [0, 0.33, 0.06]);
-  add(root, slab(0.2, 0.055, 0.02, 'flat', 0.008), p.dark, [0, 0.49, -0.118]);
-  for (const side of [-1, 1]) {
-    add(root, ball(0.021, 1, 1, 0.5), p.white, [side * 0.042, 0.49, -0.129]);
-    add(root, ball(0.01, 1, 1, 0.6), p.dark, [side * 0.042, 0.488, -0.139]);
-  }
+  add(root, ...parts().pot);
   root.visible = false;
   return root;
 }
 
 /** Een laken van de waslijn, bol in de wind tussen twee bezemstelen. */
 export function sheetSail(): { root: THREE.Group; wave(time: number): void } {
-  const p = parts();
+  const { wood, poles } = parts();
   const root = new THREE.Group();
-  const [wide, high] = [0.68, 0.42];
-  for (const side of [-1, 1]) add(root, drum(0.011, 0.013, high + 0.32, 8), p.wood, [side * wide * 0.5, 0.42, -0.3]);
-  const cloths = [-2, -1, 0, 1, 2].map((i) => {
-    const shape = new THREE.PlaneGeometry(wide / 5, high, 3, 6).translate((i * wide) / 5, 0, 0);
-    return { shape, start: (shape.attributes.position as THREE.BufferAttribute).clone(), mesh: add(root, shape, i % 2 ? p.stripe : p.sheet, [0, 0.55, -0.3]) };
-  });
+  const { wide, high } = SHEET;
+  add(root, poles, wood);
+  const [plainly, striped] = [plain('#eef0ee', 0.9, 0, { side: THREE.DoubleSide }), plain(PALETTE.steel, 0.9, 0, { side: THREE.DoubleSide })];
+  const [shape, material] = whole(...[-2, -1, 0, 1, 2].map((i): Piece => [new THREE.PlaneGeometry(wide / 5, high, 3, 6).translate((i * wide) / 5, 0, 0), i % 2 ? striped : plainly]));
+  const { position } = shape.attributes as { position: THREE.BufferAttribute };
+  const start = position.clone();
+  add(root, shape, material, [0, 0.55, -0.3]);
   root.visible = false;
   return {
     root,
     wave: (time) => {
-      for (const { shape, start } of cloths) {
-        const { position } = shape.attributes as { position: THREE.BufferAttribute };
-        for (let i = 0; i < position.count; i++) {
-          const [x, y] = [start.getX(i), start.getY(i)];
-          const full = (1 - (x / (wide / 2)) ** 2) * (1 - (y / (high / 2)) ** 2 * 0.7);
-          position.setZ(i, -full * 0.17 - Math.sin(time * 17 + x * 9 + y * 5) * 0.014 * (0.4 + full));
-        }
-        position.needsUpdate = true;
-        shape.computeVertexNormals();
+      for (let i = 0; i < position.count; i++) {
+        const [x, y] = [start.getX(i), start.getY(i)];
+        const full = (1 - (x / (wide / 2)) ** 2) * (1 - (y / (high / 2)) ** 2 * 0.7);
+        position.setZ(i, -full * 0.17 - Math.sin(time * 17 + x * 9 + y * 5) * 0.014 * (0.4 + full));
       }
+      position.needsUpdate = true;
+      shape.computeVertexNormals();
     },
   };
 }

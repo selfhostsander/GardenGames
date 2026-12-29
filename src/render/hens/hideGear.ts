@@ -188,14 +188,14 @@ export function wearBox(rig: HenRig): Hideout {
   const look = mergeGeometries([paint(ball, '#f6f1e4'), paint(cap(0.78, 1.012), '#d98a2b'), paint(cap(0.47, 1.024), '#120c08'), paint(glint, '#ffffff')]);
   const shiny = plain('#ffffff', 0.16, 0, { vertexColors: true, patches: 0, alive: 'lijf' });
   const skin = plain(SKIN, 0.7, 0, { side: THREE.DoubleSide, alive: 'lijf' });
-  // Een half schaaltje dat over het oog klapt.
-  const shell = new THREE.SphereGeometry(RADIUS * 1.09, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2);
-  const pairs = [-1, 1].map((side) => {
+  // Een half schaaltje over elk oog. Ze klappen samen dicht, dus dat is één vorm.
+  const shells = mergeGeometries([-1, 1].map((side) => new THREE.SphereGeometry(RADIUS * 1.09, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(side * APART, 0, 0)));
+  const [lids, unders] = [mesh(eyes, shells, skin, false), mesh(eyes, shells, skin, false)];
+  const globes = [-1, 1].map((side) => {
     const eye = new THREE.Group();
     eye.position.x = side * APART;
-    const [globe, lid, under] = [mesh(eye, look, shiny, false), mesh(eye, shell, skin, false), mesh(eye, shell, skin, false)];
     eyes.add(eye);
-    return { globe, lid, under };
+    return mesh(eye, look, shiny, false);
   });
   root.add(eyes);
 
@@ -206,12 +206,10 @@ export function wearBox(rig: HenRig): Hideout {
     peep: (hidden, left, up, shut) => {
       eyes.position.set(left * 0.014, SLIT.y - 0.002 - hidden * 0.062, EYE_Z);
       eyes.visible = hidden < 0.97;
-      for (const { globe, lid, under } of pairs) {
-        globe.rotation.set(up, left, 0, 'YXZ');
-        // Het bovenste lid doet het meeste werk, het onderste komt er een stukje bij.
-        lid.rotation.x = lerp(0.62, -0.95, shut);
-        under.rotation.x = Math.PI + lerp(-0.7, 0.42, shut);
-      }
+      for (const globe of globes) globe.rotation.set(up, left, 0, 'YXZ');
+      // Het bovenste lid doet het meeste werk, het onderste komt er een stukje bij.
+      lids.rotation.x = lerp(0.62, -0.95, shut);
+      unders.rotation.x = Math.PI + lerp(-0.7, 0.42, shut);
     },
   };
 }

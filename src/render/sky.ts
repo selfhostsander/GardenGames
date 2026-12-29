@@ -351,17 +351,20 @@ export const drawsFloats = (renderer: THREE.WebGLRenderer): boolean =>
   renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
 
 /** Staat er alleen als er geen licht uit een hemelplaatje kan komen. */
-export const SKY_LAMP = 'hemellamp';
+const SKY_LAMP = 'hemellamp';
 
-/** Zet het licht van de hemel in `scene`. Roep dit opnieuw aan als de videokaart alles kwijt is. */
-export function lightFromSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, clouds?: THREE.Texture): void {
+/** Zet het licht van de hemel in `scene`. Roep dit opnieuw aan als de videokaart alles kwijt is. Geeft de lamp terug, als die nodig is. */
+export function lightFromSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, clouds?: THREE.Texture): THREE.HemisphereLight | null {
   if (drawsFloats(renderer)) {
     scene.environment?.dispose();
     scene.environment = skyEnvironment(renderer, clouds);
-  } else if (!scene.getObjectByName(SKY_LAMP)) {
-    // Ongeveer even licht als de echte hemel, anders is het in de schaduw pikzwart.
-    const lamp = new THREE.HemisphereLight('#a9cbf0', '#8f8f68', 1.85 * scene.environmentIntensity);
-    lamp.name = SKY_LAMP;
-    scene.add(lamp);
+    return null;
   }
+  const known = scene.getObjectByName(SKY_LAMP) as THREE.HemisphereLight | undefined;
+  if (known) return known;
+  // Ongeveer even licht als de echte hemel, anders is het in de schaduw pikzwart.
+  const lamp = new THREE.HemisphereLight('#a9cbf0', '#8f8f68', 1.85 * scene.environmentIntensity);
+  lamp.name = SKY_LAMP;
+  scene.add(lamp);
+  return lamp;
 }

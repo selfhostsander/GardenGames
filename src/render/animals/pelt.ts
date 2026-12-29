@@ -219,14 +219,10 @@ export function dress(layers: readonly Layer[], skeleton: THREE.Skeleton): THREE
     const { center, radius } = shape.boundingSphere!;
     mesh.boundingSphere = new THREE.Sphere(center.clone(), radius * ROOM);
     mesh.boundingBox = shape.boundingBox!.clone();
-    mesh.castShadow = mesh.receiveShadow = true;
+    // De huid onder een vacht geeft al schaduw. De laagjes van de vacht slaan we daar over.
+    mesh.castShadow = !(shape instanceof THREE.InstancedBufferGeometry);
+    mesh.receiveShadow = true;
     mesh.renderOrder = ABOVE_SHADOW;
-    if (shape instanceof THREE.InstancedBufferGeometry) {
-      // De huid eronder geeft al schaduw. De laagjes van de vacht slaan we daar over.
-      const { instanceCount } = shape;
-      mesh.onBeforeShadow = () => { shape.instanceCount = 0; };
-      mesh.onAfterShadow = () => { shape.instanceCount = instanceCount; };
-    }
     whole.add(mesh);
   }
   return whole;
