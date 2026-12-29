@@ -80,6 +80,8 @@ export class GameHen {
   /** Zoveel seconden houdt ze nog in voor een andere kip, en zo lang heeft ze daar nog geduld voor. */
   private holds = 0;
   private calmness = 0;
+  /** Zoveel seconden wachtte ze al bij haar open deurtje. */
+  private lingers = 0;
   /** Zoveel ruimte neemt ze in, van haar midden naar opzij. De auto is breder, en die zoekt zelf zijn weg. */
   readonly girth: number;
   private seenReady = 0;
@@ -342,7 +344,8 @@ export class GameHen {
     const pace = Math.max(0.7, me.speed);
     const [dx, dz] = [you.x - me.x, you.z - me.z];
     const [vx, vz] = [ux - fx * pace, uz - fz * pace];
-    const room = this.girth + other.girth + 0.08;
+    // Een auto draait en steekt achteruit in: daar blijft ze wat verder vandaan.
+    const room = this.girth + other.girth + (other.id === 'race' ? 0.24 : 0.08);
     // De ander even voor laten gaan. Staat die stil, dan helpt wachten niet.
     const wait = () => {
       if (you.speed > 0.1 && this.calmness > 0) this.holds = 0.25;
@@ -351,7 +354,8 @@ export class GameHen {
     if (closing <= 0) return;
     const soon = Math.min(1.3, closing / (vx * vx + vz * vz));
     const [nearX, nearZ] = [dx + vx * soon, dz + vz * soon];
-    if (Math.hypot(nearX, nearZ) > room || pace * soon > far + room) return;
+    // Voorbij haar volgende punt loopt ze een andere kant op. Op de drempel kijkt ze wel verder: daarna kan ze niet meer terug.
+    if (Math.hypot(nearX, nearZ) > room || (!this.inLane && pace * soon > far + room)) return;
     const [rx, rz] = [-fz, fx];
     // Op de drempel van haar kooi kan ze nergens heen, en vlak bij elkaar is een boogje te laat.
     if (this.inLane || (Math.hypot(dx, dz) < room * 1.15 && you.speed > 0.1)) return wait();
@@ -374,6 +378,7 @@ export class GameHen {
   }
 
   protected become(where: Where): void {
+    this.lingers = 0;
     this.where = where;
     this.clock = 0;
   }
@@ -410,7 +415,10 @@ export class GameHen {
       }
     } else if (chosen && (this.where === 'kooi' || this.where === 'terug')) {
       // Viel het deurtje net dicht, dan zegt `open` pas bij het volgende beeld of ze eronderdoor kan.
-      const isOpen = door.wants && door.open > 0.7;
+      // En loopt er net iemand langs haar drempel, dan laat ze die even voor: midden in haar sprong kan ze niet meer stoppen.
+      const isBusy = this.lingers < 1.5 && w.others.some((other) => gapTo(other, this.outside) < 1);
+      this.lingers = door.wants && door.open > 0.7 && isBusy ? this.lingers + w.dt : this.lingers;
+      const isOpen = door.wants && door.open > 0.7 && !isBusy;
       door.wants = true;
       if (this.where === 'terug' && !this.inLane) this.path = route(walker, this.spot, w.map);
       else if (isOpen) this.path = [{ ...this.outside }, ...route(this.outside, this.spot, w.map)];
