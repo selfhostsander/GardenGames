@@ -75,6 +75,9 @@ const RESTART_TIME = 0.6;
 
 /** Hierna zie je de tuin altijd, ook als er nog iets ontbreekt. */
 const LONGEST_VEIL = 5;
+const LOOK = new THREE.Matrix4();
+/** Bij het podium hoor je de kippen niet. */
+const QUIET: CoopEars = { play: () => {}, motor: () => {} };
 /** Is alles wat in beeld is klaar, dan wacht de sluier nog zoveel seconden op de rest. Wat dan nog niet af is, volgt stukje bij beetje. */
 const PATIENCE = 1.5;
 /** Zoveel nieuwe materialen komen er achter de sluier per beeld bij. */
@@ -153,6 +156,11 @@ export class SceneView {
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** De kippen uit de kooien. */
   readonly coop: Coop;
+  /** Wat de kippen het laatst hoorden van het spel, en of ze dit beeld al bewogen hebben. */
+  private coopState: CoopState | null = null;
+  private isCoopMoved = false;
+  private readonly frustum = new THREE.Frustum();
+  private readonly ball = new THREE.Sphere();
   private readonly spray: SandSpray;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
@@ -227,12 +235,12 @@ export class SceneView {
     this.resize();
   }
 
-  /** Wisselt van tuin. De grote tuin en de rest van het huis worden pas gebouwd als ze voor het eerst nodig zijn. */
   /** Is dit de tuin die je nu ziet? */
   isIn(map: GameMap): boolean {
     return map.id === this.map.id;
   }
 
+  /** Wisselt van tuin. De grote tuin en de rest van het huis worden pas gebouwd als ze voor het eerst nodig zijn. */
   setMap(map: GameMap): void {
     if (map === this.map) return;
     const isSame = this.isIn(map);
@@ -341,11 +349,16 @@ export class SceneView {
 
   /** De kooien en hun kippen. Elk beeld aanroepen, ook tijdens een ronde: dan ruimen ze zichzelf op. */
   updateCoop(state: CoopState, ears: CoopEars, dt: number): void {
-    const { camera, map, garden } = this;
+    const { camera, map, garden, frustum, ball } = this;
+    this.coopState = state;
+    this.isCoopMoved = true;
     camera.updateMatrixWorld();
-    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const point = new THREE.Vector3();
-    this.coop.update(state, { map, dt, calm: this.calm.matches, camera: camera.position, sees: (x, y, z, around = 0) => frustum.intersectsSphere(new THREE.Sphere(point.set(x, y, z), around)) }, ears);
+    frustum.setFromProjectionMatrix(LOOK.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.coop.update(state, { map, dt, calm: this.calm.matches, camera: camera.position, sees: (x, y, z, around = 0) => {
+      ball.center.set(x, y, z);
+      ball.radius = around;
+      return frustum.intersectsSphere(ball);
+    } }, ears);
     if (!garden.root.visible) return;
     for (const [id, cage] of Object.entries(garden.cages) as [keyof typeof garden.cages, (typeof garden.cages)['tag']][]) {
       const { x, z } = layout.cages[id];
@@ -715,6 +728,9 @@ export class SceneView {
     const now = performance.now();
     if (dt > 0) this.sharpness.watch((now - this.drawnAt) / 1000);
     this.drawnAt = now;
+    // Tijdens het podium stuurt het spel de kippen niet aan. In de tuin van het huis zie je ze dan nog wel.
+    if (!this.isCoopMoved && this.coopState && this.garden.root.visible) this.updateCoop({ ...this.coopState, count: null, guests: [] }, QUIET, dt);
+    this.isCoopMoved = false;
     // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
     bakeSome(this.veil > 0 ? 14 : 2, this.veil > 0);
     shapeAnimals(this.veil > 0 ? 10 : 2);
@@ -729,7 +745,7 @@ export class SceneView {
       const fresh = this.isPostReady ? this.takeReady(this.unseen, NEW_PER_FRAME) : [];
       for (const { material } of fresh) material.visible = true;
       this.translateSome();
-      isReady = this.isPostReady && (this.coop.isComplete || !this.garden.root.visible) && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
+      isReady = this.isPostReady && (this.coop.isComplete || !this.coopState || !this.garden.root.visible) && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
       if (isReady) {
         extra = this.takeReady(this.later, NEW_PER_FRAME);
         this.patience -= dt;

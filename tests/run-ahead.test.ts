@@ -4,9 +4,10 @@ import { mapOf, roundMaps } from '../src/maps/rounds';
 import type { GameMap, RoundMap } from '../src/maps/types';
 import { gapTo } from '../src/render/hens/mover';
 import { FreeForAllRound } from '../src/sim/freeForAll';
+import { HideRound } from '../src/sim/hide';
 import { ImpostorRound } from '../src/sim/impostor';
 import { LightRound } from '../src/sim/light';
-import type { GameMode, RoundGame } from '../src/sim/modes';
+import { CHOICES, type GameMode, type RoundGame } from '../src/sim/modes';
 import { ParkourRound } from '../src/sim/parkour';
 import { PetrykRound } from '../src/sim/petryk';
 import { STEP } from '../src/sim/pigeon';
@@ -94,6 +95,39 @@ describe.each(modes)('het begin van %s', (mode) => {
       test.run(6, () => expect(test.isSeen, `${skip} + ${test.time.toFixed(2)}`).toBe(false));
     }
   });
+});
+
+it('kan iedere kip vooruit rennen, ook die van een ander spel of Toernooi', () => {
+  for (const choice of CHOICES) {
+    for (const mode of ['impostor', 'parkour'] as const) {
+      const test = new RoundTest(mode, choice);
+      let seen = 0;
+      test.run(16, () => {
+        if (!test.isSeen) return;
+        seen++;
+        expect(test.hit, `${choice} bij ${mode}`).toBeUndefined();
+      });
+      expect(seen / 60, `${choice} bij ${mode}`).toBeGreaterThan(3);
+      expect(test.isSeen).toBe(false);
+    }
+  }
+});
+
+it('laat bij Verstoppertje iedereen in zijn kooi, en daarna weer één los', () => {
+  const test = new CoopTest('hide').run(2);
+  expect(test.chosen.where).toBe('start');
+  const round = new HideRound(roundMaps.hide, players, null, seededRandom(5)).info(1);
+  test.coop.arrive();
+  test.map = roundMaps.hide;
+  test.state = { ...test.state, round };
+  test.run(5, () => {
+    expect([...test.coop.hens.values()].every(({ where }) => where === 'kooi')).toBe(true);
+    expect(Object.values(test.doors).some(({ wants }) => wants)).toBe(false);
+  });
+  expect(test.coop.visible).toHaveLength(9);
+  test.state = { ...test.state, round: null };
+  test.step();
+  expect(test.chosen.where).toBe('start');
 });
 
 it('gaat in een schuur als eerste de deur door', () => {
