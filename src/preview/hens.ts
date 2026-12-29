@@ -4,11 +4,25 @@ import * as THREE from 'three';
 import type { HenSound } from '../audio/henSounds';
 import { garden, layout } from '../maps/garden';
 import { beforeCage } from '../maps/layout';
+import { mapOf, roundMaps } from '../maps/rounds';
+import { toPose } from '../net/room';
 import { bakeAll } from '../render/baker';
 import type { CoopEars } from '../render/hens/coop';
 import type { HenGuest } from '../render/hens/world';
 import { SceneView } from '../render/scene';
-import { CHOICES, type GameChoice } from '../sim/modes';
+import { FreeForAllRound } from '../sim/freeForAll';
+import { HideRound } from '../sim/hide';
+import { ImpostorRound } from '../sim/impostor';
+import { LightRound } from '../sim/light';
+import { CHOICES, isGameMode, type GameChoice, type GameMode, type RoundGame, type RoundInfo } from '../sim/modes';
+import { ParkourRound } from '../sim/parkour';
+import { PetrykRound } from '../sim/petryk';
+import { STEP } from '../sim/pigeon';
+import { RaceRound } from '../sim/race';
+import { TagRound } from '../sim/tag';
+import { allHens } from '../render/animals/chicken';
+import { Gradual, type Steps } from '../render/animals/steps';
+import { seededRandom } from '../render/textures';
 
 type Place = readonly [number, number, number];
 
@@ -23,6 +37,8 @@ interface Play {
   view?: number;
   /** De camera kijkt met de kip mee, van zoveel meter opzij en omhoog. */
   follows?: Place;
+  /** Vanaf tijd nul begint er een echte ronde, met de AI-dieren erbij. De camera staat achter speler 1. */
+  round?: boolean;
 }
 
 const { henSpot, bowls } = layout;
@@ -54,6 +70,10 @@ const PLAYS: Record<string, Play> = {
   schrik: { choice: (_, hen) => hen, ...atSpot, guests: (t, { x, z }) => [{ x: x - 0.1, z: z + 0.42, yaw: 0, pecks: t > 0.4 ? 1 : 0 }] },
   klaar: { choice: (_, hen) => hen, ...atSpot, guests: (t) => [{ x: bowls.start.x - 0.6, z: bowls.start.z + 0.5, yaw: 0, ready: t > 0.3 }, { x: -0.6, z: 1.9, yaw: 0 }] },
   tellen: { choice: (_, hen) => hen, ...atSpot, count: (t) => (t < 0 ? null : Math.max(0, 5 - Math.floor(t))) },
+  /** De laatste tellen: ze rent weg richting de schuur. Er begint niets, dus na een tijdje komt ze terug. */
+  weg: { choice: (_, hen) => hen, count: (t) => (t < 2 ? 3 - Math.max(0, Math.floor(t)) : t < 3 ? 1 : null), from: () => [0.1, 1.5, 4.4], to: () => [1.6, 0, -1], view: 58 },
+  /** Het begin van een ronde in de tuin van haar spel. Met `--vraag "spel=tag"` in die van een ander. */
+  ronde: { choice: (_, hen) => hen, ...rug, round: true },
   /** Elke 0,7 seconde een ander spel. */
   wissel: { choice: (t, hen, other) => (Math.floor(t / 0.7) % 2 ? other : hen), ...rug },
   rij: { choice: (_, hen) => hen, ...rug },
@@ -72,25 +92,64 @@ const ears: CoopEars = {
   motor: () => {},
 };
 
+/** Een ronde zoals de host hem speelt, met drie spelers die stil blijven staan. */
+function startRound(mode: GameMode): RoundGame {
+  const random = seededRandom(7);
+  const players = [{ id: 1, animal: 'pigeon' as const }, { id: 2, animal: 'chicken-white' as const }, { id: 3, animal: 'rabbit-brown' as const }];
+  switch (mode) {
+    case 'impostor': return new ImpostorRound(roundMaps.impostor, [1, 2, 3], random);
+    case 'petryk': return new PetrykRound(roundMaps.petryk, players, random);
+    case 'ffa': return new FreeForAllRound(roundMaps.ffa, players, random);
+    case 'tag': return new TagRound(roundMaps.tag, players, random);
+    case 'light': return new LightRound(roundMaps.light, players, random);
+    case 'race': return new RaceRound(roundMaps.race, players, random);
+    case 'parkour': return new ParkourRound(roundMaps.parkour, players, random);
+    case 'hide': return new HideRound(roundMaps.hide, players, null, random);
+  }
+}
+
+/** De ronde die nu loopt, en tot welk moment hij uitgerekend is. */
+let playing: { game: RoundGame; until: number } | null = null;
+
+function playRound(kip: GameChoice, dt: number): { info: RoundInfo; poses: ReturnType<typeof toPose>[] } | null {
+  if (time < 0) return null;
+  const wanted = query.get('spel') ?? kip;
+  playing ??= { game: startRound(isGameMode(wanted) ? wanted : 'impostor'), until: 0 };
+  const { game } = playing;
+  while (playing.until < time) {
+    game.tick();
+    playing.until += STEP;
+  }
+  const info = game.info(1);
+  view.setMap(mapOf(info));
+  view.setShedDoor(info.phase === 'leaving');
+  const poses = game.bodies.map((body) => ({ ...toPose(body.id, body.state, body), kind: body.kind }));
+  if (dt > 0) view.updateAnimals(poses, dt);
+  return { info, poses };
+}
+
 interface Order { kip: GameChoice; stuk: string; ander?: GameChoice }
 
-function stateOf({ kip, stuk, ander }: Order) {
+function stateOf({ kip, stuk, ander }: Order, dt: number) {
   const play = PLAYS[stuk];
   if (!play) throw new Error(`Er is geen stuk "${stuk}". Kies uit: ${Object.keys(PLAYS).join(', ')}`);
   if (!CHOICES.includes(kip)) throw new Error(`Er is geen kip "${kip}". Kies uit: ${CHOICES.join(', ')}`);
   const hen = view.coop.hens.get(kip);
-  const guests = (play.guests?.(time, hen?.walker ?? henSpot) ?? []).map((guest, id): HenGuest => ({ id, x: 0, y: 0, z: 3, yaw: 0, pecks: 0, ready: false, ...guest }));
-  return { play, hen, state: { choice: play.choice(time, kip, ander ?? (kip === 'tag' ? 'ffa' : 'tag')), ready: guests.filter(({ ready }) => ready).length, count: play.count?.(time) ?? null, round: null, guests } };
+  const round = play.round ? playRound(kip, dt) : null;
+  const guests = round ? round.poses.map((pose): HenGuest => ({ ...pose, ready: false })) : (play.guests?.(time, hen?.walker ?? henSpot) ?? []).map((guest, id): HenGuest => ({ id, x: 0, y: 0, z: 3, yaw: 0, pecks: 0, ready: false, ...guest }));
+  return { play, hen, round, state: { choice: play.choice(time, kip, ander ?? (kip === 'tag' ? 'ffa' : 'tag')), ready: guests.filter(({ ready }) => ready).length, count: play.count?.(time) ?? null, round: round?.info ?? null, guests } };
 }
 
 /** Eén stap verder. Alleen met `draws` komt er een beeld. */
 function step(order: Order, dt: number, draws: boolean): void {
   time += dt;
-  const { play, hen, state } = stateOf(order);
-  view.updateAnimals(state.guests.map(({ ready: _, ...guest }) => ({ ...guest, speed: order.stuk === 'langs' ? 0.5 : 0 })), dt);
+  const { play, hen, round, state } = stateOf(order, dt);
+  if (!round) view.updateAnimals(state.guests.map(({ ready: _, ...guest }) => ({ ...guest, speed: order.stuk === 'langs' ? 0.5 : 0 })), dt);
   const at = hen?.walker ?? henSpot;
   const [from, to] = [parse(query.get('van')), parse(query.get('naar'))];
-  if (from ?? !play.follows) {
+  const self = round?.poses.find(({ id }) => id === round.info.bodyId);
+  if (self && !from) view.updateCamera(self.x, self.y, self.z, self.yaw, 0.24, 1, dt);
+  else if (from ?? !play.follows) {
     camera.position.set(...(from ?? play.from(order.kip)));
     camera.lookAt(...(to ?? play.to(order.kip)));
   } else {
@@ -98,7 +157,7 @@ function step(order: Order, dt: number, draws: boolean): void {
     camera.position.set(at.x + x, y, at.z + z);
     camera.lookAt(at.x, 0.22, at.z);
   }
-  camera.fov = Number(query.get('hoek') ?? play.view ?? 45);
+  camera.fov = Number(query.get('hoek') ?? (self && !from ? 62 : play.view) ?? 45);
   camera.updateProjectionMatrix();
   view.updateCoop(state, ears, dt);
   view.render(draws ? dt : 0, true);
@@ -115,13 +174,20 @@ const api = {
     await document.fonts.ready;
     // Alle kippen zijn er, en iedereen staat al even op zijn plek.
     time = -9;
-    while (view.coop.hens.size < CHOICES.length) step(order, DT, false);
+    playing = null;
+    view.setMap(garden);
+    view.updateAnimals([], 0);
+    while (!view.coop.isComplete) {
+      step(order, DT, false);
+      time = Math.min(time, -5);
+      await new Promise((done) => setTimeout(done));
+    }
     bakeAll();
     const simulate = (until: number) => {
       while (time < until - 1e-6) {
         // Zonder beeld gaat dit veel sneller.
         time += DT;
-        view.updateCoop(stateOf(order).state, ears, DT);
+        view.updateCoop(stateOf(order, DT).state, ears, DT);
       }
     };
     simulate(begin);
@@ -151,6 +217,62 @@ const api = {
     document.body.append(sheet);
     return { sounds: heard, track };
   },
+  /** Wat de kippen kosten, gezien vanaf het kleed: rekentijd, tekenen met en zonder kippen, en het maken van hun veren. */
+  async meten({ kip }: Order): Promise<string[]> {
+    const order = { kip, stuk: 'rij' };
+    time = -9;
+    view.setMap(garden);
+    while (!view.coop.isComplete) {
+      step(order, DT, false);
+      await new Promise((done) => setTimeout(done));
+    }
+    bakeAll();
+    for (let i = 0; i < 30; i++) step(order, DT, true);
+    const middle = (all: number[]) => all.sort((a, b) => a - b)[all.length >> 1]!;
+    const renderer = view['renderer'] as THREE.WebGLRenderer;
+    const gl = renderer.getContext();
+    const timed = (job: () => void) => {
+      const from = performance.now();
+      job();
+      return performance.now() - from;
+    };
+    const { state } = stateOf(order, DT);
+    const move = (choice: GameChoice) => {
+      const all = Array.from({ length: 600 }, () => timed(() => view.updateCoop({ ...state, choice }, ears, DT)));
+      const total = all.reduce((sum, ms) => sum + ms, 0) / all.length;
+      return `gemiddeld ${total.toFixed(3)} ms, het traagste beeld ${Math.max(...all).toFixed(2)} ms`;
+    };
+    const lines = [`bewegen, alles in rust: ${move(kip)}`, `bewegen, net gewisseld: ${move(CHOICES.find((id) => id !== kip)!)}`, `en weer terug: ${move(kip)}`];
+    renderer.info.autoReset = false;
+    const draw = (name: string, shows: boolean) => {
+      const times: number[] = [];
+      const counts = { calls: 0, triangles: 0 };
+      for (let i = 0; i < 60; i++) {
+        view.updateCoop(state, ears, DT);
+        view.coop.root.visible = shows;
+        renderer.info.reset();
+        times.push(timed(() => {
+          view.render(DT, true);
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        }));
+        counts.calls += renderer.info.render.calls / 60;
+        counts.triangles += renderer.info.render.triangles / 60;
+      }
+      lines.push(`${name}: ${Math.round(counts.calls)} tekenopdrachten, ${Math.round(counts.triangles / 1000)} duizend driehoeken, ${middle(times).toFixed(1)} ms per beeld (met de schaduw erbij)`);
+    };
+    draw('zonder kippen', false);
+    draw('met kippen', true);
+    renderer.info.autoReset = true;
+    allHens.forEach((shapes, i) => {
+      const again = new Gradual(shapes['make'] as () => Steps<unknown>);
+      let longest = 0;
+      const total = timed(() => {
+        for (let isDone = false; !isDone;) longest = Math.max(longest, timed(() => { isDone = again.advance(); }));
+      });
+      lines.push(`veren maken, groep ${i + 1}: ${total.toFixed(0)} ms, langste stap ${longest.toFixed(1)} ms`);
+    });
+    return lines;
+  },
 };
 Object.assign(window, { kippen: api });
 
@@ -162,7 +284,11 @@ if (order) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     step(order, dt, true);
-    if (time > Number(query.get('duur') ?? 14)) time = -2;
+    if (time > Number(query.get('duur') ?? 14)) {
+      time = -2;
+      playing = null;
+      view.setMap(garden);
+    }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

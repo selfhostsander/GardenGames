@@ -22,6 +22,7 @@ import { NestBox } from '../src/render/raceItems';
 import { Lawn } from '../src/render/lawn';
 import { fakeCanvas } from './fakeCanvas';
 import { findGaps } from './gaps';
+import { walkTo } from './walk';
 
 describe('alles is solide', () => {
   let root: THREE.Object3D;
@@ -166,7 +167,7 @@ describe('alles is solide', () => {
   it('het vangnet merkt elk voorwerp op waarvan de botsvorm ontbreekt', () => {
     const bare = { ...garden, colliders: garden.colliders.filter((c) => c.height >= layout.house.eaves) };
     const missing = findGaps(root, bare).join('\n');
-    for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'zandbak', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank']) {
+    for (const name of ['hangmat', 'plant', 'rieten stoel', 'statafel', 'lantaarn', 'bloempot', 'bankje', 'zandbak', 'voerbak', 'bordje', 'bord met de kamercode', 'rek aan de muur', 'pan', 'fruitschaal', 'plank met kopjes', 'vensterbank', 'kippenhok']) {
       expect(missing, name).toContain(name);
     }
   });
@@ -337,15 +338,11 @@ describe('overal', () => {
     }
   });
 
-  it('loop je vanaf het kleed naar alle voerbakken en het bord', () => {
-    for (const item of garden.interactables) {
-      let state = spawnPigeon(garden, 0);
-      let reached = false;
-      for (let i = 0; i < 240 && !reached; i++) {
-        state = stepPigeon(state, go(item.x - state.x, item.z - state.z), garden);
-        reached = nearestInteractable(garden, state.x, state.z)?.id === item.id;
-      }
-      expect(reached, item.id).toBe(true);
+  it('loop je vanaf elke plek op het kleed naar alle kooien, voerbakken en het bord', () => {
+    for (let player = 0; player < 8; player++) for (const item of garden.interactables) {
+      const walked = walkTo(garden, spawnPigeon(garden, player), item, (state) => nearestInteractable(garden, state.x, state.z)?.id === item.id);
+      expect(walked, `${item.id} vanaf plek ${player}`).not.toBeNull();
+      const { state } = walked!;
       expect(state.y).toBeLessThanOrEqual(groundHeight(state.x, state.z, state.y, garden) + 1e-9);
     }
   });

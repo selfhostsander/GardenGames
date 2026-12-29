@@ -58,7 +58,7 @@ export const layout = {
     // Pal naast de zandbak en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
     start: { x: 1.65, z: 0.78, turn: -0.37, size: 1.2, reach: 1 },
     // Achter de zandbak tegen de muur van het huis, tussen de lantaarn en de bloempot.
-    animal: { x: 5.3, z: -0.3, turn: -0.95, reach: 0.65 },
+    animal: { x: 5.02, z: -0.68, turn: -0.95, reach: 0.65 },
   },
   /** Voor de kippen. De open kant wijst naar het kleed; Start staat er pal naast. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },

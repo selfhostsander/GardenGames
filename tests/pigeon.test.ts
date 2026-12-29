@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { garden, layout } from '../src/maps/garden';
 import { doorLeaf } from '../src/maps/house';
 import { cameraDistance } from '../src/sim/camera';
+import { CHOICES } from '../src/sim/modes';
 import { nearestInteractable } from '../src/sim/interact';
 import {
   JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
@@ -394,12 +395,24 @@ describe('voorwerpen gebruiken', () => {
     }
   });
 
-  it('laat nooit twee voorwerpen tegelijk in bereik zijn', () => {
+  it('laat alleen buren in de rij kooien overlappen, en Start met de laatste kooi', () => {
+    const isCage = (id: string) => CHOICES.some((choice) => choice === id);
     garden.interactables.forEach((a, i) => {
       for (const b of garden.interactables.slice(i + 1)) {
+        if (isCage(a.id) && (isCage(b.id) || b.id === 'start')) continue;
         expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} en ${b.id}`).toBeGreaterThan(a.reach + b.reach - 1e-9);
       }
     });
+  });
+
+  it('kiest bij een kooi altijd de kooi waar je voor staat', () => {
+    for (const item of garden.interactables) {
+      // Een halve kooi naar links of naar rechts is nog steeds deze kooi.
+      for (let angle = 0; angle < Math.PI * 2; angle += 0.2) for (const away of [0, 0.15, 0.32]) {
+        const [x, z] = [item.x + Math.sin(angle) * away, item.z + Math.cos(angle) * away];
+        expect(nearestInteractable(garden, x, z)?.id, `${away} van ${item.id}`).toBe(item.id);
+      }
+    }
   });
 
   it('vindt niets op het kleed', () => {

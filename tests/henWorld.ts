@@ -1,9 +1,11 @@
 import type { HenSound } from '../src/audio/henSounds';
 import { garden } from '../src/maps/garden';
-import { HENS } from '../src/render/hens/coop';
+import type { GameMap } from '../src/maps/types';
+import { allHens } from '../src/render/animals/chicken';
+import { Coop, HENS, type CoopState } from '../src/render/hens/coop';
 import type { GameHen } from '../src/render/hens/hen';
 import type { CageDoor, HenWorld } from '../src/render/hens/world';
-import type { GameChoice } from '../src/sim/modes';
+import { CHOICES, type GameChoice } from '../src/sim/modes';
 import { groundHeight } from '../src/sim/pigeon';
 import { vi } from 'vitest';
 import { fakeCanvas } from './fakeCanvas';
@@ -45,6 +47,44 @@ export class HenTest {
       this.door.update(dt);
       this.hen.update({ ...this.world, dt, time: this.time }, this.chosen);
       each(this.hen);
+    }
+    return this;
+  }
+}
+
+/** Alle negen kippen zoals het spel ze aanstuurt, met nagemaakte deurtjes en zonder beeld. */
+export class CoopTest {
+  readonly doors = Object.fromEntries(CHOICES.map((id) => [id, new FakeDoor()])) as Record<GameChoice, FakeDoor>;
+  readonly coop: Coop;
+  readonly sounds: { time: number; sound: HenSound }[] = [];
+  map: GameMap = garden;
+  time = 0;
+  state: CoopState;
+
+  constructor(choice: GameChoice, state: Partial<CoopState> = {}) {
+    vi.stubGlobal('document', { createElement: () => fakeCanvas() });
+    for (const shapes of allHens) while (!shapes.advance());
+    this.state = { choice, ready: 0, count: null, round: null, guests: [], ...state };
+    this.coop = new Coop(this.doors);
+  }
+
+  get chosen(): GameHen {
+    return this.coop.hens.get(this.state.choice)!;
+  }
+
+  /** Eén beeld. */
+  step(dt = 1 / 60): void {
+    this.time += dt;
+    for (const door of Object.values(this.doors)) door.update(dt);
+    this.coop.update(this.state, { map: this.map, dt, calm: false, camera: { x: 0.4, y: 0.8, z: 4.9 }, sees: () => true }, {
+      play: (sound) => this.sounds.push({ time: this.time, sound }), motor: () => {},
+    });
+  }
+
+  run(seconds: number, each: () => void = () => {}, dt = 1 / 60): this {
+    for (let left = Math.round(seconds / dt); left > 0; left--) {
+      this.step(dt);
+      each();
     }
     return this;
   }
