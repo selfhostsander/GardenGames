@@ -552,6 +552,11 @@ export class ImpostorHen extends GameHen {
     hat.rotation.set(-hatTip.update(this.rig.now.nod * -0.03, w.dt) - lift * 3, 0, Math.sin(w.time * 9) * lift * 2);
   }
 
+  /** Met een hoed op past ze net onder het deurtje door. */
+  protected override jump(speed: number): void {
+    super.jump(this.inLane ? Math.min(speed, 1.55) : speed);
+  }
+
   protected override land(w: HenWorld, speed: number): void {
     super.land(w, speed);
     this.hatUp.speed += speed * 0.28;
