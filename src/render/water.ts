@@ -105,7 +105,7 @@ const WATER_LIGHT = /* glsl */`
 
   // --- Rimpels: vlagen wind over een bijna glad vlak ---
   vec2 windward = normalize( worldWind + 0.001 );
-  float gust = smoothstep( 0.3, 0.75, placeNoise( vec3( at * 0.8 - worldWind * t * 0.4, t * 0.06 ) ) );
+  float gust = smoothstep( 0.3, 0.75, placeNoise( vec3( at * 0.8 - worldDrift * 0.4, t * 0.06 ) ) );
   vec2 fine = rippleAt( mat2( 0.8, 0.6, - 0.6, 0.8 ) * at * 1.37 - vec2( 0.1, 0.03 ) * t );
   vec2 slope = rippleAt( at * 0.61 - windward * t * 0.075 ) * 0.55 + fine * 0.4
     + rippleAt( mat2( 0.28, - 0.96, 0.96, 0.28 ) * at * 0.31 + vec2( 0.011, - 0.017 ) * t ) * 0.18;
@@ -120,6 +120,7 @@ const WATER_LIGHT = /* glsl */`
     float wave = sin( r * 62.0 - t * 9.0 ) * exp( - r * 3.4 ) * smoothstep( 0.03, 0.12, r );
     slope += d / r * wave * 0.2 * foot.z;
   }
+  if ( worldRain > 0.0 ) slope += dropRings( at, t ) * 0.2 * rainedOn( vPlace, vec3( 0.0, 1.0, 0.0 ) );
   vec3 bump = normalize( vec3( slope.x, 1.0, slope.y ) );
 
   // --- Door het water heen kijken: waar raakt de gebroken blik de bodem? ---

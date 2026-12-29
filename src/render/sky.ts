@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 import { WORLD } from './surface';
+import { SKY_EDGE } from './weather';
 
 /** Warm licht in de late middag, van rechtsvoor. Zo hangt het bord aan de schutting in de zon. */
 export const SUN = new THREE.Vector3(3.6, 8.2, 7).normalize();
 WORLD.sunDirection.value.copy(SUN);
+/** De maan staat aan de andere kant, zodat je hem in de tuin ziet hangen. Zijn licht komt van wat hoger, anders is alles schaduw. */
+export const MOON = new THREE.Vector3(0.45, 2.75, -9.6).normalize();
+export const MOONLIGHT = new THREE.Vector3(1.6, 7.2, -7).normalize();
+
+/** Welk weer er in de lucht staat: regen, mist, storm en nacht. En hoe licht de bliksem hem maakt. */
+export const SKY_WEATHER = { skyWeather: { value: new THREE.Vector4(0, 0, 0, 0) }, skyFlash: { value: 0 } };
+const vec3 = (v: readonly number[]) => `vec3( ${v.map((n) => n.toFixed(5)).join(', ')} )`;
 
 /**
  * Kleur van heldere lucht. Hoe lager je kijkt, hoe meer lucht ertussen zit: eerst wordt het blauw lichter en aan
@@ -157,10 +165,13 @@ void main() {
 /** Wolken schuiven traag heen en weer. Zo langzaam dat je het omkeren nooit ziet, en de kaart raakt nooit op. */
 const SKY = /* glsl */`
 uniform sampler2D cloudMap;
-uniform vec3 worldSun;
 uniform float worldTime;
+uniform vec4 skyWeather;
+uniform float skyFlash;
 ${AIR_GLSL}
-vec3 skyLight( vec3 dir ) {
+const vec3 worldSun = ${vec3(SUN.toArray())};
+const vec3 moon = ${vec3(MOON.toArray())};
+vec3 sunnySky( vec3 dir ) {
   vec3 color = clearAir( dir, worldSun );
   float up = max( dir.y, 0.0 );
   if ( dir.y > 0.0 ) {
@@ -174,8 +185,73 @@ vec3 skyLight( vec3 dir ) {
     color += vec3( 0.75, 0.72, 0.68 ) * cloud.b * ( 0.5 + 0.5 * forward ) * ( 1.0 - cloud.a );
     color = color * ( 1.0 - cloud.a * clear ) + lit * clear;
   }
-  // Onder de horizon ligt gras in de zon, dat warm groen licht terugkaatst.
-  return mix( color, vec3( 0.2, 0.22, 0.1 ), smoothstep( 0.02, - 0.06, dir.y ) );
+  return color;
+}
+float odds( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+float odds2( vec2 p ) { vec3 q = fract( p.xyx * vec3( 0.1031, 0.1030, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
+float lumps( vec2 p ) {
+  vec2 cell = floor( p ), f = p - cell;
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( odds2( cell ), odds2( cell + vec2( 1.0, 0.0 ) ), f.x ), mix( odds2( cell + vec2( 0.0, 1.0 ) ), odds2( cell + 1.0 ), f.x ), f.y );
+}
+/** Een dicht wolkendek, van 0 (donkere buik) tot 1 (dun). Boven je hoofd groot, naar de verte steeds platter. */
+float overcast( vec3 dir, float pace ) {
+  vec2 at = dir.xz / ( max( dir.y, 0.0 ) + 0.22 ) * 1.5 + worldTime * pace * vec2( 1.0, 0.35 ) + 60.0;
+  // Eén laag schuift de rest opzij. Daardoor krullen de wolken.
+  at += 0.9 * vec2( lumps( at * 0.7 ), lumps( at * 0.7 + 31.7 ) );
+  mat2 spin = mat2( 1.6, 1.2, - 1.2, 1.6 );
+  float sum = 0.0, part = 0.5;
+  for ( int i = 0; i < 4; i ++ ) { sum += part * lumps( at ); at = spin * at + 7.3; part *= 0.5; }
+  return smoothstep( 0.22, 0.72, sum );
+}
+/** De lucht bij ander weer. Vlak boven de horizon is hij precies zo gekleurd als de verte, dus huizen lossen erin op. */
+vec3 otherSky( vec3 dir ) {
+  float low = exp( - max( dir.y, 0.0 ) * 5.0 );
+  vec3 color = vec3( 0.0 );
+  if ( skyWeather.x > 0.0 ) color += skyWeather.x * mix( vec3( 0.4, 0.435, 0.48 ) * ( 0.85 + 0.6 * overcast( dir, 0.012 ) ), ${vec3(SKY_EDGE.rain)}, low );
+  if ( skyWeather.y > 0.0 ) color += skyWeather.y * ( mix( vec3( 0.7, 0.735, 0.77 ), ${vec3(SKY_EDGE.mist)}, low ) + vec3( 0.2, 0.18, 0.14 ) * pow( max( 0.0, dot( dir, worldSun ) ), 6.0 ) );
+  if ( skyWeather.z > 0.0 ) {
+    float thin = overcast( dir, 0.03 );
+    vec3 cloud = vec3( 0.1, 0.12, 0.15 ) * ( 0.65 + 1.5 * thin * thin );
+    color += skyWeather.z * ( mix( cloud, ${vec3(SKY_EDGE.storm)}, low ) + vec3( 0.75, 0.82, 1.0 ) * skyFlash * ( 0.2 + 0.5 * thin ) );
+  }
+  if ( skyWeather.w > 0.0 ) {
+    vec3 night = mix( vec3( 0.0045, 0.0095, 0.03 ), ${vec3(SKY_EDGE.night)}, low );
+    float toMoon = max( 0.0, dot( dir, moon ) );
+    vec3 around = vec3( 0.5, 0.6, 0.85 ) * ( 0.09 * pow( toMoon, 24.0 ) + 0.16 * pow( toMoon, 260.0 ) );
+    // Een paar dunne wolken, met een lichte rand bij de maan.
+    float cloud = dir.y > 0.0 ? texture2D( cloudMap, dir.xz / ( 1.0 + dir.y ) * 0.42 + 0.5 + sin( worldTime * 0.004 ) * 0.05 ).a * ( 1.0 - low ) : 0.0;
+    #ifdef SUN_DISC
+      // Sterren: in een raster van vakjes staat er af en toe een.
+      vec3 p = dir * 95.0, cell = floor( p );
+      float luck = odds( cell );
+      if ( luck > 0.982 && dir.y > 0.0 ) {
+        vec3 off = p - cell - 0.3 - 0.4 * vec3( odds( cell + 7.0 ), odds( cell + 13.0 ), odds( cell + 29.0 ) );
+        float bright = odds( cell + 41.0 );
+        night += mix( vec3( 1.0, 0.86, 0.7 ), vec3( 0.75, 0.86, 1.0 ), fract( luck * 977.0 ) ) * ( 0.12 + 1.5 * bright * bright * bright * bright ) * smoothstep( 0.17, 0.04, length( off ) ) * smoothstep( 0.02, 0.22, dir.y );
+      }
+    #endif
+    night = mix( night, vec3( 0.012, 0.018, 0.036 ) + around * 0.9, cloud * 0.75 ) + around;
+    #ifdef SUN_DISC
+      float disc = smoothstep( 0.99885, 0.99893, dot( dir, moon ) );
+      if ( disc > 0.0 ) {
+        vec3 side = normalize( cross( vec3( 0.0, 1.0, 0.0 ), moon ) );
+        vec2 face = vec2( dot( dir, side ), dot( dir, cross( moon, side ) ) ) / 0.048;
+        // De zeeën op de maan, en een iets donkerder rand.
+        float seas = textureLod( cloudMap, face * 0.09 + vec2( 0.36, 0.55 ), 2.0 ).a;
+        night = mix( night, vec3( 1.7, 1.55, 1.28 ) * ( 0.62 + 0.38 * ( 1.0 - 0.75 * seas ) ) * ( 1.0 - 0.25 * dot( face, face ) ), disc * ( 1.0 - 0.75 * cloud ) );
+      }
+    #endif
+    color += skyWeather.w * night;
+  }
+  return color;
+}
+vec3 skyLight( vec3 dir ) {
+  float clear = 1.0 - dot( skyWeather, vec4( 1.0 ) );
+  vec3 color = clear > 0.001 ? sunnySky( dir ) * clear : vec3( 0.0 );
+  if ( clear < 0.999 ) color += otherSky( dir );
+  // Onder de horizon ligt gras in de zon, dat warm groen licht terugkaatst. Zonder zon is dat veel minder.
+  return mix( color, vec3( 0.2, 0.22, 0.1 ) * ( clear + dot( skyWeather, vec4( 0.55, 0.8, 0.2, 0.035 ) ) ), smoothstep( 0.02, - 0.06, dir.y ) );
 }`;
 
 /** Tekent één vlak dat het hele doel vult. */
@@ -204,7 +280,7 @@ export function bakeClouds(renderer: THREE.WebGLRenderer, size: number, step: nu
   const clouds = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 });
   const material = new THREE.ShaderMaterial({
     ...flat, fragmentShader: CLOUDS, defines: { STEP: step.toFixed(4) },
-    uniforms: { noiseMap: { value: noise.texture }, worldSun: WORLD.sunDirection },
+    uniforms: { noiseMap: { value: noise.texture }, worldSun: { value: SUN } },
   });
   fill(renderer, material, clouds);
   grain.dispose();
@@ -223,7 +299,7 @@ export function skyMaterial(clouds: THREE.Texture, sunDisc: boolean): THREE.Shad
     depthWrite: false,
     fog: false,
     defines: sunDisc ? { SUN_DISC: '' } : { PLAIN_LIGHT: '' },
-    uniforms: { worldSun: WORLD.sunDirection, worldTime: sunDisc ? WORLD.time : { value: 0 }, cloudMap: { value: clouds } },
+    uniforms: { worldTime: sunDisc ? WORLD.time : { value: 0 }, cloudMap: { value: clouds }, ...(sunDisc ? SKY_WEATHER : { skyWeather: { value: new THREE.Vector4(0, 0, 0, 0) }, skyFlash: { value: 0 } }) },
     vertexShader: /* glsl */`
       varying vec3 direction;
       void main() {
@@ -239,7 +315,7 @@ export function skyMaterial(clouds: THREE.Texture, sunDisc: boolean): THREE.Shad
         vec3 dir = normalize( direction );
         vec3 color = skyLight( dir );
         #ifdef SUN_DISC
-          color += vec3( 60.0, 48.0, 32.0 ) * smoothstep( 0.99985, 0.99996, dot( dir, worldSun ) );
+          color += vec3( 60.0, 48.0, 32.0 ) * smoothstep( 0.99985, 0.99996, dot( dir, worldSun ) ) * ( 1.0 - min( 1.0, dot( skyWeather, vec4( 1.0 ) ) ) );
         #else
           // Een oog went aan de kleur van het licht. Zonder dit is steen in de schaduw paarsblauw en krijgt elke voeg een gele rand.
           color = mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, ${LIGHT_COLOR.toFixed(2)} );
@@ -274,7 +350,8 @@ function skyEnvironment(renderer: THREE.WebGLRenderer, clouds?: THREE.Texture): 
 export const drawsFloats = (renderer: THREE.WebGLRenderer): boolean =>
   renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
 
-const SKY_LAMP = 'hemellamp';
+/** Staat er alleen als er geen licht uit een hemelplaatje kan komen. */
+export const SKY_LAMP = 'hemellamp';
 
 /** Zet het licht van de hemel in `scene`. Roep dit opnieuw aan als de videokaart alles kwijt is. */
 export function lightFromSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene, clouds?: THREE.Texture): void {

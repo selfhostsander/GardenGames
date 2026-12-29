@@ -29,6 +29,7 @@ import { SPRAY_TIME, Spray } from '../sim/hose';
 import { CALL_TIME } from '../sim/petryk';
 import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
+import type { Weather } from '../sim/weather';
 import { CAR_SHOTS } from './autos';
 import { GREEN } from './groen';
 import { PARKOUR } from './parkourShots';
@@ -580,6 +581,9 @@ for (const [name, shot] of Object.entries(WASH_SHOTS)) SHOTS[name] = { map: gard
 const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
+// Met `&vol` in het adres telt elk beeldpunt van het scherm mee. Anders tekent een groot scherm vanzelf grover en lijkt alles snel.
+if (query.has('vol')) Object.defineProperty(view['sharpness'], 'most', { get: () => Infinity, set: () => {} });
+if (query.has('vol')) view['sharpness'].frame = () => false;
 const camera = view['camera'] as THREE.PerspectiveCamera;
 const scene = view['scene'] as THREE.Scene;
 let shown: Shot | null = null;
@@ -703,13 +707,31 @@ const api = {
     shown = query.has('speel') ? shot : null;
     for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
   },
+  /** Zet meteen ander weer op deze plek, en laat het even begaan. */
+  weather(weather: Weather): void {
+    view.setWeather(weather, true);
+    for (let i = 0; i < 30 && shown; i++) draw(shown, 1 / 30, 1 / 60, true);
+  },
+  /** De langste beelden terwijl het weer verandert, in milliseconden. Zo zie je of er iets hapert. */
+  change(weather: Weather): number[] {
+    const gl = (view['renderer'] as THREE.WebGLRenderer).getContext();
+    view.setWeather(weather);
+    const times: number[] = [];
+    for (let i = 0; i < 300 && shown; i++) {
+      const start = performance.now();
+      draw(shown, 1 / 60, 1 / 60, true);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      times.push(performance.now() - start);
+    }
+    return times.sort((a, b) => b - a);
+  },
   /** Zoveel milliseconden kost één beeld, met wachten tot de videokaart klaar is. */
-  measure(count = 60): { ms: number; calls: number; triangles: number } {
+  measure(count = 60): { ms: number; calls: number; triangles: number; pixels: string } {
     const renderer = view['renderer'] as THREE.WebGLRenderer;
     const gl = renderer.getContext();
     const pixel = new Uint8Array(4);
     const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-    if (!shown) return { ms: 0, calls: 0, triangles: 0 };
+    if (!shown) return { ms: 0, calls: 0, triangles: 0, pixels: '' };
     renderer.info.autoReset = false;
     renderer.info.reset();
     draw(shown, 0, 1 / 60, true);
@@ -721,10 +743,10 @@ const api = {
       draw(shown, 0, 1 / 60, true);
       finish();
     }
-    return { ms: (performance.now() - start) / count, calls, triangles };
+    return { ms: (performance.now() - start) / count, calls, triangles, pixels: `${gl.drawingBufferWidth}x${gl.drawingBufferHeight}` };
   },
 };
-Object.assign(window, { foto: api });
+Object.assign(window, { foto: { ...api, view } });
 
 const wanted = new URLSearchParams(location.search).get('plek');
 if (wanted) void api.show(wanted);

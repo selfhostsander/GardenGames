@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL } from './air';
+import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL, SUN_TO_SKY } from './air';
 import { EXPOSURE, FILM_GLSL } from './film';
 import { SPREAD_GLSL, squeezedTarget, useSqueezedLight } from './haze';
 import type { Step } from './sharpness';
@@ -43,7 +43,7 @@ export class Post {
   };
 
   private readonly look = pass(AIR_FRAGMENT, {
-    ...this.view, sunMap: { value: null }, toSunMap: { value: new THREE.Matrix4() }, sunInView: { value: new THREE.Vector3() }, pixels: { value: 1 },
+    ...this.view, sunMap: { value: null }, toSunMap: { value: new THREE.Matrix4() }, sunInView: { value: new THREE.Vector3() }, pixels: { value: 1 }, sunToSky: { value: SUN_TO_SKY },
   }, { SLICES, STEPS, OCCLUSION: '', SHAFTS });
 
   private readonly calm = pass(CALM_FRAGMENT, { source: { value: null }, way: { value: new THREE.Vector2() } });
@@ -178,6 +178,11 @@ export class Post {
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly sun: THREE.DirectionalLight) {
     this.quad.frustumCulled = false;
     useSqueezedLight();
+  }
+
+  /** Hoe fel de zon of de maan schijnt, vergeleken met een heldere dag of nacht. Van 0 tot 1. */
+  set sunshine(share: number) {
+    this.look.uniforms.sunToSky!.value = SUN_TO_SKY * share;
   }
 
   /** Zet dure onderdelen aan of uit. */

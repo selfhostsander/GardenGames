@@ -6,6 +6,7 @@ import { quality } from './quality';
 import { MOST_FEET, WORLD, finish, surface } from './surface';
 import { WET_GROUND, WET_GROUND_GLSL } from './wetGround';
 import { markLoose } from './things';
+import { PUDDLE_GLSL } from './weatherShade';
 
 /** Een tegel gras is zo breed. Alles wat buiten beeld valt, wordt per tegel overgeslagen. */
 const TILE = 0.4;
@@ -103,6 +104,20 @@ vec3 lawnCurve( float t, vec2 lean, vec2 bend, float high ) {
   return vec3( slope.x, sqrt( 1.0 - dot( slope, slope ) ), slope.y ) * high * t;
 }`;
 
+/** Hoort na `PUDDLE_GLSL`. */
+const FLOOD_GLSL = /* glsl */`
+// Gras drinkt het meeste water op, dus hier zijn minder plassen dan op steen.
+#define LAWN_DRINKS 0.05
+/** Hoeveel hier onder water staat. Van een bult of een helling loopt het af. */
+float lawnFlood( vec2 at, float high ) {
+  float water = worldWet > 0.0 ? worldWet * puddleAt( at, LAWN_DRINKS ) : 0.0;
+  if ( water <= 0.0 ) return 0.0;
+  vec4 around = vec4( textureLod( lawnGround, lawnSpot( at + vec2( 0.45, 0.0 ) ), 0.0 ).x, textureLod( lawnGround, lawnSpot( at - vec2( 0.45, 0.0 ) ), 0.0 ).x,
+    textureLod( lawnGround, lawnSpot( at + vec2( 0.0, 0.45 ) ), 0.0 ).x, textureLod( lawnGround, lawnSpot( at - vec2( 0.0, 0.45 ) ), 0.0 ).x ) - high;
+  vec4 steep = abs( around );
+  return water * smoothstep( - 0.006, - 0.001, dot( around, vec4( 0.25 ) ) ) * smoothstep( 0.05, 0.02, max( max( steep.x, steep.y ), max( steep.z, steep.w ) ) );
+}`;
+
 const BLADE_MAIN = /* glsl */`
   float across = position.x, t = position.y;
   int number = int( position.z + 0.5 );
@@ -149,11 +164,15 @@ const BLADE_MAIN = /* glsl */`
       under *= lawnShade( reach, height );
     }
     high *= small * ( 1.0 - 0.55 * pressed );
+    // In een plas steekt nog maar een enkele spriet boven het water uit.
+    float above = r.z > 0.965 ? 1.0 : 1.0 - smoothstep( 0.25, 0.8, lawnFlood( root, ground.x ) );
+    high *= above;
+    small *= above;
 
     vec2 facing = normalize( fromHeart * 1.6 + ( r.xy - 0.5 ) * 1.7 + 1e-4 );
     vec2 lean = facing * ( 0.06 + 0.5 * q.x * q.x ) + push * 0.75;
     // Vlagen die langzaam over het gazon trekken.
-    vec2 drift = root - worldWind * worldTime * 1.3;
+    vec2 drift = root - worldDrift * 1.3;
     float gust = 0.5 + 0.5 * sin( drift.x * 1.9 + 1.7 * sin( drift.y * 1.3 ) ) * sin( drift.y * 1.6 + 1.3 * sin( drift.x * 0.8 + 2.0 ) );
     gust *= gust;
     float flutter = sin( worldTime * ( 5.0 + 3.0 * r.x ) + r.y * 6.28 + root.x * 7.0 );
@@ -216,7 +235,10 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         .replace('#include <common>', `#include <common>
           uniform float worldTime;
           uniform vec2 worldWind;
+          uniform vec2 worldDrift;
+          ${PUDDLE_GLSL}
           ${LAWN_GLSL}
+          ${FLOOD_GLSL}
           ${BLADE_GLSL}`)
         .replace('#include <beginnormal_vertex>', BLADE_MAIN)
         .replace('#include <begin_vertex>', 'vec3 transformed = place;');
@@ -264,10 +286,14 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <opaque_fragment>', shadeShare('1.0 - covered'))
         .replace('#include <common>', `#include <common>\n${LAWN_GLSL}`)
-        .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}`)
+        .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}\n${FLOOD_GLSL}`)
         .replace('#include <color_fragment>', `
           vec4 lawnHere = texture2D( lawnGround, lawnSpot( vPlace.xz ) ), lawnHow = texture2D( lawnLook, lawnSpot( vPlace.xz ) );
           float covered = smoothstep( -0.16, 0.01, lawnHere.y ) * lawnHere.w;
+          if ( worldWet > 0.0 ) {
+            lawnWater = lawnFlood( vPlace.xz, vPlace.y );
+            covered *= 1.0 - lawnWater;
+          }
           // Van dichtbij kijk je tussen de sprieten door op donkere grond, van ver zie je alleen gras.
           float asGrass = covered * lawnBlur( distance( vPlace.xz, cameraPosition.xz ) );
           vec3 average = max( textureLod( map, vMapUv, 12.0 ).rgb, vec3( 0.01 ) );

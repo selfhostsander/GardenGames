@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { slab } from './metric';
 import { PHOTO_SIZE, GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
+import { shines } from './lights';
 import { ownLight } from './ownLight';
 import { quality } from './quality';
 import { finish, plain, surface } from './surface';
@@ -64,12 +65,30 @@ float furnitureAt( vec2 p, float seed, float style ) {
   float cushions = 1.0 - smoothstep( 0.2, 0.23, length( vec2( ( abs( x ) - 0.42 ) * 0.8, p.y - 0.72 ) ) );
   return max( back, cushions );
 }
+/** Regen op de ruit: druppels die blijven hangen, en een paar die naar beneden glijden. Geeft hoe scheef het water staat en hoeveel er zit. */
+vec3 rainGlass( vec2 at, float time ) {
+  // Van ver weg is een druppel kleiner dan een beeldpunt.
+  float near = 1.0 - smoothstep( 0.002, 0.006, max( fwidth( at.x ), fwidth( at.y ) ) );
+  if ( near <= 0.0 ) return vec3( 0.0 );
+  vec2 q = at * vec2( 62.0, 55.0 ), cell = floor( q );
+  float odd = placeHash( vec3( cell, 5.5 ) );
+  vec2 off = q - cell - 0.3 - 0.4 * vec2( odd, fract( odd * 13.7 ) );
+  float size = 0.12 + 0.2 * fract( odd * 7.1 ), cover = smoothstep( size, size * 0.6, length( off ) ) * step( 0.45, fract( odd * 31.3 ) );
+  vec2 tilt = off * cover * 1.6;
+  float lane = floor( at.x * 19.0 ), luck = placeHash( vec3( lane, 1.5, 8.5 ) );
+  float fall = fract( at.y * 0.9 + luck + time * ( 0.05 + 0.12 * luck ) );
+  float x = fract( at.x * 19.0 ) - 0.5 - 0.22 * sin( at.y * 21.0 + luck * 9.0 );
+  float trail = smoothstep( 0.09, 0.03, abs( x ) ) * smoothstep( 0.0, 0.02, fall ) * smoothstep( 0.35, 0.02, fall ) * step( 0.55, luck );
+  tilt.x += x * trail * 2.0;
+  return vec3( tilt, max( cover * 0.5, trail * 0.6 ) ) * near;
+}
 `;
 
 const ROOM_LIGHT = /* glsl */`
   float seed = floor( vGlassRoom.x + 0.5 );
   float curtains = vGlassRoom.y;
-  float isLit = step( 0.5, vGlassRoom.z );
+  // Bij 1 brandt er altijd een lamp. Anders gaat hij aan zodra het buiten donkerder is dan dit getal.
+  float isLit = vGlassRoom.z > 0.9 ? 1.0 : step( 0.05, vGlassRoom.z ) * smoothstep( vGlassRoom.z, vGlassRoom.z + 0.2, worldNight );
   float style = floor( vGlassRoom.w + 0.5 );
   float isShed = step( 2.5, style );
   vec3 outward = inverseTransformDirection( normal, viewMatrix );
@@ -240,6 +259,12 @@ const ROOM_LIGHT = /* glsl */`
   // Glas is nooit helemaal vlak: het spiegelbeeld golft een beetje.
   float wave = placeNoise( vec3( at * 4.3, which ) );
   lean += vec2( placeNoise( vec3( at * 4.3 + vec2( 0.09, 0.0 ), which ) ) - wave, placeNoise( vec3( at * 4.3 + vec2( 0.0, 0.09 ), which ) ) - wave ) * 0.022;
+  float wetGlass = 0.0;
+  if ( worldRain > 0.0 ) {
+    vec3 drops = rainGlass( at + seed, worldTime ) * rainedOn( vPlace, outward * 2.5 );
+    lean += drops.xy;
+    wetGlass = drops.z;
+  }
   vec3 pane = normalize( outward + along * lean.x + upward * lean.y );
   float straight = clamp( - dot( look, pane ), 0.0, 1.0 );
   float once = 0.045 + 0.955 * pow( 1.0 - straight, 5.0 );
@@ -252,6 +277,8 @@ const ROOM_LIGHT = /* glsl */`
   vec2 corner = abs( fract( split ) - 0.5 ) * 2.0;
   float dirt = ( 0.01 + 0.035 * isShed ) * ( 0.3 + 1.8 * placeNoise( vec3( at * 8.0, 3.0 ) ) * placeNoise( vec3( at * vec2( 90.0, 26.0 ), 3.0 ) ) ) + 0.05 * smoothstep( 0.82, 1.0, max( corner.x, corner.y ) ) * placeNoise( vec3( at * 40.0, 9.0 ) );
   outgoingLight = inside * vec3( 0.84, 0.88, 0.85 ) * ( 1.0 - gloss_ ) * ( 1.0 - dirt ) + seen * gloss_ + vec3( 0.6, 0.57, 0.5 ) * dirt * ( sunHere * front + sky );
+  // Een druppel is een lensje: donker aan de bovenkant, licht aan de onderkant.
+  outgoingLight = mix( outgoingLight, sky * 0.34 + inside * 0.4, wetGlass );
   // De zon in de ruit.
   float peak = max( 0.0, dot( reflect( look, pane ), worldSun ) );
   outgoingLight += sun * min( 5.0, gloss_ * 60.0 * smoothstep( 0.9994, 0.9999, peak ) + gloss_ * 0.35 * pow( peak, 900.0 ) );
@@ -285,14 +312,17 @@ function roomGlass(): THREE.MeshStandardMaterial {
 export function windowPane({ width, height, columns = 1, rows = 1, style = 'woonkamer', seed = 1, curtains = 0.3, lit = false }: PaneOptions): THREE.Mesh {
   const geometry = new THREE.PlaneGeometry(width, height);
   const { position } = geometry.attributes;
+  // Niet in elke kamer is 's avonds iemand, en niet iedereen doet het licht op hetzelfde moment aan.
+  const evening = (seed * 0.618) % 1 < (style === 'schuur' ? 0.45 : 0.75) ? 0.1 + 0.4 * ((seed * 0.377) % 1) : 0;
   const each = (size: number, values: (i: number) => readonly number[]) =>
     new THREE.BufferAttribute(Float32Array.from({ length: position!.count * size }, (_, i) => values(Math.floor(i / size))[i % size]!), size);
   geometry.setAttribute('glassAt', each(4, (i) => [position!.getX(i), position!.getY(i), width, height]));
-  geometry.setAttribute('glassRoom', each(4, () => [seed, curtains, lit ? 1 : 0, STYLES.indexOf(style)]));
+  geometry.setAttribute('glassRoom', each(4, () => [seed, curtains, lit ? 1 : evening, STYLES.indexOf(style)]));
   geometry.setAttribute('glassSplit', each(2, () => [columns, rows]));
   const pane = new THREE.Mesh(geometry, roomGlass());
   pane.name = 'ruit';
   pane.receiveShadow = true;
+  if (lit || evening) shines(pane, new THREE.Vector3(0, 0, 0.1), Math.min(1.1, width * height * 0.8) * (1 - 0.6 * curtains), new THREE.Vector3(0, 0, 1));
   return pane;
 }
 

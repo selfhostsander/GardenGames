@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GRAVITY } from '../sim/pigeon';
 import { SUN_MAP, SUN_MAP_GLSL } from './shadows';
 import { WORLD } from './surface';
+import { WEATHER } from './weatherShade';
 
 /** Eén druppel of wolkje. Na het geboortemoment rekent de videokaart zelf uit waar hij is. */
 export interface Drop {
@@ -23,13 +24,14 @@ export interface Drop {
 const WATER_LIGHT = /* glsl */`
 uniform vec3 sunColor;
 uniform vec3 worldSun;
+uniform vec3 worldAir;
 ${SUN_MAP_GLSL}
 vec3 waterLight( vec3 at, float lit ) {
   float against = max( 0.0, dot( normalize( at - cameraPosition ), worldSun ) );
-  return vec3( 0.42, 0.5, 0.58 ) + sunColor * lit * ( 0.1 + 0.5 * pow( against, 6.0 ) );
+  return vec3( 0.42, 0.5, 0.58 ) * worldAir + sunColor * lit * ( 0.1 + 0.5 * pow( against, 6.0 ) );
 }`;
 
-const uniforms = () => ({ ...SUN_MAP, sunColor: WORLD.sunColor, worldSun: WORLD.sunDirection });
+const uniforms = () => ({ ...SUN_MAP, sunColor: WORLD.sunColor, worldSun: WORLD.sunDirection, worldAir: WEATHER.worldAir });
 const blending = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 
 /** Al het losse water: druppels en nevel. Eén vaste voorraad in één tekenopdracht. */

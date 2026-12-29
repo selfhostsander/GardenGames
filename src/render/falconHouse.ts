@@ -6,6 +6,7 @@ import { bake } from './bake';
 import { drum, inMetres, slab, type Grain } from './metric';
 import { buildWindow, type WindowOptions } from './panes';
 import { quality } from './quality';
+import { SUN } from './sky';
 import { plain, surface } from './surface';
 import { seededRandom } from './textures';
 
@@ -50,7 +51,7 @@ const oldBrick = () => (old ??= surface('baksteenRood', {
       float cloudy = placeNoise( vPlace * vec3( 1.7, 1.1, 1.7 ) ), fine = placeNoise( vPlace * 11.0 );
       float runs = placeNoise( vec3( vPlace.x * 7.0, vPlace.y * 0.55, vPlace.z * 7.0 ) );
       // Naar de zon toe droogt een muur sneller.
-      float shade = 0.45 + 0.55 * smoothstep( 0.35, - 0.3, dot( outside, worldSun ) );
+      float shade = 0.45 + 0.55 * smoothstep( 0.35, - 0.3, dot( outside, vec3( ${SUN.toArray().map((v) => v.toFixed(4)).join(', ')} ) ) );
       float damp = ( 1.0 - smoothstep( 0.12, 0.95, vPlace.y + ( cloudy - 0.5 ) * 0.7 + ( fine - 0.5 ) * 0.25 ) ) * shade;
       diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.5, 0.58, 0.4 ) + vec3( 0.006, 0.011, 0.002 ), damp * 0.8 );
       float soot = smoothstep( 1.75, 2.75, vPlace.y + ( runs - 0.5 ) * 1.3 );

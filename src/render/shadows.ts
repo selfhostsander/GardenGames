@@ -120,7 +120,7 @@ export function useSoftShadows(taps: number, varied: boolean): void {
   const end = chunk.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', start);
   if (start < 0 || end < 0) throw new Error('Three.js rekent schaduw anders uit dan we verwachten');
   THREE.ShaderChunk.shadowmap_pars_fragment = `${chunk.slice(0, start)}${varied ? softShadow(taps) : plainShadow(taps)}\n${chunk.slice(end)}`;
-  // Wat van de zon af staat, krijgt toch geen zonlicht. Daar hoeven we de schaduw niet voor op te zoeken.
+  // Wat van de zon af staat, krijgt toch geen zonlicht, en zonder zon krijgt niets dat. Daar hoeven we de schaduw niet voor op te zoeken.
   if (THREE.ShaderChunk.lights_fragment_begin.includes('SUN_REACHES')) return;
   const asks = '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap';
   const lights = THREE.ShaderChunk.lights_fragment_begin;
@@ -128,9 +128,9 @@ export function useSoftShadows(taps: number, varied: boolean): void {
   THREE.ShaderChunk.lights_fragment_begin = lights.replace(asks, asks.replace('receiveShadow )', 'receiveShadow && SUN_REACHES )'))
     .replace(/^/, `
 #if defined( LIT_FROM_BEHIND ) || defined( SHINES_THROUGH )
-  #define SUN_REACHES true
+  #define SUN_REACHES ( directLight.color.g > 0.0 )
 #else
-  #define SUN_REACHES ( dot( geometryNormal, directLight.direction ) > 0.0 )
+  #define SUN_REACHES ( directLight.color.g > 0.0 && dot( geometryNormal, directLight.direction ) > 0.0 )
 #endif
 `);
 }

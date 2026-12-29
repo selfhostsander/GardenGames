@@ -16,6 +16,8 @@ const colliders: Collider[] = [
 const base = {
   id: 'wheat', bounds, terrain: () => 0, interactables: [], spawn: { x: 33, z: 0, radius: 1, yaw: Math.PI / 2 },
   haze: 0.2,
+  // Vanaf de start moet je nog zien of het meisje omkijkt, en hoe laat het is.
+  mist: 0.6,
   // Met het meisje en de boom op de achtergrond.
   podium: { x: -26.4, z: 0, yaw: -Math.PI / 2 },
 };

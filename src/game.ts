@@ -191,6 +191,7 @@ export class Game {
     this.football = new FootballShow(this.view, this.sounds);
     this.hose = new HoseShow(this.view, this.sounds.water);
     this.wash = new WashShow(this.view, this.sounds);
+    this.view.weather.onThunder = ({ far }) => this.sounds.weather.thunder(far);
     this.controls = new Controls(canvas);
     this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
@@ -329,6 +330,7 @@ export class Game {
         this.trial.pass();
         this.sounds.engine(null);
         this.sounds.water.flow(null);
+        this.sounds.weather.update({ rain: 0, wind: 0, night: 0, mist: 0, isInside: false });
       }
       if (!document.hidden) wake();
       // Een telefoon valt op de achtergrond stil. Laat de lijst met open tuinen dan aan een ander.
@@ -867,6 +869,7 @@ export class Game {
     this.view.showNearBowl(near ?? (cloth && glowOf(cloth)), dt);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     this.football.update(this.room.ball(now / 1000, alpha), ear, dt);
+    this.sounds.weather.update(this.view.weather.heardAt(self));
     this.drawFrame(now, dt);
 
     this.ui.updateLabels(this.labels(self));
@@ -911,8 +914,7 @@ export class Game {
     if (seen?.weather === weather && seen.room === room) return;
     const instant = seen?.room !== room;
     this.seen = { weather, room };
-    // TIJDELIJK: hier komt `this.view.setWeather(weather, instant)`.
-    if (import.meta.env.DEV && !instant) this.ui.toast(`Weer: ${weather}`);
+    this.view.setWeather(weather, instant);
   }
 
   private drawFrame(now: number, dt: number): void {

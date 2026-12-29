@@ -2,8 +2,8 @@
 const REACH = 0.4;
 /** Zo ver kijken we langs de kijklijn naar zonnestralen. */
 const SHAFT_LENGTH = 16;
-/** Zoveel keer sterker dan de hemel schijnt de zon op iets dat er recht naar gekeerd is. */
-const SUN_TO_SKY = 3.6;
+/** Zoveel keer sterker dan de hemel schijnt de zon op iets dat er recht naar gekeerd is. Bij grijs weer is het 0. */
+export const SUN_TO_SKY = 3.6;
 
 /** Diepte in het beeld naar meters. `lens` is de halve breedte en hoogte van het beeld op één meter afstand. */
 export const DEPTH_GLSL = /* glsl */`
@@ -31,6 +31,7 @@ ${DEPTH_GLSL}
 uniform sampler2DShadow sunMap;
 uniform mat4 toSunMap;
 uniform vec3 sunInView;
+uniform float sunToSky;
 uniform float pixels; // hoogte van het hele beeld in beeldpunten
 #define PI 3.14159265
 vec3 placeAt( vec2 uv ) { float z = metresAt( texture( depthMap, uv ).r ); return vec3( ( uv * 2.0 - 1.0 ) * lens * z, - z ); }
@@ -95,7 +96,7 @@ void main() {
       vec3 n = normalize( cross( dx, dy ) );
       seen = skySeen( ( vec2( here ) + 0.5 ) / vec2( textureSize( depthMap, 0 ) ), p * 0.9995, n, noise, dither( gl_FragCoord.yx + 41.0 ) );
       seen = mix( seen, 1.0, smoothstep( 15.0, 30.0, far ) );
-      float sun = max( 0.0, dot( n, sunInView ) ) * inSun( p + n * 0.015 ) * ${SUN_TO_SKY.toFixed(1)};
+      float sun = max( 0.0, dot( n, sunInView ) ) * inSun( p + n * 0.015 ) * sunToSky;
       share = sun / ( 1.0 + sun );
     }
   #endif

@@ -171,6 +171,8 @@ export class Reflections {
   isMissing = false;
   /** Op de foto's ontbrak nog iets, dus ze moeten later over. */
   private isPartial = false;
+  /** Het licht in de tuin is veranderd, dus de foto's kloppen niet meer. */
+  private isStale = false;
   /** De foto's die nog gemaakt moeten worden. Elke kant kost net zo veel werk als een heel beeld, dus ze gaan om de beurt. */
   private film: Exposure[] = [];
   private flat: THREE.WebGLRenderTarget | null = null;
@@ -188,10 +190,15 @@ export class Reflections {
     this.forget();
   }
 
+  /** Maakt nieuwe foto's, één kant per beeld. Zolang die er niet zijn blijven de oude staan. */
+  renew(): void {
+    this.isStale = canReflect();
+  }
+
   private forget(): void {
     this.frames = 0;
     this.isMissing = canReflect();
-    this.isPartial = false;
+    this.isPartial = this.isStale = false;
     for (const { target, side } of this.film) if (side === 0) target.dispose();
     this.film = [];
   }
@@ -208,7 +215,8 @@ export class Reflections {
     this.follow(shown, dt);
     if (!canReflect()) return;
     const isPartial = absent !== null && (absent.length > 0 || isBaking());
-    if (this.frames++ > 0 && absent && this.film.length === 0 && (this.isMissing || (this.isPartial && !isPartial))) {
+    if (this.frames++ > 0 && absent && this.film.length === 0 && (this.isMissing || this.isStale || (this.isPartial && !isPartial))) {
+      this.isStale = false;
       this.isPartial = isPartial;
       this.film = this.plan(map, shown);
     }

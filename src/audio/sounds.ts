@@ -3,6 +3,7 @@ import type { Heard } from './hearing';
 import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
 import { WaterSounds } from './waterSounds';
+import { WeatherSounds } from './weatherSounds';
 import { CALL_LENGTH, CALL_START, callsWithin } from './petrykCall';
 
 /** Boven deze sterkte in decibel drukt de begrenzer alles samen, zodat het bij drukte niet kraakt. Losse geluiden blijven eronder. */
@@ -33,6 +34,7 @@ export class Sounds {
   readonly animals = new AnimalSounds();
   readonly hens = new HenSounds();
   readonly water = new WaterSounds();
+  readonly weather = new WeatherSounds();
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
@@ -48,7 +50,7 @@ export class Sounds {
         this.context = new AudioContext();
         this.output = new DynamicsCompressorNode(this.context, { threshold: LIMIT, ratio: LIMIT_RATIO, knee: 0, attack: 0.001, release: 0.15 });
         this.master = new GainNode(this.context, { gain: this.volume * LIMIT_REPAIR });
-        this.output.connect(this.master).connect(this.context.destination);
+        this.output.connect(this.weather.start(this.context, this.output)).connect(this.master).connect(this.context.destination);
         this.animals.start(this.context, this.output);
         this.hens.start(this.context, this.output);
         this.water.start(this.context, this.output);

@@ -44,6 +44,8 @@ export interface Lamp {
   strength: number;
   /** De kap laat vooral licht naar beneden door. */
   isDown?: boolean;
+  /** Brandt alleen als het buiten donker is. */
+  isEvening?: boolean;
 }
 
 /** Iets wat licht tegenhoudt en terugkaatst. */
@@ -71,6 +73,24 @@ const EDGE = 0.04;
 const PANE_LIGHT = new THREE.Color(9.6, 9.7, 10);
 /** En zo licht is het spiegelbeeld van dat raam op de vloer. */
 const PANE_SHINE = 1.5;
+/** In het donker went je oog, en dan lijkt dezelfde lamp veel feller. */
+const LAMPS_AT_NIGHT = 3;
+
+/** Wat er van buiten door de ramen komt. */
+export interface Outside {
+  /** Onder deze naam bewaren we het licht. */
+  name: string;
+  /** Vergeleken met een zonnige dag. */
+  pane: readonly [r: number, g: number, b: number];
+  sunDirection: THREE.Vector3;
+  /** Zwart als de zon niet schijnt. */
+  sunColor: THREE.Color;
+}
+/** Zo donker als het buiten is, zo veel feller zijn de lampen. */
+const lampPower = ({ pane }: Outside, { isEvening }: Lamp): number => {
+  const dark = (1 - pane[1]) ** 2;
+  return isEvening ? dark * LAMPS_AT_NIGHT : 1 + (LAMPS_AT_NIGHT - 1) * dark;
+};
 
 const vectors = (count: number) => Array.from({ length: count }, () => new THREE.Vector4());
 
@@ -90,6 +110,8 @@ const ROOMS = {
   paneSpan: { value: vectors(MOST_PANES) },
   /** 0 als het raam op de x-as staat en anders 1, de plek op die as, bij welke kamer het hoort en hoe fel het spiegelt. */
   panePlane: { value: vectors(MOST_PANES) },
+  /** Het licht van een raam in een glimmende vloer. */
+  paneShine: { value: new THREE.Vector3(PANE_SHINE, PANE_SHINE, PANE_SHINE) },
 };
 
 export const roomUniforms = () => ({ ...ROOMS });
@@ -106,6 +128,7 @@ uniform highp sampler3D roomMap;
 uniform int paneCount;
 uniform vec4 paneSpan[${MOST_PANES}];
 uniform vec4 panePlane[${MOST_PANES}];
+uniform vec3 paneShine;
 
 /** Waar in het plaatje een plek in kamer \`i\` staat. */
 vec3 roomSpot(int i, vec3 place) {
@@ -181,7 +204,7 @@ vec3 roomMirror(vec3 place, vec3 ray, float rough) {
     vec2 cover = clamp((min(at + spread, span.zw) - max(at - spread, span.xy)) / (2.0 * spread), 0.0, 1.0);
     open += cover.x * cover.y * plane.w;
   }
-  return light + open * ${PANE_SHINE.toFixed(2)};
+  return light + open * paneShine;
 }`;
 
 const VERTEX = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -443,13 +466,83 @@ const numbers = (color: THREE.ColorRepresentation, scale = 1): [number, number, 
 };
 
 let current: Indoors | null = null;
-/** Het licht dat al uitgerekend is, per huis. */
-const lit = new Map<Indoors, THREE.WebGL3DRenderTarget>();
+/** Het licht dat al uitgerekend is, per huis en per soort weer. */
+const lit = new Map<Indoors, Map<string, THREE.WebGL3DRenderTarget>>();
+const litBy = (indoors: Indoors, { name }: Outside): THREE.WebGL3DRenderTarget | undefined => lit.get(indoors)?.get(name);
+
+let outside: Outside = { name: 'sun', pane: [1, 1, 1], sunDirection: new THREE.Vector3(0, 1, 0), sunColor: new THREE.Color(0) };
+/** Het licht waar we vandaan komen, zolang het nog niet helemaal overgegaan is. */
+let fade: { from: THREE.WebGL3DRenderTarget; share: number; mixed: THREE.WebGL3DRenderTarget } | null = null;
+/** Zoveel seconden duurt overgaan. Het begint pas als het nieuwe licht uitgerekend is. */
+const FADE_TIME = 2.4;
+
+/** Buiten wordt het ander weer. Bij `instant` is het binnen meteen zo. */
+export function setOutside(next: Outside, instant: boolean): void {
+  const before = (current && litBy(current, outside)) ?? fade?.from;
+  const isSame = next.name === outside.name;
+  outside = next;
+  if (isSame && !instant) return;
+  endFade();
+  if (!current) return;
+  if (before && !instant) fade = { from: before, share: 0, mixed: volume(before.width, before.height, before.depth, before.texture.type) };
+  else ROOMS.roomMap.value = litBy(current, outside)?.texture ?? null;
+}
+function endFade(): void {
+  fade?.mixed.dispose();
+  fade = null;
+}
+/** Hoe fel een raam in de vloer spiegelt, terwijl het buiten verandert. */
+export const shinePanes = ([r, g, b]: Outside['pane']): void => void ROOMS.paneShine.value.set(r, g, b).multiplyScalar(PANE_SHINE);
+
+function volume(x: number, y: number, z: number, type: THREE.TextureDataType): THREE.WebGL3DRenderTarget {
+  const target = new THREE.WebGL3DRenderTarget(x, y, z, { type, depthBuffer: false });
+  target.texture.minFilter = target.texture.magFilter = THREE.LinearFilter;
+  return target;
+}
+
+const mixer = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  name: 'kamerlicht mengen', depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VERTEX,
+  uniforms: { before: { value: null }, after: { value: null }, share: { value: 0 }, layer: { value: 0 } },
+  fragmentShader: /* glsl */`
+    uniform highp sampler3D before;
+    uniform highp sampler3D after;
+    uniform float share;
+    uniform float layer;
+    void main() {
+      ivec3 at = ivec3(ivec2(gl_FragCoord.xy), int(layer));
+      gl_FragColor = mix(texelFetch(before, at, 0), texelFetch(after, at, 0), share);
+    }`,
+}));
+mixer.frustumCulled = false;
+const mixerEye = new THREE.Camera();
+
+/** Laat het nieuwe kamerlicht langzaam opkomen. Hoort bij elk beeld, vóór het tekenen. */
+export function fadeRooms(renderer: THREE.WebGLRenderer, dt: number): void {
+  const to = fade && current && litBy(current, outside);
+  if (!fade || !to) return;
+  fade.share = Math.min(1, fade.share + dt / FADE_TIME);
+  if (fade.share >= 1) {
+    ROOMS.roomMap.value = to.texture;
+    return endFade();
+  }
+  const { from, share, mixed } = fade;
+  const { uniforms } = mixer.material;
+  [uniforms.before!.value, uniforms.after!.value, uniforms.share!.value] = [from.texture, to.texture, share];
+  const was = renderer.getRenderTarget();
+  for (let layer = 0; layer < mixed.depth; layer++) {
+    uniforms.layer!.value = layer;
+    renderer.setRenderTarget(mixed, layer);
+    renderer.render(mixer, mixerEye);
+  }
+  renderer.setRenderTarget(was);
+  ROOMS.roomMap.value = mixed.texture;
+}
 
 /** Zet de kamers van deze map klaar. Het licht zelf komt van `lightRooms`. */
 export function setRooms(indoors: Indoors | null): void {
   current = indoors;
-  ROOMS.roomMap.value = (indoors && lit.get(indoors)?.texture) ?? null;
+  endFade();
+  ROOMS.roomMap.value = (indoors && litBy(indoors, outside)?.texture) ?? null;
   ROOMS.roomCount.value = 0;
   if (!indoors) return;
   const { rooms, daylight } = indoors;
@@ -489,17 +582,17 @@ export function setRooms(indoors: Indoors | null): void {
 const LAYERS_AT_ONCE = 4;
 /** Een stap krijgt mee of er haast is. */
 type Steps = Generator<void, void, boolean>;
-let job: { indoors: Indoors; steps: Steps } | null = null;
+let job: { indoors: Indoors; outside: Outside; steps: Steps } | null = null;
 
 /** Is het licht van deze kamers nog niet klaar? */
-export const isLighting = (): boolean => current !== null && !lit.has(current);
+export const isLighting = (): boolean => current !== null && !litBy(current, outside);
 
 /** Rekent elk beeld een stukje van het licht in de kamers uit, tot het klaar is. Met `hurry` alles meteen. */
-export function lightRooms(renderer: THREE.WebGLRenderer, sunDirection: THREE.Vector3, sunColor: THREE.Color, hurry = false): void {
-  if (!current || lit.has(current)) return;
-  if (job?.indoors !== current) {
+export function lightRooms(renderer: THREE.WebGLRenderer, hurry = false): void {
+  if (!current || litBy(current, outside)) return;
+  if (job?.indoors !== current || job.outside.name !== outside.name) {
     job?.steps.return();
-    job = { indoors: current, steps: calculate(current, renderer, sunDirection, sunColor) };
+    job = { indoors: current, outside, steps: calculate(current, renderer, outside) };
   }
   const was = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear };
   renderer.autoClear = false;
@@ -531,21 +624,23 @@ function grouped({ rooms, solids }: Indoors): { sorted: Solid[]; groupMin: THREE
   return { sorted: groups.flat(), groupMin, groupMax };
 }
 
+/** De vorige rekenmaterialen. Zolang die er zijn, hoeft de videokaart bij ander weer niets opnieuw te vertalen. */
+let kept: THREE.Material[] = [];
+
 /** Eerst het rechtstreekse licht, dan een paar rondjes langs muren en meubels. Na elke laag mag er een beeld getekend worden. */
-function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, sunDirection: THREE.Vector3, sunColor: THREE.Color): Steps {
+function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, by: Outside): Steps {
   const { rooms, daylight, lamps } = indoors;
-  const spots = sunSpots(indoors, sunDirection, sunColor);
+  const { pane, sunDirection, sunColor } = by;
+  const spots = sunColor.g > 0 ? sunSpots(indoors, sunDirection, sunColor) : [];
+  // Verandert het licht straks langzaam, dan blijft het vorige staan tot dit helemaal af is.
+  const isShown = ROOMS.roomMap.value === null;
   const { sorted, groupMin, groupMax } = grouped(indoors);
   const { x, y, z } = ROOMS.roomMapSize.value;
   const isLow = quality().tier === 'laag';
   const type = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const volume = () => {
-    const target = new THREE.WebGL3DRenderTarget(x, y, z, { type, depthBuffer: false });
-    target.texture.minFilter = target.texture.magFilter = THREE.LinearFilter;
-    return target;
-  };
-  const direct = volume();
-  let [to, from] = [volume(), volume()];
+  const make = () => volume(x, y, z, type);
+  const direct = make();
+  let [to, from] = [make(), make()];
   const pad = <T>(list: T[], count: number, empty: () => T) => [...list, ...Array.from({ length: count - list.length }, empty)];
   const before = { value: null as THREE.Texture | null };
   const layer = { value: 0 };
@@ -563,8 +658,8 @@ function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, sunDirectio
       roomFloor: { value: pad(rooms.map(({ floor }) => new THREE.Vector3(...numbers(floor))), MOST_ROOMS, () => new THREE.Vector3()) },
       lampCount: { value: lamps.length },
       lampAt: { value: pad(lamps.map(({ at, isDown }) => new THREE.Vector4(...at, isDown ? 1 : 0)), MOST_LAMPS, () => new THREE.Vector4()) },
-      lampLight: { value: pad(lamps.map(({ color, strength }) => new THREE.Vector3(...numbers(color, strength))), MOST_LAMPS, () => new THREE.Vector3()) },
-      paneLight: { value: PANE_LIGHT },
+      lampLight: { value: pad(lamps.map((lamp) => new THREE.Vector3(...numbers(lamp.color, lamp.strength * lampPower(by, lamp)))), MOST_LAMPS, () => new THREE.Vector3()) },
+      paneLight: { value: PANE_LIGHT.clone().multiply(new THREE.Color(...pane)) },
       paneStrength: { value: pad(daylight.map(({ strength = 1 }) => strength), MOST_PANES, () => 0) },
     },
   });
@@ -590,11 +685,13 @@ function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, sunDirectio
       screen.material = material;
       return renderer.compileAsync(screen, eye);
     });
+    jobs.push(renderer.compileAsync(mixer, mixerEye));
     void Promise.all(jobs).then(() => { isReady = true; });
     while (!isReady) if (yield) break;
     yield* draw(trace, direct);
     // Zonder terugkaatsing is het al te gebruiken, voor als de sluier niet op de rest kan wachten.
-    ROOMS.roomMap.value = before.value = directMap.value = direct.texture;
+    before.value = directMap.value = direct.texture;
+    if (isShown) ROOMS.roomMap.value = direct.texture;
     isFirst.value = false;
     for (let bounce = 1; bounce < (isLow ? 3 : 4); bounce++) {
       yield* draw(trace, to);
@@ -602,11 +699,12 @@ function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, sunDirectio
       before.value = from.texture;
     }
     yield* draw(fill, to);
-    lit.set(indoors, to);
-    ROOMS.roomMap.value = to.texture;
+    lit.set(indoors, (lit.get(indoors) ?? new Map<string, THREE.WebGL3DRenderTarget>()).set(by.name, to));
+    if (isShown) ROOMS.roomMap.value = to.texture;
     isDone = true;
   } finally {
-    for (const done of [direct, from, ...(isDone ? [] : [to]), trace, fill, screen.geometry, solidMap, spotMap]) done.dispose();
+    for (const done of [direct, from, ...(isDone ? [] : [to]), ...kept, screen.geometry, solidMap, spotMap]) done.dispose();
+    kept = [trace, fill];
   }
 }
 
@@ -614,7 +712,8 @@ function* calculate(indoors: Indoors, renderer: THREE.WebGLRenderer, sunDirectio
 export function relightRooms(): void {
   job?.steps.return();
   job = null;
-  for (const target of lit.values()) target.dispose();
+  endFade();
+  for (const kinds of lit.values()) for (const target of kinds.values()) target.dispose();
   lit.clear();
   ROOMS.roomMap.value = null;
 }

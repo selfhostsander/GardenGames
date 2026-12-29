@@ -8,6 +8,7 @@ import { quality } from './quality';
 import { SUN_MAP, SUN_MAP_GLSL } from './shadows';
 import { WORLD, finish, plain, surface } from './surface';
 import { TextBoard, seededRandom } from './textures';
+import { WEATHER } from './weatherShade';
 
 /**
  * Het podium na een toernooi, met ballonnen, confetti en vuurwerk. Alles hangt onder `root`, met x naar rechts en z naar de
@@ -189,7 +190,7 @@ function createConfetti(half: number, calm: boolean, random: () => number) {
   }
   return cloud({ position: [position, 3], odd: [odd, 1], tint: [tint, 3] }, new THREE.ShaderMaterial({
     ...blended,
-    uniforms: { ...SUN_MAP, sunColor: WORLD.sunColor, tall: { value: 900 }, clock: { value: 0 }, pace: { value: calm ? 0.5 : 1 } },
+    uniforms: { ...SUN_MAP, sunColor: WORLD.sunColor, worldAir: WEATHER.worldAir, tall: { value: 900 }, clock: { value: 0 }, pace: { value: calm ? 0.5 : 1 } },
     vertexShader: /* glsl */`
       attribute float odd;
       attribute vec3 tint;
@@ -222,6 +223,7 @@ function createConfetti(half: number, calm: boolean, random: () => number) {
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 sunColor;
+      uniform vec3 worldAir;
       varying vec3 vTint;
       varying vec3 vAt;
       varying vec3 vTurn;
@@ -231,7 +233,7 @@ function createConfetti(half: number, calm: boolean, random: () => number) {
         p = mat2( cos( vTurn.x ), sin( vTurn.x ), - sin( vTurn.x ), cos( vTurn.x ) ) * p;
         // Een draaiend papiertje wordt smaller als je er van opzij tegenaan kijkt.
         if ( abs( p.x ) > 0.72 || abs( p.y ) > 0.46 * max( 0.16, abs( vTurn.y ) ) ) discard;
-        vec3 light = sunColor * inSun( vAt ) * ( 0.09 + 0.17 * abs( vTurn.z ) ) + vec3( 0.34, 0.41, 0.5 );
+        vec3 light = sunColor * inSun( vAt ) * ( 0.09 + 0.17 * abs( vTurn.z ) ) + vec3( 0.34, 0.41, 0.5 ) * max( worldAir, vec3( 0.25 ) );
         gl_FragColor = vec4( vTint * light, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

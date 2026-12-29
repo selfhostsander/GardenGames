@@ -80,6 +80,7 @@ function smokeMaterial(): THREE.ShaderMaterial {
       uniform sampler2D colorMap;
       uniform sampler2D detailMap;
       uniform vec3 worldSun;
+      uniform vec3 worldAir;
       varying vec2 at;
       varying vec2 vSide;
       varying vec3 vShow;
@@ -99,7 +100,7 @@ function smokeMaterial(): THREE.ShaderMaterial {
         // Stof laat licht door, dus ook de kant in de schaduw is nog licht.
         float lit = 0.42 + 0.58 * dot( normal, toSun ) + 0.35 * pow( max( 0.0, - toSun.z ), 3.0 ) * ( 1.0 - paint.a );
         vec3 light = sunColor * max( lit, 0.06 ) * inSun( vAt ) * RECIPROCAL_PI * vShow.z;
-        light += vec3( 0.34, 0.41, 0.5 ) * ( 0.75 + 0.25 * normal.y ) * vShow.z + vRoom;
+        light += vec3( 0.34, 0.41, 0.5 ) * worldAir * ( 0.75 + 0.25 * normal.y ) * vShow.z + vRoom;
         gl_FragColor = vec4( paint.rgb * vTint * light, cover );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

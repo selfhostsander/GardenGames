@@ -114,7 +114,11 @@ function falconRooms(): Indoors {
       { axis: 'z', at: maxZ - thick, from: gate.x - gate.width / 2, to: gate.x + gate.width / 2, bottom: 0, top: gate.height, strength: 1.4, shine: 0, sunny: thick },
       { ...through, at: left.minX }, { ...through, at: left.maxX },
     ],
-    lamps: [],
+    // Branden alleen in het donker, en dan hangen er ook peertjes. Zie src/render/nightLights.ts.
+    lamps: [
+      { at: [gate.x, height - 0.24, (minZ + maxZ) / 2], color: '#ffc98c', strength: 0.3, isEvening: true },
+      { at: [(left.minX + left.maxX) / 2, passage.height - 0.2, (passage.minZ + passage.maxZ) / 2], color: '#ffc98c', strength: 0.2, isEvening: true },
+    ],
     solids: [],
   };
 }

@@ -50,6 +50,8 @@ export interface GameMap {
   colliders: readonly Collider[];
   /** Hoe dik de nevel is: 1 is gewoon, 0 is geen. */
   haze?: number;
+  /** Hoe dik de mist hier kan worden, als deel van gewoon. Alleen waar je iets ver weg goed moet zien. */
+  mist?: number;
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };

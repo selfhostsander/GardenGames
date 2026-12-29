@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { WET_BEGIN, WET_END } from './weatherShade';
 
 /**
  * Voor water en glas klopt de gewone belichting niet: je kijkt er doorheen. Dit vervangt alleen dat stuk van een
@@ -10,7 +11,9 @@ import type * as THREE from 'three';
 export function ownLight(shader: THREE.WebGLProgramParametersWithUniforms, declarations: string, code: string): void {
   const start = '#include <lights_physical_fragment>';
   const end = '#include <opaque_fragment>';
-  const { fragmentShader } = shader;
+  // Water en glas hebben zelf iets voor als het regent.
+  const [before, after] = [shader.fragmentShader.indexOf(WET_BEGIN), shader.fragmentShader.indexOf(WET_END)];
+  const fragmentShader = before < 0 ? shader.fragmentShader : shader.fragmentShader.slice(0, before) + shader.fragmentShader.slice(after + WET_END.length);
   shader.fragmentShader = `${fragmentShader.slice(0, fragmentShader.indexOf(start))}
     vec3 sun = vec3( 0.0 );
     #if NUM_DIR_LIGHTS > 0

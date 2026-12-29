@@ -56,7 +56,8 @@ export const BARN_LIGHT: Indoors = {
     ...WINDOWS.map((hole): Daylight => ({ axis: 'z', at: FRONT - SHELL, ...hole, strength: 1.5, sunny: wall })),
     { axis: 'z', at: FRONT - SHELL, ...DOORWAY, strength: 1.1, shine: 0, sunny: wall },
   ],
-  lamps: [],
+  // Brandt alleen in het donker, en dan hangt er ook een peertje. Zie src/render/nightLights.ts.
+  lamps: [{ at: [MIDDLE, EAVES - 0.45, (BACK + FRONT) / 2], color: '#ffc98c', strength: 0.3, isEvening: true }],
   solids: [],
 };
 

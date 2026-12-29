@@ -37,12 +37,13 @@ function createDust(): THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> 
       varying float vSeed;
       varying float vGlow;
       varying vec3 vAt;
+      uniform vec2 worldDrift;
       ${WORLD_GLSL}
       void main() {
         vSeed = step( 1.0, kind );
         float odd = fract( kind ) * 61.0;
         vec3 box = mix( vec3( 7.0, 3.4, 7.0 ), vec3( 13.0, 4.0, 13.0 ), vSeed );
-        vec3 drift = vec3( worldWind.x, 0.0, worldWind.y ) * worldTime * mix( 0.1, 0.24, vSeed );
+        vec3 drift = vec3( worldDrift.x, 0.0, worldDrift.y ) * mix( 0.1, 0.24, vSeed );
         drift += vec3( sin( worldTime * 0.31 + odd ), sin( worldTime * 0.23 + odd * 1.7 ) * 0.7, cos( worldTime * 0.27 + odd * 2.3 ) ) * mix( 0.22, 0.5, vSeed );
         drift.y -= worldTime * mix( 0.012, 0.05, vSeed );
         vec3 place = mod( position * box + drift - cameraPosition, box ) - box * 0.5 + cameraPosition;

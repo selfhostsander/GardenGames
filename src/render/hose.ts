@@ -10,6 +10,7 @@ import { craft, lathe } from './joinery';
 import { markLoose } from './loose';
 import { drum } from './metric';
 import { quality } from './quality';
+import { rainShake, type RainCoat } from './rainCoat';
 import { plain, surface } from './surface';
 import { seededRandom } from './textures';
 import { WaterDrops, WaterStream, type StreamPoint } from './waterDrops';
@@ -232,15 +233,17 @@ export class HoseView {
   }
 
   /** Maakt een dier nat zoals zijn houding zegt, met druppels eraf, en schudt het op het eind droog. Na `model.update`. */
-  soak(model: AnimalModel, pose: AnimalPose, floor: number, dt: number, calm: boolean): void {
+  /** `rain` is hoe nat het van de regen is. Wat het natst is telt, en droog wordt het pas als geen van tweeën het nog raakt. */
+  soak(model: AnimalModel, pose: AnimalPose, floor: number, dt: number, calm: boolean, rain: RainCoat | null = null): void {
     const left = pose.dead ? 0 : (pose.wet ?? 0);
+    const rained = pose.dead || !rain ? 0 : rain.wet;
     let coat = this.coats.get(model);
     if (!coat) {
-      if (left === 0) return;
+      if (left === 0 && rained === 0) return;
       // Wie net binnenkomt en al nat is, wordt niet nog een keer geraakt.
       this.coats.set(model, (coat = { left: left > WET_TIME - 0.5 ? 0 : left, amount: 0, owed: 0, turn: 0 }));
     }
-    if (left === 0 && coat.amount === 0) return;
+    if (left === 0 && rained === 0 && coat.amount === 0) return;
     const { drops, random } = this;
     const share = quality().tier === 'laag' ? 0.4 : 1;
     const around = (size: number) => (random() + random() - 1) * size;
@@ -251,16 +254,16 @@ export class HoseView {
       }
     }
     coat.left = left;
-    const wanted = soaked(left);
+    const wanted = Math.max(soaked(left), rained);
     coat.amount += (wanted - coat.amount) * Math.min(1, dt * SOAK_SPEED);
-    if (left === 0 && coat.amount < 0.01) coat.amount = 0;
+    if (wanted === 0 && coat.amount < 0.01) coat.amount = 0;
     soakAnimal(model.root, coat.amount);
 
-    const shake = shakeOff(left);
+    const shake = Math.max(shakeOff(left), rained > 0 ? rainShake(rain!) : 0);
     coat.turn += dt * SHAKES * Math.PI * 2;
     model.wring(Math.sin(coat.turn) * SHAKE_ANGLE * shake * (calm ? 0.3 : 1));
     // Druppels van zijn buik en kop, en bij het schudden een krans van water.
-    for (coat.owed += dt * share * (left > 0 ? 5 + 9 * Math.max(0, left - WET_TIME + 2) : 0) + dt * share * shake * (calm ? 40 : 150); coat.owed >= 1; coat.owed--) {
+    for (coat.owed += dt * share * (left > 0 ? 5 + 9 * Math.max(0, left - WET_TIME + 2) : rained * 4) + dt * share * shake * (calm ? 40 : 150); coat.owed >= 1; coat.owed--) {
       const angle = random() * Math.PI * 2;
       const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
       if (random() < shake) {

@@ -4,6 +4,7 @@ import { SOAKED_GLSL } from './animals/soaked';
 import type { Grain } from './metric';
 import { ROOMS_GLSL, roomUniforms } from './rooms';
 import { recipes, type SurfaceName } from './surfaces';
+import { MIRROR_GLSL, WEATHER, WEATHER_GLSL, wetSurface } from './weatherShade';
 
 /** Zoveel dieren tegelijk duwen het gras opzij. */
 export const MOST_FEET = 24;
@@ -62,7 +63,7 @@ ${NOISE_GLSL}
 ${ROOMS_GLSL}`;
 
 /** De uniforms bij `WORLD_GLSL`. */
-export const worldUniforms = () => ({ worldTime: WORLD.time, worldWind: WORLD.wind, worldSun: WORLD.sunDirection, ...roomUniforms() });
+export const worldUniforms = () => ({ worldTime: WORLD.time, worldWind: WORLD.wind, worldSun: WORLD.sunDirection, ...WEATHER, ...roomUniforms() });
 
 export interface Finish {
   /** Grote lichte en donkere vlekken over het hele ding, zodat je de herhaling van een plaatje niet ziet. Standaard 0.12. */
@@ -130,6 +131,7 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         uniform vec3 through;
         uniform float fuzz;
         ${WORLD_GLSL}
+        ${WEATHER_GLSL}
         ${DAPPLE_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float patchy = ${thin ? 'vPatchy' : 'dapple( vPlace * 0.9 ) * 0.6 + dapple( vPlace * 3.7 + 9.0 ) * 0.4'};
@@ -145,13 +147,17 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
           reflectedLight.directDiffuse += through * directLight.color * saturate( - dot( geometryNormal, directionalLights[ 0 ].direction ) ) * behind * RECIPROCAL_PI;
         #endif`)
       .replace('#include <lights_fragment_maps>', outdoors ? `#include <lights_fragment_maps>
-        const float outdoors = 1.0;` : `#include <lights_fragment_maps>
+        const float outdoors = 1.0;
+        ${MIRROR_GLSL}
+        if ( lampShine > 0.0 ) irradiance += lampLight( vPlace, inverseTransformDirection( geometryNormal, viewMatrix ) );` : `#include <lights_fragment_maps>
         vec3 roomLight;
         vec3 outward = inverseTransformDirection( geometryNormal, viewMatrix );
         float outdoors = skyShare( vPlace, outward, roomLight );
         // Ook onder een bed of in een kast moet je een dier nog zien zitten. In het licht merk je hier niets van.
         roomLight = sqrt( roomLight * roomLight + ( 1.0 - outdoors ) * vec3( 0.034, 0.032, 0.03 ) );
         irradiance = irradiance * outdoors + roomLight * PI;
+        ${MIRROR_GLSL}
+        if ( lampShine > 0.0 && outdoors > 0.0 ) irradiance += lampLight( vPlace, outward ) * outdoors;
         // Haartjes op de rand vangen licht van opzij.
         float rim = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
         irradiance *= 1.0 + fuzz * 1.6 * rim * rim * rim;
@@ -164,6 +170,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
             reflectedLight.indirectDiffuse += through * behindIt;
           #endif
         }`);
+    // Een dier heeft zijn eigen natte vacht.
+    if (!alive) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${wetSurface(thin)}#include <lights_physical_fragment>`);
     if (alive) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\nvarying float vSolid;\n${SOAKED_GLSL.declare}`)
@@ -192,7 +200,7 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
               float wetGlint = pow( saturate( dot( wetSide, normalize( wetSun + geometryViewDir ) ) ), 60.0 ) * smoothstep( 0.35, 0.75, wetPile );
               float wetRim = pow( 1.0 - saturate( dot( wetSide, geometryViewDir ) ), 3.0 );
               reflectedLight.directSpecular += vWet * directLight.color * wetGlint * 0.2;
-              reflectedLight.indirectSpecular += vWet * vec3( 0.5, 0.6, 0.7 ) * wetRim * 0.12;
+              reflectedLight.indirectSpecular += vWet * vec3( 0.5, 0.6, 0.7 ) * worldAir * wetRim * 0.12;
             }
           #endif
           vec3 totalDiffuse =`)
@@ -222,7 +230,8 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
           float roughnessFactor = clamp( ${own.rough} * packed.b, 0.03, 1.0 );`)
         .replace('#include <normal_fragment_maps>', `vec2 bend = packed.xy * 2.0 - 1.0;
           normal = normalize( tbn * vec3( bend * normalScale, sqrt( saturate( 1.0 - dot( bend, bend ) ) ) ) );`)
-        .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion( packed.a, material.diffuseContribution );
+        .replace('#include <aomap_fragment>', `packed.a = mix( packed.a, 1.0, wetPool );
+          reflectedLight.indirectDiffuse *= computeMultiBounceOcclusion( packed.a, material.diffuseContribution );
           reflectedLight.indirectSpecular *= computeSpecularOcclusion( saturate( dot( geometryNormal, geometryViewDir ) ), packed.a, material.roughness );
           reflectedLight.directDiffuse *= mix( 1.0, packed.a, 0.45 );`);
     }

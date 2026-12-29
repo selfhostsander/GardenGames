@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drum, slab } from './metric';
 import { canReflect, GARDEN_VIEW, SURROUNDINGS_GLSL, surroundingsDefines, surroundingsUniforms } from './mirror';
 import { ownLight } from './ownLight';
+import { shines } from './lights';
 import { clearGlass } from './panes';
 import { quality } from './quality';
 import { finish, plain } from './surface';
@@ -10,8 +11,8 @@ import { seededRandom } from './textures';
 import { markLoose } from './things';
 
 /**
- * Lampen die overdag aan staan. Ze geven zelf geen licht aan hun omgeving, want een echte lamp per peertje kost te veel.
- * Wat gloeit is veel feller dan wit, en krijgt daardoor vanzelf een gloed eromheen.
+ * Lampen die overdag aan staan. Een echte lamp per peertje kost te veel: wat ze 's nachts verlichten rekent
+ * src/render/lampField.ts één keer uit. Wat gloeit is veel feller dan wit, en krijgt daardoor vanzelf een gloed eromheen.
  */
 
 /** 1 als lampjes mogen flakkeren en wiegen, 0 als iemand liever heeft dat er weinig beweegt. */
@@ -179,6 +180,7 @@ export function lightLantern(lantern: THREE.Group, { flame, wax }: { flame: THRE
   const light = candle({ seed });
   light.position.y = 0.039;
   lantern.add(light);
+  shines(lantern, new THREE.Vector3(0, 0.22, 0), 0.8);
   const spill = glowSpill(0.22, 0.22, 0.35, seed);
   spill.rotation.x = -Math.PI / 2;
   spill.position.y = 0.0415;
@@ -307,6 +309,7 @@ export function stringLights(hooks: readonly THREE.Vector3[], { sag = 0.26, bulb
   const dark: THREE.BufferGeometry[] = [];
   const glass: THREE.BufferGeometry[] = [];
   const wires: THREE.BufferGeometry[] = [];
+  const root = new THREE.Group();
   const sides = isSimple() ? 4 : 7;
   const radius = 0.0046;
   for (let i = 0; i + 1 < hooks.length; i++) {
@@ -331,6 +334,7 @@ export function stringLights(hooks: readonly THREE.Vector3[], { sag = 0.26, bulb
     for (let k = 0; k < bulbs; k++) {
       const t = (k + 0.5) / bulbs;
       const parts = bulbParts(at(t), new THREE.Euler((random() - 0.5) * 0.24, random() * 6, (random() - 0.5) * 0.24), [4 * t * (1 - t) * 0.02, phase]);
+      shines(root, at(t).add(new THREE.Vector3(0, -0.1, 0)), 0.36);
       dark.push(parts.socket);
       glass.push(parts.glass);
       wires.push(parts.wire);
@@ -342,7 +346,6 @@ export function stringLights(hooks: readonly THREE.Vector3[], { sag = 0.26, bulb
       dark.push(withNumbers(withNumbers(arm, 'swing', 2, () => [0, 0]), 'twist', 1, () => [Math.PI / 2]));
     }
   }
-  const root = new THREE.Group();
   root.name = 'lichtsnoer';
   for (const [parts, material] of [[dark, cableMaterial()], [wires, filamentMaterial()], [glass, bulbMaterial()]] as const) {
     const mesh = markLoose(new THREE.Mesh(mergeGeometries([...parts]), material), 'cords');
@@ -415,6 +418,7 @@ export function wallLamp({ color = '#22302a' }: { color?: THREE.ColorRepresentat
   add(bulb(), undefined, 0, 0.19, out);
   const spill = glowSpill(0.4, 0.46, 0.14);
   add(spill, undefined, 0, 0.06, 0.0175);
+  shines(root, new THREE.Vector3(0, 0.06, out + 0.06), 1.3);
   return root;
 }
 

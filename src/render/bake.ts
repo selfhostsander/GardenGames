@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { keepLights } from './lights';
 import { familyOf, together } from './surface';
 import { unstick } from './unstick';
 
@@ -144,6 +145,7 @@ const isSmallGroup = (mesh: THREE.InstancedMesh): boolean => {
  */
 export function bakeGarden(root: THREE.Group, moving: readonly THREE.Object3D[]): void {
   root.updateMatrixWorld(true);
+  keepLights(root);
   const bins = new Map<string, { group: THREE.Group; castShadow: boolean; loose: unknown }>();
   const done: THREE.Mesh[] = [];
   const groups: THREE.InstancedMesh[] = [];

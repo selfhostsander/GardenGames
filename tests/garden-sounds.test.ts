@@ -119,6 +119,7 @@ beforeEach(() => {
   vi.stubGlobal('GainNode', FakeNode);
   vi.stubGlobal('StereoPannerNode', FakeNode);
   vi.stubGlobal('DynamicsCompressorNode', FakeNode);
+  vi.stubGlobal('BiquadFilterNode', FakeNode);
   vi.stubGlobal('AudioBufferSourceNode', FakeSource);
   vi.stubGlobal('Worker', FakeWorker);
 });

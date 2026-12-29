@@ -7,10 +7,10 @@ import type { LeafSpot, PetrykInfo } from '../sim/petryk';
 import { shootPodium, type Ceremony, type Frame } from '../sim/podium';
 import type { RaceInfo } from '../sim/race';
 import type { CarState } from '../sim/raceCar';
+import type { Weather } from '../sim/weather';
 import { CameraRig } from '../sim/cameraRig';
 import { groundHeight } from '../sim/pigeon';
 import type { WashState } from '../sim/washing';
-import type { Weather } from '../sim/weather';
 import { digs, isBathing, restInSand, shakeAt } from '../sim/sandBath';
 import { createAnimal, shapeAnimals } from './animals';
 import { crowdAt } from './animals/closeUp';
@@ -24,8 +24,9 @@ import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
 import { withBones } from './bones';
 import { bakeAgain, bakeFirst, bakeSome, isBaking, isBakingFirst } from './baker';
-import { Daylight } from './daylight';
+import { Daylight, SUNSHINE } from './daylight';
 import { EXPOSURE } from './film';
+import { soakAnimal } from './animals/soaked';
 import { Coop, type CoopEars, type CoopState } from './hens/coop';
 import { buildHideHouse } from './hideHouse';
 import { HoseView } from './hose';
@@ -42,14 +43,16 @@ import { Puff } from './puff';
 import { quality } from './quality';
 import { buildRace } from './race';
 import { RaceStage } from './raceStage';
-import { isLighting, lightRooms, relightRooms, setRooms } from './rooms';
+import { fadeRooms, isLighting, lightRooms, relightRooms, setOutside, setRooms, shinePanes } from './rooms';
 import { buildSail } from './sail';
 import { SandSpray } from './sandSpray';
-import { drawsFloats } from './sky';
+import { drawsFloats, SUN } from './sky';
 import { Sharpness } from './sharpness';
 import { MOST_FEET, WORLD } from './surface';
 import { WashView } from './wash/washView';
 import { buildWheat } from './wheat';
+import { LOOKS } from './weather';
+import { WeatherView } from './weatherView';
 import { buildYard } from './yard';
 
 const FIELD_OF_VIEW = 62;
@@ -172,6 +175,10 @@ export class SceneView {
   /** De waslijn in de lobbytuin, en wat iemand daarvan aanheeft. */
   readonly wash: WashView;
   private readonly motes = new Motes();
+  /** Regen, storm en wat daarbij hoort. */
+  readonly weather: WeatherView;
+  /** Alles wat door de lucht zweeft. Dat hoort niet stil op een foto te staan. */
+  private readonly adrift = new THREE.Group();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
   private readonly stage = new RaceStage();
   private podium: { ceremony: Ceremony; view: PodiumView; before: GameMap | null } | null = null;
@@ -214,7 +221,9 @@ export class SceneView {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = post ? THREE.NoToneMapping : THREE.CustomToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
-    this.daylight = new Daylight(this.renderer, this.scene);
+    this.weather = new WeatherView(map);
+    this.daylight = new Daylight(this.renderer, this.scene, this.weather.blend);
+    this.tellRooms(true);
     this.post = post ? new Post(this.renderer, this.daylight.sun) : null;
     void Promise.resolve(this.post?.prepare()).then(() => { this.isPostReady = true; });
     this.daylight.cover(map);
@@ -223,7 +232,8 @@ export class SceneView {
 
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
-    this.scene.add(this.spray.root, this.motes.root, this.stage.root, this.football.root);
+    this.adrift.add(this.motes.root, this.weather.root);
+    this.scene.add(this.spray.root, this.adrift, this.stage.root, this.football.root);
     this.garden = buildGarden();
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
@@ -245,6 +255,40 @@ export class SceneView {
     this.unveil(false);
     this.sharpness.rest();
     this.resize();
+  }
+
+  /**
+   * Het weer in alle tuinen. Het schuift in een paar seconden over. Met `instant` is het er meteen, voor wie net binnenkomt.
+   * Alleen beeld en geluid: aan de spelregels verandert niets.
+   */
+  setWeather(weather: Weather, instant = false): void {
+    if (this.weather.forced || !this.weather.blend.set(weather, instant)) return;
+    this.daylight.turn();
+    this.tellRooms(instant);
+    this.isTurning = true;
+  }
+
+  private isTurning = false;
+
+  /** Hoeveel licht er nu door de ramen komt. */
+  private tellRooms(instant: boolean): void {
+    const { weather } = this.weather.blend;
+    const { pane, sun } = LOOKS[weather];
+    setOutside({ name: weather, pane, sunDirection: SUN, sunColor: SUNSHINE.clone().multiplyScalar(sun) }, instant);
+  }
+
+  /** Zet lucht, licht en regen zoals ze op dit moment zijn. */
+  private updateWeather(dt: number): void {
+    const { weather, daylight, post, reflections } = this;
+    weather.update(dt, this.scene, this.camera.position, this.calm.matches, this.veil > 0);
+    daylight.show(weather.flash);
+    const { look, blend } = weather;
+    shinePanes(look.pane);
+    if (post) post.sunshine = Math.max(look.sun, look.moon);
+    if (!this.isTurning || !blend.isDone) return;
+    // Ramen en water spiegelen nog het vorige weer.
+    this.isTurning = false;
+    reflections.renew();
   }
 
   /** Is dit de tuin die je nu ziet? */
@@ -284,6 +328,7 @@ export class SceneView {
     setRooms(indoorsOf(map));
     this.showPetryk(null);
     this.daylight.cover(map);
+    this.weather.cover(map);
     this.reflections.cover(map);
     this.motes.cover(map);
     this.unveil(false);
@@ -362,6 +407,11 @@ export class SceneView {
       ball.radius = around;
       return frustum.intersectsSphere(ball);
     } }, ears);
+    // Een kip die los loopt wordt ook nat. In een kooi zit ze onder een dak.
+    for (const { where, rig } of this.coop.visible) {
+      const coat = this.weather.coat(rig, { x: rig.x, y: rig.floor + rig.air, z: rig.z }, dt, where === 'kooi');
+      if (coat) soakAnimal(rig.stand, coat.wet);
+    }
     if (!garden.root.visible) return;
     for (const [id, cage] of Object.entries(garden.cages) as [keyof typeof garden.cages, (typeof garden.cages)['tag']][]) {
       const { x, z } = layout.cages[id];
@@ -490,7 +540,7 @@ export class SceneView {
       animal.model.reach = this.coop.uproar.reachOf(pose.id);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       trampoline.carry(pose, animal.model.root);
-      this.hose.soak(animal.model, pose, floor, dt, this.calm.matches);
+      this.hose.soak(animal.model, pose, floor, dt, this.calm.matches, this.weather.coat(animal.model, pose, dt, animal.model.coated));
       animal.pose = pose;
     }
     this.pressGrass(all);
@@ -765,7 +815,9 @@ export class SceneView {
     // Achter de sluier merk je niet dat het maken van oppervlakken een beeld kost.
     bakeSome(this.veil > 0 ? 14 : 2, this.veil > 0);
     shapeAnimals(this.veil > 0 ? 10 : 2);
-    lightRooms(this.renderer, WORLD.sunDirection.value, WORLD.sunColor.value, hurry);
+    this.updateWeather(dt);
+    lightRooms(this.renderer, hurry);
+    fadeRooms(this.renderer, dt);
     if (hurry) this.unveil(true);
     /** Wat er voor het eerst getekend wordt terwijl het buiten beeld staat. */
     let extra: Newcomer[] = [];
@@ -805,11 +857,11 @@ export class SceneView {
       this.leaf.rotation.set(-0.45, this.time * 1.2, 0, 'YXZ');
     }
     this.daylight.update();
-    this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches);
+    this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches || (this.weather.look.sun <= 0 && this.veil <= 0));
     this.scene.updateMatrixWorld();
     const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...this.coop.visible.flatMap(({ rig, props }) => [rig.stand, ...props.children]), ...(this.child ? [this.child.root] : [])];
     withBones(this.renderer, moving, () => {
-      this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, mirrors);
+      this.reflections.update(this.camera, dt, this.adrift, isReady ? this.later.map(({ material }) => material) : null, mirrors);
       if (this.post) this.post.render(this.scene, this.camera);
       else this.renderer.render(this.scene, this.camera);
     });

@@ -6,6 +6,7 @@ import { slab } from './metric';
 import { quality } from './quality';
 import { WORLD, plain, surface } from './surface';
 import { seededRandom } from './textures';
+import { WEATHER } from './weatherShade';
 
 /**
  * Het graan langs de muren en de droge pollen op de baan. Eén vorm is een bosje halmen; de videokaart tekent dat bosje op
@@ -127,11 +128,11 @@ let straw: THREE.MeshStandardMaterial | null = null;
 const strawMaterial = () => (straw ??= plain('#ffffff', 0.85, 0, {
   vertexColors: true, side: THREE.DoubleSide, thin: true, behind: true, outdoors: true, patches: 0.16, through: '#4a3010', key: 'graan',
   extend: (shader) => {
-    Object.assign(shader.uniforms, { strawTime: WORLD.time, strawWind: WORLD.wind });
+    Object.assign(shader.uniforms, { strawTime: WORLD.time, strawWind: WORLD.wind, strawDrift: WEATHER.worldDrift });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float strawTime;\nuniform vec2 strawWind;')
+      .replace('#include <common>', '#include <common>\nuniform float strawTime;\nuniform vec2 strawWind;\nuniform vec2 strawDrift;')
       .replace('vPlace = ( modelMatrix * placeHere ).xyz;', /* glsl */`vPlace = ( modelMatrix * placeHere ).xyz;
-        vec2 drift = vPlace.xz - strawWind * strawTime * 1.6;
+        vec2 drift = vPlace.xz - strawDrift * 1.6;
         float gust = 0.5 + 0.5 * sin( drift.x * 0.9 + 1.4 * sin( drift.y * 0.7 ) );
         float sway = 0.04 + 0.13 * gust * gust + 0.018 * sin( strawTime * 5.0 + vPlace.x * 6.0 + vPlace.z * 9.0 );
         vPlace.xz += strawWind * sway * vPlace.y * vPlace.y;
