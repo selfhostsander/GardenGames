@@ -65,6 +65,8 @@ class FakeNode {
   to: (FakeNode | FakeParam)[] = [];
   started = false;
   end = Infinity;
+  /** Wanneer de opname uit zichzelf klaar is. */
+  private over = Infinity;
   onended: (() => void) | null = null;
   readonly buffer: FakeBuffer | undefined;
   constructor(_: unknown, options: Record<string, unknown> = {}) {
@@ -80,13 +82,14 @@ class FakeNode {
     return node;
   }
   disconnect() { this.to = []; }
-  start() {
+  start(_at = 0, _from = 0, length = Infinity) {
     this.started = true;
-    if (this.buffer) this.end = clock + this.buffer.samples.length / RATE / this.params.playbackRate!.value;
+    if (this.buffer) this.over = this.end = clock + Math.min(length,  this.buffer.samples.length / RATE / (this.params.playbackRate?.value ?? 1));
   }
   stop(at: number) {
     if (!this.started) throw new Error('stopt voor het begin');
-    if (this.end > clock) this.end = this.buffer ? Math.min(this.end, at) : at;
+    // De laatste keer telt, maar een opname gaat nooit langer door dan hij is.
+    if (this.end > clock) this.end = Math.min(this.over, at);
   }
 }
 interface FakeBuffer { samples: Float32Array; name: string; take: number }
@@ -365,6 +368,78 @@ describe('de motor', () => {
   it('kan tegen een snelheid die geen getal is', () => {
     const hens = lobby();
     expect(() => drive(hens, NaN, 0.1)).not.toThrow();
+  });
+});
+
+describe('de roep van het kindje', () => {
+  const FRAME = 1 / 60;
+  /** Zes seconden opname. In het stuk dat klinkt is de top een half, en daarbuiten nog harder. */
+  const samples = Float32Array.from({ length: RATE * 6 }, (_, i) => (i < RATE ? 0.9 : 0.5 * Math.sin(i / 20)));
+  const recorded = () => {
+    const hens = lobby();
+    hens.record({ samples, sampleRate: RATE, getChannelData: () => samples } as unknown as AudioBuffer, 1, 4);
+    return hens;
+  };
+  const shout = (hens: HenSounds, seconds: number, heard: Heard = CENTER, strength = 1) => {
+    for (let i = 0; i < Math.round(seconds / FRAME); i++) {
+      hens.play('roep', heard, strength);
+      advance(FRAME);
+    }
+  };
+  const level = (source: FakeNode) => 0.5 * (source.to[0] as FakeNode).gain.value;
+
+  it('is één keer de opname, harder dan een tok en zachter dan het dier van een ander', () => {
+    const hens = recorded();
+    shout(hens, 2);
+    expect(sources()).toHaveLength(1);
+    expect(sources()[0]!.buffer!.samples).toBe(samples);
+    expect(level(sources()[0]!)).toBeGreaterThan(0.09);
+    expect(level(sources()[0]!)).toBeLessThan(0.22);
+    advance(4);
+    expect(alive()).toEqual([]);
+  });
+
+  it('beweegt met hem mee', () => {
+    const hens = recorded();
+    shout(hens, 0.5, { gain: 1, pan: -0.5 });
+    const [source, , panner] = nodes;
+    const near = level(source!);
+    shout(hens, 0.5, { gain: 0.3, pan: 0.6 });
+    expect(level(source!)).toBeCloseTo(near * 0.3);
+    expect(panner!.pan.value).toBe(0.6);
+    expect(nodes).toHaveLength(3);
+  });
+
+  it('sterft vanzelf snel weg als hij uit beeld is, en begint later opnieuw', () => {
+    const hens = recorded();
+    shout(hens, 1);
+    advance(0.2);
+    expect(level(sources()[0]!)).toBe(0);
+    advance(0.6);
+    expect(alive()).toEqual([]);
+    shout(hens, 1);
+    expect(sources()).toHaveLength(2);
+    expect(level(sources()[1]!)).toBeGreaterThan(0.09);
+  });
+
+  it('zwijgt meteen als er in een ronde een kindje roept, en als de tuin weg is', () => {
+    for (const stop of [(hens: HenSounds) => { hens.mayCall = false; hens.hush(); }, (hens: HenSounds) => hens.clear()]) {
+      nodes = [];
+      const hens = recorded();
+      shout(hens, 1);
+      stop(hens);
+      expect(level(sources()[0]!)).toBe(0);
+      if (!hens.mayCall) shout(hens, 1);
+      advance(1);
+      expect(sources()).toHaveLength(1);
+      expect(alive()).toEqual([]);
+    }
+  });
+
+  it('maakt niets aan zonder opname, van te ver weg of met onzin', () => {
+    shout(lobby(), 0.1);
+    for (const [heard, strength] of [[{ gain: 0, pan: 0 }, 1], [CENTER, 0], [{ gain: NaN, pan: 0 }, 1], [CENTER, NaN]] as const) shout(recorded(), 0.1, heard, strength);
+    expect(nodes).toEqual([]);
   });
 });
 
