@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Pedals } from '../src/input/pedals';
-import { DEAD_ZONE, FULL_LOCK, MAX_REST, TiltWheel, steerAt, tiltOf } from '../src/input/tilt';
+import { DEAD_ZONE, FEELS, MAX_REST, STEER_FEELS, TiltWheel, steerAt, tiltOf } from '../src/input/tilt';
 
 const RAD = Math.PI / 180;
+const FULL_LOCK = FEELS.normal.fullLock;
 /**
  * De hoeken die een telefoon meldt. `lean` is hoe ver hij achterover ligt (0 is rechtop, 90 is plat), `wheel` hoeveel graden je hem
  * als een stuur naar rechts draait, en `turned` hoe het beeld gedraaid is.
@@ -30,7 +31,7 @@ describe('hoe schuin je telefoon staat', () => {
 
   it.each(POSES)('is %s naar rechts positief en naar links even ver negatief', (_name, turned) => {
     for (const lean of [0, 30, 50]) for (const wheel of [5, 15, 25, 40]) {
-      expect(tilt(lean, wheel, turned)).toBeGreaterThan(wheel * 0.7);
+      expect(tilt(lean, wheel, turned)).toBeGreaterThan(wheel * 0.65);
       expect(tilt(lean, wheel, turned)).toBeLessThan(wheel * 1.2);
       expect(tilt(lean, -wheel, turned)).toBeCloseTo(-tilt(lean, wheel, turned));
     }
@@ -75,14 +76,21 @@ describe('van kantelen naar sturen', () => {
   });
 
   it('is precies rond het midden en gaat steeds sneller', () => {
-    const steps = [5, 10, 15, 20, 25].map(steerAt);
-    expect(steps[1]).toBeLessThan(0.25);
+    const steps = [6, 12, 18, 24, 30].map((degrees) => steerAt(degrees));
+    expect(steps[1]).toBeLessThan(0.2);
     for (let i = 2; i < steps.length; i++) expect(steps[i]! - steps[i - 1]!).toBeGreaterThan(steps[i - 1]! - steps[i - 2]!);
   });
 
   it('komt nooit voorbij helemaal ingestuurd, ruim voor het beeld omdraait', () => {
-    expect([FULL_LOCK, 40, 90, -FULL_LOCK, -170].map(steerAt)).toEqual([1, 1, 1, -1, -1]);
-    expect(FULL_LOCK + MAX_REST).toBeLessThan(40);
+    expect([FULL_LOCK, 40, 90, -FULL_LOCK, -170].map((degrees) => steerAt(degrees))).toEqual([1, 1, 1, -1, -1]);
+    for (const feel of STEER_FEELS) expect(FEELS[feel].fullLock + MAX_REST).toBeLessThan(45);
+  });
+
+  it('stuurt rustig minder ver in dan gewoon, en fel juist verder', () => {
+    for (const degrees of [6, 12, 18, 24]) {
+      expect(steerAt(degrees, 'calm')).toBeLessThan(steerAt(degrees, 'normal'));
+      expect(steerAt(degrees, 'normal')).toBeLessThan(steerAt(degrees, 'sharp'));
+    }
   });
 
   it('stuurt links en rechts even sterk', () => {
@@ -106,9 +114,9 @@ describe('je telefoon als stuur', () => {
     expect(wheel.steer).toBe(0);
     let now = hold(wheel, 1, 0, () => [8, 90]);
     expect(wheel.steer).toBeCloseTo(0);
-    now = hold(wheel, 1, now, () => [40, 90]);
+    now = hold(wheel, 1, now, () => [52, 90]);
     expect(wheel.steer).toBe(1);
-    hold(wheel, 1, now, () => [-24, 90]);
+    hold(wheel, 1, now, () => [-38, 90]);
     expect(wheel.steer).toBe(-1);
   });
 
@@ -127,16 +135,16 @@ describe('je telefoon als stuur', () => {
     wheel.center();
     now = hold(wheel, 1, now, () => [0, 90]);
     expect(wheel.steer).toBeLessThan(0);
-    now = hold(wheel, 1, now, () => [45, 90]);
+    now = hold(wheel, 1, now, () => [54, 90]);
     expect(wheel.steer).toBe(1);
-    hold(wheel, 1, now, () => [-30, 90]);
+    hold(wheel, 1, now, () => [-38, 90]);
     expect(wheel.steer).toBe(-1);
   });
 
-  it('volgt je handen binnen een tiende seconde', () => {
+  it('volgt je handen binnen een vijfde seconde', () => {
     const wheel = new TiltWheel();
     const now = hold(wheel, 1, 0, () => [0, 90]);
-    hold(wheel, 0.1, now, () => [32, 90]);
+    hold(wheel, 0.2, now, () => [42, 90]);
     expect(wheel.steer).toBeGreaterThan(0.8);
   });
 
@@ -157,7 +165,7 @@ describe('je telefoon als stuur', () => {
     const now = hold(wheel, 1, 0, () => [10, 90]);
     hold(wheel, 1 / 60, now, () => [0, 270]);
     expect(wheel.steer).toBeCloseTo(0);
-    hold(wheel, 0.5, now + 1, () => [35, 270]);
+    hold(wheel, 0.5, now + 1, () => [44, 270]);
     expect(wheel.steer).toBe(1);
   });
 

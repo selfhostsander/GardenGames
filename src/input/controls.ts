@@ -2,6 +2,7 @@ import { DRIVE_SHARE } from '../sim/raceCar';
 import { Look } from './look';
 import { Motion, type TiltState } from './motion';
 import { Pedals, type Pedal } from './pedals';
+import type { SteerFeel } from './tilt';
 import { TouchPad } from './touchPad';
 
 const FORWARD = ['KeyW', 'ArrowUp'];
@@ -172,7 +173,9 @@ export class Controls {
   }
 
   /** Of je nu in een auto zit, en waarmee je die stuurt. De sensor staat alleen aan zolang dat zo is. */
-  setCar(inCar: boolean, steerWith: SteerWith): void {
+  setCar(inCar: boolean, steerWith: SteerWith, feel: SteerFeel = 'normal'): void {
+    this.motion.wheel.sense = feel;
+    this.pedals.sense = feel;
     if (inCar !== this.inCar) this.release();
     this.inCar = inCar;
     // Een laptop met een touchscherm kun je niet kantelen, ook al heeft hij soms wel een sensor.
@@ -296,7 +299,7 @@ export class Controls {
     };
   }
 
-  /** Gas en stuur in een race, los van waar de camera heen kijkt: met de toetsen, of met de pedalen en je telefoon. */
+  /** Gas en stuur in een race, los van waar de camera heen kijkt: met de toetsen, of met de pedalen en je telefoon. De auto stuurt nooit zelf mee. */
   driving(): { moveX: number; moveZ: number; sprint: boolean } {
     if (!this.active) return { moveX: 0, moveZ: 0, sprint: false };
     const pressed = (keys: string[]) => Number(keys.some((k) => this.held.has(k)));

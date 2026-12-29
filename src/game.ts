@@ -702,7 +702,7 @@ export class Game {
     const { controls } = this;
     const drives = round?.mode === 'race' && isControlling(round, selfId);
     const waits = round?.mode === 'race' && round.phase === 'counting' && ownRacer(round) !== undefined;
-    controls.setCar(drives || waits, this.settings.steerWith);
+    controls.setCar(drives || waits, this.settings.steerWith, this.settings.steerFeel);
     controls.motion.frame(dt);
     const { dashboard } = controls;
     // Met een menu open mag je je telefoon draaien. Daarna staat het beeld weer vast.

@@ -22,7 +22,7 @@ In de RC-race rijd je: **W** is gas, **S** remmen en achteruit, **A** en **D** s
 Op een telefoon rijd je de RC-race met pedalen, en stuur je door te kantelen:
 
 - **Gas** zit onder je rechterduim, **Rem** onder je linker. Houd je de rem vast als je stilstaat, dan rijd je achteruit. Je item staat op de ronde knop naast of boven de rem, en **Terug** boven het gas.
-- **Sturen:** houd je telefoon als een stuur vast en draai hem naar links of rechts. Een klein beetje is genoeg. Zoals je hem bij de start houdt, is rechtdoor. Zit je anders gaan zitten? Tik op het **stuurtje** onderaan, dan is het weer recht.
+- **Sturen:** houd je telefoon als een stuur vast en draai hem naar links of rechts. De auto stuurt nooit zelf mee. Laat voor een scherpe bocht even het gas los. Stuurt het te snel of te traag? Kies in het menu bij **Instellingen**, **Hoe fel je stuurt**: Rustig, Gewoon of Fel. Zoals je hem bij de start houdt, is rechtdoor. Zit je anders gaan zitten? Tik op het **stuurtje** onderaan, dan is het weer recht.
 - **Op een iPhone** tik je in het startvak eerst op **Stuur door te kantelen** en daarna op **Sta toe**. Zonder die tik mag het spel niet weten hoe je je telefoon houdt. Koos je per ongeluk iets anders? Sluit het spel dan helemaal af en open het opnieuw.
 - **Lukt kantelen niet**, of wil je het niet? Dan stuur je met de **stuurbalk** onder je linkerduim. Zelf kiezen kan in het menu bij **Instellingen**, **Sturen in de RC-race**. Hoe je je telefoon houdt, blijft op je telefoon; het spel stuurt alleen door hoe ver je stuur gedraaid is.
 

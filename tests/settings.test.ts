@@ -25,6 +25,14 @@ describe('sturen in de race', () => {
     saved = JSON.stringify({ name: 'Player', steerWith: 'voeten' });
     expect(loadSettings().settings.steerWith).toBe('tilt');
   });
+
+  it('stuurt gewoon, en onthoudt of je het rustiger of feller wilt', () => {
+    expect(loadSettings().settings.steerFeel).toBe('normal');
+    saveSettings({ ...loadSettings().settings, steerFeel: 'calm' });
+    expect(loadSettings().settings.steerFeel).toBe('calm');
+    saved = JSON.stringify({ name: 'Player', steerFeel: 'razend' });
+    expect(loadSettings().settings.steerFeel).toBe('normal');
+  });
 });
 
 describe('camera-afstand', () => {
