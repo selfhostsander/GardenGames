@@ -169,8 +169,13 @@ export class PoseBuffer {
   private readonly snapshots: { time: number; poses: Map<number, Pose> }[] = [];
 
   push(time: number, poses: Pose[]): void {
+    const last = this.snapshots.at(-1);
+    // Na een hapering stond iedereen stil. Dan schuiven ze bij vanaf waar je ze zag, in plaats van te verspringen.
+    if (last && time - last.time > DRAW_DELAY) this.snapshots.push({ time: time - DRAW_DELAY, poses: last.poses });
+    // Wat tegelijk aankomt, was onderweg opgehouden. Daarvan telt alleen het nieuwste.
+    else if (last?.time === time) this.snapshots.pop();
     this.snapshots.push({ time, poses: new Map(poses.map((pose) => [pose.id, pose])) });
-    if (this.snapshots.length > 30) this.snapshots.shift();
+    while (this.snapshots.length > 30) this.snapshots.shift();
   }
 
   /** Voor een andere map: oude plekken tellen niet meer. */

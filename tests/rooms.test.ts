@@ -5,7 +5,7 @@ import { createCode, parseCode } from '../src/net/code';
 import { GuestRoom, JoinError } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
 import { PROTOCOL_VERSION, packPigeon, parseClientMessage, parseHostMessage } from '../src/net/protocol';
-import { SILENCE_LIMIT, type Channel } from '../src/net/room';
+import { DRAW_DELAY, PoseBuffer, SILENCE_LIMIT, toPose, type Channel, type Pose } from '../src/net/room';
 import { hideHouse } from '../src/maps/hideHouse';
 import { orchardLayout, petrykOrchard } from '../src/maps/orchard';
 import { HEARTS, SAFE_TIME, START_SAFE_TIME, type FreeForAllInfo, type FreeForAllRound } from '../src/sim/freeForAll';
@@ -1146,6 +1146,31 @@ describe('Tikkertje met host en gast', () => {
     expect(host.poses(FakeChannel.time, 1)).toHaveLength(1);
     host.backToGarden();
     expect([host.round, host.map.id]).toEqual([null, 'garden']);
+  });
+});
+
+describe('de plekken van anderen', () => {
+  const at = (x: number): Pose[] => [toPose(1, { ...spawnPigeon(garden, 1), x })];
+  const seen = (buffer: PoseBuffer, time: number) => buffer.sample(time)[0]!.x;
+
+  it('verspringen niet na een hapering, maar schuiven bij', () => {
+    const buffer = new PoseBuffer();
+    for (let i = 0; i <= 15; i++) buffer.push(i / 15, at(i / 15));
+    expect(seen(buffer, 1)).toBeCloseTo(1 - DRAW_DELAY);
+    expect(seen(buffer, 1.5)).toBe(1);
+    // Alles wat onderweg was komt tegelijk aan.
+    for (const x of [1.1, 1.3, 1.5]) buffer.push(1.5, at(x));
+    expect(seen(buffer, 1.5)).toBeCloseTo(1);
+    expect(seen(buffer, 1.5 + DRAW_DELAY / 2)).toBeCloseTo(1.25);
+    expect(seen(buffer, 1.5 + DRAW_DELAY)).toBeCloseTo(1.5);
+  });
+
+  it('volgen zonder hapering precies wat er binnenkwam', () => {
+    const buffer = new PoseBuffer();
+    for (let i = 0; i <= 90; i++) {
+      buffer.push(i / 15, at(i / 15));
+      if (i > 3) expect(seen(buffer, i / 15 + 0.02)).toBeCloseTo(i / 15 + 0.02 - DRAW_DELAY);
+    }
   });
 });
 
