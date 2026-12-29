@@ -13,7 +13,7 @@ Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig
 | Lopen | **W A S D** | Zet je linkerduim links op het scherm en duw een kant op |
 | Rennen | **Shift** | Duw je duim verder, tot buiten de ring |
 | Kijken en sturen | Muis | Veeg rechts op het scherm |
-| Pikken, aanvallen en voerbakken gebruiken | Klik of **E** | **Pik**, of een korte tik rechts op het scherm |
+| Pikken, aanvallen, en kooien en voerbakken gebruiken | Klik of **E** | **Pik**, of een korte tik rechts op het scherm |
 | Springen | Spatie | **Spring** |
 | Menu | **Esc** | **Menu** rechtsboven |
 
@@ -38,6 +38,16 @@ Tips voor op je telefoon:
   3. Tik op **Voeg toe** en open het spel voortaan vanaf je beginscherm. Je vult daar één keer opnieuw je naam in.
 - Is er een nieuwe versie van het spel? Sluit het spel op je beginscherm dan helemaal af en open het opnieuw.
 - Hoor je niets op een iPhone? Kijk of hij op stil staat.
+
+## Een spel kiezen
+
+In de tuin staat een rij kooien met kippen. Elke kip hoort bij een spel, en de naam staat boven haar deurtje.
+
+1. **De host** loopt naar een kooi en pikt het slotje open. De kip komt eruit en gaat bij **Start** staan. Bij **Toernooi** kies je eerst welke spellen jullie spelen.
+2. Op het bord van Start staat welk spel gekozen is. Iedereen loopt erheen en pikt in de voerbak: dan ben je klaar.
+3. Is iedereen klaar, dan telt het spel af.
+
+Toch een ander spel? Pik bij een andere kooi, ook als het aftellen al begonnen is. Iedereen meldt zich dan opnieuw klaar. Ben je gast, dan kun je bij een kooi de regels lezen. Je dier en de instellingen kies je bij hun eigen voerbak.
 
 ## Samen spelen
 
