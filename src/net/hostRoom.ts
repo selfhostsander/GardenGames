@@ -13,6 +13,7 @@ import { STEP, lookOf, type PigeonInput, type PigeonState } from '../sim/pigeon'
 import { RaceRound } from '../sim/race';
 import { TagRound } from '../sim/tag';
 import { IMPOSTOR_LIMIT, Tournament, gamePoints, type TournamentInfo } from '../sim/tournament';
+import type { HighJump } from '../sim/trampoline';
 import { Visitors } from '../sim/visitors';
 import { Door, refuse, type JoinMessage } from './door';
 import type { GardenStatus } from './gardenStatus';
@@ -59,6 +60,7 @@ export class HostRoom implements Room {
   lobby: LobbyState;
   round: RoundInfo | null = null;
   tournament: TournamentInfo | null = null;
+  highest: HighJump | null = null;
 
   private game: RoundGame | null = null;
   /** Telt de punten en kiest het volgende spel, zolang er een toernooi bezig is. */
@@ -181,6 +183,7 @@ export class HostRoom implements Room {
     } else {
       this.visitors.tick();
       this.current = this.visitors.get(HOST_ID).state;
+      this.publishHighest();
     }
     // Geraakt of verplaatst: je staat meteen op je nieuwe plek, zonder erheen te schuiven.
     if (this.current.life !== this.previous.life) this.previous = this.current;
@@ -267,6 +270,8 @@ export class HostRoom implements Room {
       this.publishTournament(true);
     }
     this.publishPositions();
+    // Pas na de posities, want daarvoor is de gast nog aan het binnenkomen.
+    if (this.highest) send(channel, { type: 'highest', highest: this.highest });
   }
 
   private handle(id: number, guest: Guest, message: ClientMessage): void {
@@ -312,6 +317,14 @@ export class HostRoom implements Room {
   private publishLobby(): void {
     this.lobby = this.rules.state();
     for (const { channel } of this.guests.values()) send(channel, { type: 'lobby', lobby: this.lobby });
+  }
+
+  /** Een nieuw record op de hangmat. */
+  private publishHighest(): void {
+    const { highest } = this.visitors.jumps;
+    if (!highest || highest.height === this.highest?.height) return;
+    this.highest = { name: this.lobby.players.find(({ id }) => id === highest.id)?.name ?? '', height: highest.height };
+    for (const { channel } of this.guests.values()) send(channel, { type: 'highest', highest: this.highest });
   }
 
   /** Na elk spel van een toernooi: de punten, de tussenstand en het volgende spel. */

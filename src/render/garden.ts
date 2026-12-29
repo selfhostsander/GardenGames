@@ -27,6 +27,7 @@ import { plain, surface } from './surface';
 import * as tex from './textures';
 import { seededRandom, type TextBoard } from './textures';
 import { buildThing, markLoose } from './things';
+import { TrampolineView } from './trampoline';
 
 const FENCE_HEIGHT = 1.9;
 const FENCE_TINT = '#dabb9a';
@@ -44,6 +45,8 @@ export interface GardenView {
   startBowl: TextBoard;
   /** Laat zien bij welke voerbak of kooi je staat. */
   bowlGlow: BowlGlow;
+  /** De hangmat waar je op veert, met de hoogste sprong op de schutting. */
+  trampoline: TrampolineView;
   /** Alles wat beweegt, en dus niet samengevoegd mag worden. */
   moving: THREE.Object3D[];
   /** De dichte deur en muur tussen de keuken en de rest van het huis. */
@@ -103,7 +106,9 @@ export function buildGardenParts(): GardenView {
   root.add(hedge, outlook());
 
   // --- Voorwerpen uit de map ---
-  root.add(hammock(), wickerChair(), standingTable(), bench(), hydrangea(), sandbox(), picnicRug(garden.terrain));
+  const bed = hammock();
+  const trampoline = new TrampolineView(bed);
+  root.add(bed, trampoline.mark.root, wickerChair(), standingTable(), bench(), hydrangea(), sandbox(), picnicRug(garden.terrain));
   const bowlGlow = new BowlGlow();
   const { root: dishes, texts } = feedingBowls(bowlGlow);
   const { root: code, text: sign } = codeBoard();
@@ -132,7 +137,7 @@ export function buildGardenParts(): GardenView {
   texts.settings.write([{ text: 'Instellingen', size: 0.27 }]);
   texts.start.write([{ text: 'Start', size: 0.38 }]);
 
-  return { root, sign, cages, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, moving: [...bowlGlow.moving, ...moving], innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+  return { root, sign, cages, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, trampoline, moving: [...bowlGlow.moving, ...moving, ...trampoline.moving], innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }
 
 /** Onkruid in de naad tussen een muur en het gras, waar de maaier niet bij kan. */

@@ -413,6 +413,8 @@ export class SceneView {
     this.stage.update(all.filter(({ car }) => car), dt, this.calm.matches);
     const poses = all.filter(({ car }) => !car);
     const present = new Set<number>();
+    const { trampoline } = this.garden;
+    trampoline.update(poses, this.map.trampoline, dt, this.calm.matches);
     for (const pose of poses) {
       const kind = pose.kind ?? 'pigeon';
       present.add(pose.id);
@@ -451,6 +453,7 @@ export class SceneView {
       animal.model.calm = this.calm.matches;
       if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt, digs(kind) ? pose.yaw : undefined);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
+      trampoline.carry(pose, animal.model.root);
       animal.pose = pose;
     }
     this.pressGrass(all);

@@ -40,6 +40,8 @@ const hedge: Collider = {
 const inGarden = gardenThings.flatMap((thing) => collidersOf(thing, terrain(thing.x, thing.z)));
 const inHouse = [...facadeThings, ...kitchenThings].flatMap((thing) => collidersOf(thing));
 
+const cloth = inGarden.filter((c) => c.cloth);
+
 /** De tuin en de keuken, zonder de dichte binnendeur. Een map waarin die open is, bouwt hierop verder. */
 export const openGarden: readonly Collider[] = [...inGarden, hedge, ...houseColliders, ...inHouse];
 
@@ -55,5 +57,6 @@ export const garden: GameMap = {
     { id: 'settings', ...bowls.settings },
     { id: 'start', ...bowls.start },
   ],
+  trampoline: { ...layout.hammock, low: Math.min(...cloth.map(({ height }) => height)), cloth },
   spawn: { x: layout.rug.x, z: layout.rug.z, radius: 0.7, yaw: 0 },
 };

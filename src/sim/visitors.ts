@@ -3,6 +3,7 @@ import { nearestInteractable } from './interact';
 import { MAX_PLAYERS } from './lobby';
 import { STEP, lookOf, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState } from './pigeon';
 import { findVictim, type Place } from './round';
+import { Jumps } from './trampoline';
 
 /** Zoveel seconden ben je na het landen niet te raken. */
 export const SAFE_TIME = 1.5;
@@ -35,7 +36,12 @@ export function gardenVictim<T>(map: GameMap, attacker: Place, others: Iterable<
 export class Visitors {
   private readonly visitors = new Map<number, Visitor>();
 
-  constructor(private readonly map: GameMap) {}
+  /** De sprongen op de hangmat. */
+  readonly jumps: Jumps;
+
+  constructor(private readonly map: GameMap) {
+    this.jumps = new Jumps(map.trampoline);
+  }
 
   get all(): Visitor[] {
     return [...this.visitors.values()];
@@ -65,9 +71,10 @@ export class Visitors {
   /** Eén stap van een speler. */
   control(id: number, input: PigeonInput): void {
     const visitor = this.get(id);
-    const { pecks } = visitor.state;
-    visitor.state = stepPigeon(visitor.state, input, this.map);
-    if (visitor.state.pecks === pecks) return;
+    const before = visitor.state;
+    visitor.state = stepPigeon(before, input, this.map);
+    this.jumps.follow(visitor, before, this.all);
+    if (visitor.state.pecks === before.pecks) return;
     const targets = this.all.filter((other) => other !== visitor && other.safeLeft === 0);
     const victim = gardenVictim(this.map, visitor.state, targets, ({ state }) => state);
     if (!victim) return;

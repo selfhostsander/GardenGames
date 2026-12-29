@@ -859,6 +859,9 @@ export class Game {
     this.ui.setSlow(isControlling(round, selfId) && self.slow);
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     // Wie in een auto zit, loopt niet.
+    const { trampoline } = this.view.garden;
+    trampoline.mark.show(this.room.highest);
+    for (const landing of trampoline.landings) this.sounds.trampoline(heardFrom(ear, landing), landing.height);
     this.gardenSounds.update(animals.filter(({ car }) => !car), self.id, ear, map, dt);
     this.updateCoop(poses, ear, dt);
   }

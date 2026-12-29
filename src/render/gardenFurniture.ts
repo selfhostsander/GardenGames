@@ -102,11 +102,13 @@ export function hammock(): THREE.Group {
     const loose = across ** 4 * Math.sin(along * 5.2 + Math.sign(across)) * 0.012 * (1 - bunched);
     return v(along * half, cloth.height(along) + across ** 2 * cloth.rim(along) + pleat + crease + loose, across * cloth.halfWidth(along) + Math.cos(across * Math.PI * 6.5) * 0.006 * bunched);
   };
-  add(sheet(some(72), some(72), (u, w) => ({ p: place(u * 2 - 1, w * 2 - 1), uv: [u * cloth.length * 1.08, w * lap] })), doek);
+  const lapje = [sheet(some(72), some(72), (u, w) => ({ p: place(u * 2 - 1, w * 2 - 1), uv: [u * cloth.length * 1.08, w * lap] }))];
   for (const side of [-1, 1]) {
     const hem = Array.from({ length: some(60) + 1 }, (_, i) => place((i / some(60)) * 2 - 1, side));
-    add(limb(hem, () => 0.0065, 6, doek), doek);
+    lapje.push(limb(hem, () => 0.0065, 6, doek));
   }
+  // Het doek veert, met zijn touwen: zie src/render/trampoline.ts.
+  add(mergeGeometries(lapje), doek).userData.sags = 'cloth';
 
   const cords: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
@@ -136,7 +138,7 @@ export function hammock(): THREE.Group {
     const loose = coil.at(-1)!;
     cords.push(rope([loose, loose.clone().add(v(side * 0.004, -0.05, 0.014)), loose.clone().add(v(-side * 0.004, -0.13, 0.017)), loose.clone().add(v(side * 0.006, -0.2, 0.013))], 0.0072));
   }
-  markLoose(add(mergeGeometries(cords), surface('touw')), 'cords');
+  markLoose(add(mergeGeometries(cords), surface('touw')), 'cords').userData.sags = 'cords';
   return stand(root, thing);
 }
 

@@ -198,7 +198,12 @@ Alles staat langs de rand, zodat het midden één open gazon is: je loopt van he
 
 - Een hoge schutting van houten planken met een snoer lampjes
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
-- Een gestreepte hangmat, in de lengte langs de schutting. Je kunt er van beide kanten in
+- Een gestreepte hangmat, in de lengte langs de schutting. Je kunt er van beide kanten in. In de lobby is het ook een trampoline:
+  - Wie rond het landen op springen drukt, komt hoger dan de vorige keer, tot 2,3 meter boven het doek. Een tiende seconde ernaast maakt niets uit. Te vroeg, te laat, ingedrukt houden of rammen brengt je niet hoger, en zonder springen veer je uit
+  - Landt er iemand terwijl er anderen op het doek staan, dan gaan die mee omhoog. Dat beslist de host
+  - Hoog in de lucht stuur je minder en blijf je boven of vlak naast het doek, zodat niemand op de schutting, de schuur of de kooien belandt
+  - Op de schutting hangt een meetlat. Een bordje wijst de hoogste sprong aan sinds deze tuin open is, met de naam erbij. De host houdt dat bij
+  - In een ronde is het een gewone hangmat. De regels staan in `src/sim/trampoline.ts`, het beeld in `src/render/trampoline.ts` en `src/render/jumpMark.ts`
 - Twee planten in een bak, aan elk eind van de rij kooien één
 - Het huis van grijze steen, met twee verdiepingen, een puntdak en een keukendeur die openstaat
 - De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. De binnendeur naar de rest van het huis is in de lobby dicht en gaat alleen bij Hide & seek open

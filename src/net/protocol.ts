@@ -19,9 +19,10 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, type TournamentInfo, type TournamentPhase } from '../sim/tournament';
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
+import { parseBounce, parseHighJump, type HighJump } from '../sim/trampoline';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 37;
+export const PROTOCOL_VERSION = 38;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -51,6 +52,8 @@ export type HostMessage =
   | { type: 'round'; round: RoundInfo }
   /** De stand van het toernooi. Voor iedereen hetzelfde. */
   | { type: 'tournament'; tournament: TournamentInfo }
+  /** De hoogste sprong op de hangmat in deze tuin. Alleen als die verandert, en voor wie nieuw binnenkomt. */
+  | { type: 'highest'; highest: HighJump }
   /**
    * `ack` is het laatste invoernummer van de ontvanger dat de host verwerkt heeft. `stamina` is alleen
    * die van de ontvanger zelf: hoe moe een ander is, zou verraden wie een speler is.
@@ -131,6 +134,10 @@ export function parseHostMessage(data: unknown): HostMessage | null {
     case 'tournament': {
       const tournament = parseTournament(data.tournament);
       return tournament && { type: 'tournament', tournament };
+    }
+    case 'highest': {
+      const highest = parseHighJump(data.highest);
+      return highest && { type: 'highest', highest };
     }
     case 'positions': {
       if (!isCount(data.ack) || !Array.isArray(data.pigeons) || data.pigeons.length > 200) return null;
@@ -359,7 +366,9 @@ function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
   const car = data.car === undefined ? undefined : parseCar(data.car);
   if (data.car !== undefined && !car) return null;
-  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }) };
+  const bounce = data.bounce === undefined ? undefined : parseBounce(data.bounce);
+  if (data.bounce !== undefined && !bounce) return null;
+  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }), ...(bounce && { bounce }) };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -387,6 +396,7 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     emote: state.emote,
     emoteTime: round(state.emoteTime),
     ...(state.car && { car: packCar(state.car, round) }),
+    ...(state.bounce && { bounce: state.bounce }),
   };
 }
 

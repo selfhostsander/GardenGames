@@ -8,6 +8,7 @@ import { lookOf, stepPigeon, type PigeonInput, type PigeonState } from '../sim/p
 import { stepCar } from '../sim/raceCar';
 import type { Stamina } from '../sim/stamina';
 import type { TournamentInfo } from '../sim/tournament';
+import type { HighJump } from '../sim/trampoline';
 import { PROTOCOL_VERSION, parseHostMessage, type ClientMessage, type HostReason, type PigeonEntry } from './protocol';
 import { PoseBuffer, SILENCE_LIMIT, blendPose, isControlling, isSpectator, toPose, type Channel, type Pose, type Room } from './room';
 
@@ -33,6 +34,8 @@ export class GuestRoom implements Room {
   readonly isHost = false;
   /** Wordt één keer aangeroepen als de tuin wegvalt. */
   onEnd: (reason: JoinProblem) => void = () => {};
+
+  highest: HighJump | null = null;
 
   private readonly buffer = new PoseBuffer();
   /** Na een wissel van map of besturing geldt eerst de plek die de host geeft. */
@@ -203,6 +206,7 @@ export class GuestRoom implements Room {
     }
     if (message.type === 'tournament') this.tournament = message.tournament;
     if (message.type === 'round') this.changeRound(message.round);
+    if (message.type === 'highest') this.highest = message.highest;
     if (message.type === 'positions') this.reconcile(message.ack, message.stamina, message.pigeons);
     if (message.type === 'error') {
       this.channel.close();

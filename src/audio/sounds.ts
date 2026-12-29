@@ -206,6 +206,17 @@ export class Sounds {
     this.noise(0.05, 420, 0.2, this.place(heard));
   }
 
+  /** Het doek van de hangmat vangt een dier op en veert terug: een doffe plof, krakend touw en een veer. `height` is van hoe hoog het kwam, in meters. */
+  trampoline(heard: Heard, height: number): void {
+    const output = this.place(heard);
+    const force = Math.min(1, 0.25 + height / 2.4);
+    this.noise(0.13, 170, 0.5 * force, output);
+    this.noise(0.09, 620, 0.12 * force, output, 0.01);
+    for (let i = 0; i < 3; i++) this.tone(150 - i * 18, 118 - i * 12, 0.045, 0.035 * force, 'sawtooth', 0.03 + i * 0.05 + Math.random() * 0.015, output);
+    this.tone(92, 150 + 130 * force, 0.26, 0.17 * force, 'triangle', 0.1, output);
+    this.tone(188, 310 + 260 * force, 0.2, 0.05 * force, 'sine', 0.13, output);
+  }
+
   /** Een kip schudt zich uit in het zand, of een konijn graaft erin: zacht geritsel. */
   sand(heard: Heard): void {
     const output = this.place(heard);

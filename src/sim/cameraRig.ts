@@ -187,7 +187,9 @@ export class CameraRig {
     const map = this.nearby.around(garden, { x, y, z });
     this.follow(x, z, yaw, dt);
     // Loopt iets achter op een sprong, zodat je het dier echt ziet opspringen.
-    this.lift += (y - this.lift) * ease(7, dt);
+    // Op de trampoline gaat het zo hard dat je dier anders uit beeld schiet. Staat de camera dichtbij, dan mag hij minder achterlopen.
+    const behind = garden.trampoline ? Math.max(0, Math.abs(y - this.lift) - Math.min(0.5, this.distance.value * 0.25)) : 0;
+    this.lift += (y - this.lift) * ease(7 + 30 * behind, dt);
     const body = { x, y: y + BODY_HEIGHT, z };
     const back = facing(yaw, pitch);
     const coming = this.coming(map, body, yaw);

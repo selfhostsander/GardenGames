@@ -7,6 +7,7 @@ import { NO_BODY } from '../sim/round';
 import type { TournamentInfo } from '../sim/tournament';
 import type { CarState } from '../sim/raceCar';
 import type { Stamina } from '../sim/stamina';
+import type { HighJump } from '../sim/trampoline';
 import { lookOf, wrapAngle, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { FINE, type Condition } from './protocol';
 
@@ -56,6 +57,8 @@ export interface Room {
   readonly round: RoundInfo | null;
   /** Het toernooi dat bezig is, of null. */
   readonly tournament: TournamentInfo | null;
+  /** De hoogste sprong op de hangmat zolang deze tuin bestaat. */
+  readonly highest: HighJump | null;
   /** Waar je nu rondloopt: de tuin of de map van de ronde. */
   readonly map: GameMap;
   /** Waar de kop van je eigen dier na de laatste stap heen wijst. */

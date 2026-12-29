@@ -3,6 +3,7 @@ import { NO_EMOTE, stepEmote, type Emote, type EmoteState } from './emotes';
 import type { CarState } from './raceCar';
 import { isOver, toLocal, toWorld } from './shape';
 import { canRun, stepStamina, type Stamina } from './stamina';
+import { stepOnTrampoline, type Bounce } from './trampoline';
 
 /** Het spel rekent in vaste stapjes, zodat host en spelers op hetzelfde uitkomen. */
 export const STEP = 1 / 30;
@@ -83,6 +84,8 @@ export interface PigeonState extends EmoteState {
   stamina: Stamina | null;
   /** Alleen in een race: hoe het autootje eraan toe is waar het dier in zit. */
   car?: CarState;
+  /** Alleen op of boven de hangmat in de lobbytuin, zie src/sim/trampoline.ts. */
+  bounce?: Bounce;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -112,6 +115,10 @@ const clamp = (value: number, most: number) => Math.min(most, Math.max(-most, va
 
 /** Eén stap van een duif. Verandert de oude toestand niet. */
 export function stepPigeon(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
+  return map.trampoline ? stepOnTrampoline(state, input, map, map.trampoline, walk) : walk(state, input, map);
+}
+
+function walk(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState {
   let { y, vy, peckLeft, pecks } = state;
   const grounded = vy <= 0 && y <= groundHeight(state.x, state.z, y, map) + GROUND_MARGIN;
 

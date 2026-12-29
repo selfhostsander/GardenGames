@@ -15,6 +15,15 @@ export type Collider = {
   cloth?: true;
 } & ({ kind: 'box'; halfW: number; halfD: number; /** Gedraaid om zijn as, in radialen. */ turn?: number } | { kind: 'circle'; r: number });
 
+/** Doek waar je op kunt veren. `turn` is de richting van de lange kant, en `low` de hoogte van het laagste punt. */
+export interface Trampoline {
+  x: number;
+  z: number;
+  turn?: number;
+  low: number;
+  cloth: readonly Collider[];
+}
+
 /** Elke gamemode en het toernooi hebben een eigen kooi met dezelfde naam. De rest zijn voerbakken en het bord. */
 export type InteractableId = 'sign' | GameMode | 'tournament' | 'animal' | 'settings' | 'start';
 
@@ -44,6 +53,8 @@ export interface GameMap {
   interactables: readonly Interactable[];
   /** Spelers komen in een kring rond dit punt binnen. */
   spawn: { x: number; z: number; radius: number; yaw: number };
+  /** Alleen in de lobbytuin. In een ronde is de hangmat gewoon een hangmat. */
+  trampoline?: Trampoline;
   /** De parkourbaan die er nu in staat. Zijn botsvormen zitten al bij `colliders`. */
   course?: Course;
   /** Dezelfde tuin zonder die baan. Daar staat ook het podium, want dan is er plek. */
