@@ -1,3 +1,4 @@
+import type { SteerWith } from './input/controls';
 import type { Tier } from './render/quality';
 import { DEFAULT_ANIMAL, isAnimalKind, type AnimalKind } from './sim/animals';
 import { CAMERA_DISTANCE } from './sim/cameraRig';
@@ -18,6 +19,8 @@ export interface Settings {
   distance: number;
   /** Over welke schouder je kijkt. */
   shoulder: Shoulder;
+  /** Waarmee je op een telefoon stuurt in de RC-race. */
+  steerWith: SteerWith;
   /** Het dier dat je bent. */
   animal: AnimalKind;
   /** Hoe rijk het beeld is. Geldt vanaf de volgende keer laden. */
@@ -48,6 +51,7 @@ export function loadSettings(): { settings: Settings; isNew: boolean } {
       sensitivity: clamp(saved.sensitivity, SENSITIVITY.min, SENSITIVITY.max, 1),
       distance: clamp(saved.distance, CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, CAMERA_DISTANCE.normal),
       shoulder: saved.shoulder === 'left' ? 'left' : 'right',
+      steerWith: saved.steerWith === 'thumb' ? 'thumb' : 'tilt',
       animal: isAnimalKind(saved.animal) ? saved.animal : DEFAULT_ANIMAL,
       quality: QUALITY_CHOICES.find((choice) => choice === saved.quality) ?? 'auto',
     },
