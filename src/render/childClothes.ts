@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Clay, mix, smooth, type Net, type NetOptions, type Point } from './animals/clay';
+import { Gradual, type Steps } from './animals/steps';
 import { order } from './baker';
 import { finish, surface } from './surface';
 import { recipes } from './surfaces';
@@ -11,7 +12,7 @@ export const SHOULDER = { x: 0.11, y: 0.752 };
 export const ELBOW: Point = [0.01, -0.118, 0.004];
 export const WRIST: Point = [0.006, -0.222, -0.02];
 /** Midden van een been, en de bovenkant van een laars. */
-const LEG = 0.056;
+export const LEG = 0.056;
 const BOOT = 0.185;
 
 const KNIT = '#f4dfb6';
@@ -88,8 +89,28 @@ export function rolled({ positions, normals, index }: Net, axis: (y: number) => 
   return shape.setIndex(corners);
 }
 
+/** Hoe ver een been dat los moet kunnen lopen opzij staat terwijl het gemaakt wordt. Zo groeien zijn broekspijpen en laarsjes niet aan elkaar. */
+const SPREAD = 0.03;
+const spreadAt = (y: number, spread: number) => spread * Math.min(1, Math.max(0, (0.46 - y) / 0.17));
+/**
+ * Zet de benen daarna weer op hun plek. Een linkerbeen blijft links en een rechterbeen rechts: daaraan zie je straks wat bij welk
+ * been hoort. `least` is hoe ver alles van het midden blijft.
+ */
+function together(net: Net, spread: number, least: number): Net {
+  if (spread === 0) return net;
+  return { ...net, positions: net.positions.map((x, i) => {
+    if (i % 3 !== 0) return x;
+    const y = net.positions[i + 1]!;
+    const side = x < 0 ? -1 : 1;
+    // In het kruis zit alles nog aan elkaar vast. Daar schuift het midden niet mee.
+    const share = mix(Math.min(1, Math.abs(x) / SPREAD), 1, smooth(0.41, 0.37, y));
+    return side * Math.max(Math.min(Math.abs(x), least), Math.abs(x) - spreadAt(y, spread) * share);
+  }) };
+}
+
 /** Trui en tuinbroek aan één stuk; de shader tekent waar de een ophoudt en de ander begint. */
-function trunk(): Clay {
+function trunk(spread = 0): Clay {
+  const leg = LEG + spread;
   const clay = new Clay()
     .ball(0, [0, 0.695, 0.004], [0.1, 0.088, 0.074])
     // Een kindje heeft een bol buikje en een holle rug.
@@ -97,8 +118,8 @@ function trunk(): Clay {
     .ball(0, [0, 0.49, 0.008], [0.105, 0.074, 0.088], { blend: 0.05 })
     .ball(0, [0, 0.45, 0.034], [0.09, 0.062, 0.07], { blend: 0.04 })
     .limb(0, [0.03, 0.77, 0.004], [SHOULDER.x - 0.012, SHOULDER.y, 0.004], 0.04, 0.0385, { twin: 0, blend: 0.035 })
-    .limb(0, [0.05, 0.46, 0.008], [LEG, 0.29, -0.004], 0.06, 0.05, { twin: 0, blend: 0.02 })
-    .limb(0, [LEG, 0.29, -0.004], [LEG, 0.17, 0.006], 0.05, 0.043, { twin: 0, blend: 0.012 })
+    .limb(0, [0.05, 0.46, 0.008], [leg, 0.29, -0.004], 0.06, 0.05, { twin: 0, blend: 0.02 })
+    .limb(0, [leg, 0.29, -0.004], [leg, 0.17, 0.006], 0.05, 0.043, { twin: 0, blend: 0.012 })
     // De boord van de trui, met een kuil waar de nek in zit.
     .limb(0, [0, 0.785, 0.004], [0, 0.812, 0.001], 0.053, 0.047, { blend: 0.014 })
     .ball(0, [0, 0.842, 0.001], [0.043, 0.036, 0.043], { cut: true, blend: 0.006 });
@@ -110,12 +131,12 @@ const sleeve = () => new Clay()
   .limb(1, ELBOW, [mix(ELBOW[0], WRIST[0], 0.85), mix(ELBOW[1], WRIST[1], 0.85), mix(ELBOW[2], WRIST[2], 0.85)], 0.0335, 0.0295, { blend: 0.012 })
   .limb(1, [WRIST[0], WRIST[1] + 0.012, WRIST[2] + 0.003], [WRIST[0], WRIST[1] - 0.012, WRIST[2] - 0.003], 0.0245, 0.0235, { blend: 0.006 });
 
-const boots = () => new Clay()
-  .limb(0, [LEG, BOOT - 0.01, 0.006], [LEG + 0.001, 0.07, 0.01], 0.0535, 0.0385, { twin: 0 })
-  .limb(0, [LEG + 0.001, 0.044, 0.014], [LEG + 0.006, 0.034, -0.06], 0.0405, 0.0325, { twin: 0, blend: 0.02 })
-  .ball(0, [LEG + 0.007, 0.034, -0.068], [0.0375, 0.0305, 0.04], { twin: 0, blend: 0.018 })
+const boots = (leg = LEG) => new Clay()
+  .limb(0, [leg, BOOT - 0.01, 0.006], [leg + 0.001, 0.07, 0.01], 0.0535, 0.0385, { twin: 0 })
+  .limb(0, [leg + 0.001, 0.044, 0.014], [leg + 0.006, 0.034, -0.06], 0.0405, 0.0325, { twin: 0, blend: 0.02 })
+  .ball(0, [leg + 0.007, 0.034, -0.068], [0.0375, 0.0305, 0.04], { twin: 0, blend: 0.018 })
   // Van boven recht afgesneden; daar verdwijnt de broekspijp erin.
-  .ball(0, [LEG, BOOT + 0.52, 0.006], 0.5, { twin: 0, cut: true, blend: 0.005 });
+  .ball(0, [leg, BOOT + 0.52, 0.006], 0.5, { twin: 0, cut: true, blend: 0.005 });
 
 const EDGES = /* glsl */`
 /** Hoe ver binnen een rechthoek met ronde hoeken, in meters. */
@@ -291,26 +312,40 @@ export interface Garment {
 let fabrics: { body: THREE.Material; sleeve: THREE.Material; boots: THREE.Material; buttons: THREE.Material } | null = null;
 const materials = () => (fabrics ??= { body: clothes(true), sleeve: clothes(false), boots: rubber(), buttons: brass() });
 
-/** Wat om het lijf en de benen zit. `isFine` is voor dichtbij. */
-export function bodyClothes(isFine: boolean): Garment[] {
-  const clay = trunk();
-  const net = (from: Clay, options: NetOptions, folds: (x: number, y: number, z: number) => number) => pleat(from.net(options), folds);
+/** Alle stoffen van zijn kleren. */
+export const clothFabrics = (): THREE.Material[] => Object.values(materials());
+
+interface BodyShapes { cloth: THREE.BufferGeometry; boots: THREE.BufferGeometry; buttons: THREE.BufferGeometry }
+function* bodySteps(isFine: boolean, spread: number): Steps<BodyShapes> {
+  const clay = trunk(spread);
+  const net = function* (from: Clay, options: NetOptions, folds: (x: number, y: number, z: number) => number): Steps<Net> {
+    const bare = yield* from.netSteps(options);
+    yield;
+    // Zo ver opzij loopt de naad uit zijn kruis niet over zijn dijen, en blijft een plooi aan zijn eigen kant.
+    return pleat(together(bare, spread, 0.009), folds);
+  };
   const collar = (_x: number, y: number) => y - 0.768;
   const cell = (near: number, far: number) => (isFine ? near : far);
   const wool = (shape: Net) => rolled(shape, () => [0, 0.004], 3);
-  return [
-    { shape: mergeGeometries([
-      wool(net(clay, { cell: cell(0.0138, 0.04), within: (x, y) => -collar(x, y) }, trouserFolds)),
-      wool(net(clay, { cell: cell(0.0095, 0.018), within: collar }, () => 0)),
-    ]), material: materials().body },
-    { shape: drop(flatten(boots().net({ cell: cell(0.0125, 0.035) }))), material: materials().boots },
-    { shape: buttons(clay, cell(18, 6)), material: materials().buttons },
+  const [low, high] = [
+    yield* net(clay, { cell: cell(0.0138, 0.04), within: (x, y) => -collar(x, y) }, trouserFolds),
+    yield* net(clay, { cell: cell(0.0095, 0.018), within: collar }, () => 0),
   ];
+  yield;
+  const cloth = mergeGeometries([wool(low), wool(high)]);
+  yield;
+  return { cloth, boots: drop(flatten(together(yield* boots(LEG + spread).netSteps({ cell: cell(0.0125, 0.035) }), spread, 0.001))), buttons: buttons(clay, cell(18, 6)) };
+}
+const [bodies, walkers] = [0, SPREAD].map((spread) => [true, false].map((isFine) => new Gradual(() => bodySteps(isFine, spread)))) as [Gradual<BodyShapes>[], Gradual<BodyShapes>[]];
+
+/** Wat om het lijf en de benen zit. `isFine` is voor dichtbij. Met `walks` zitten de benen los van elkaar, voor wie echt moet lopen. */
+export function bodyClothes(isFine: boolean, walks = false): Garment[] {
+  const { cloth, boots, buttons } = (walks ? walkers : bodies)[isFine ? 0 : 1]!.get();
+  return [{ shape: cloth, material: materials().body }, { shape: boots, material: materials().boots }, { shape: buttons, material: materials().buttons }];
 }
 
-/** Eén mouw, met zijn schouder op nul. Buigt bij de elleboog: gewricht 0 is de schouder, 1 de onderarm. */
-export function sleeveClothes(isFine: boolean): Garment {
-  const cast = sleeve().cast({ cell: isFine ? 0.012 : 0.026 }, 0.01);
+function* sleeveSteps(isFine: boolean): Steps<THREE.BufferGeometry> {
+  const cast = yield* sleeve().castSteps({ cell: isFine ? 0.012 : 0.026 }, 0.01);
   const axis = (y: number) => {
     const t = Math.max(0, Math.min(1, (y - ELBOW[1]) / (WRIST[1] - ELBOW[1])));
     return [mix(ELBOW[0], WRIST[0], t), mix(ELBOW[2], WRIST[2], t)] as const;
@@ -327,5 +362,12 @@ export function sleeveClothes(isFine: boolean): Garment {
   }
   shape.setAttribute('skinIndex', new THREE.BufferAttribute(bones, 4));
   shape.setAttribute('skinWeight', new THREE.BufferAttribute(weights, 4));
-  return { shape, material: materials().sleeve };
+  return shape;
 }
+const sleeves = [true, false].map((isFine) => new Gradual(() => sleeveSteps(isFine)));
+
+/** Eén mouw, met zijn schouder op nul. Buigt bij de elleboog: gewricht 0 is de schouder, 1 de onderarm. */
+export const sleeveClothes = (isFine: boolean): Garment => ({ shape: sleeves[isFine ? 0 : 1]!.get(), material: materials().sleeve });
+
+/** Al het rekenwerk aan de kleren van een kindje dat loopt. */
+export const walkParts: readonly Gradual<unknown>[] = [...walkers, ...sleeves];

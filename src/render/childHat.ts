@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mix, smooth, Clay, type Point } from './animals/clay';
 import { HAIR_SHINE } from './animals/fur';
 import { blendFor } from './animals/plumage';
+import { Gradual, type Steps } from './animals/steps';
 import { rolled, type Garment } from './childClothes';
 import { BRIM, SKULL, fromBrim, skull } from './childHead';
 import { finish, surface } from './surface';
@@ -16,7 +17,7 @@ const ROUNDS = 2;
 const along = (far: number): Point => [BRIM.at[0] + BRIM.up[0] * far, BRIM.at[1] + BRIM.up[1] * far, BRIM.at[2] + BRIM.up[2] * far];
 
 /** Een gebreide muts met een omgeslagen rand, die van achteren een beetje uitzakt. */
-function hatShape(isFine: boolean): THREE.BufferGeometry {
+function* hatSteps(isFine: boolean): Steps<THREE.BufferGeometry> {
   // Een heel grote bal snijdt bijna recht af.
   const clay = new Clay()
     .ball(0, [0, 0.158, SKULL[2] - 0.001], [0.0875, 0.09, 0.1055])
@@ -25,7 +26,7 @@ function hatShape(isFine: boolean): THREE.BufferGeometry {
     .ball(0, [0.004, 0.2, 0.045], [0.052, 0.0415, 0.056], { blend: 0.05 })
     .ball(0, along(-0.5), 0.5, { cut: true, blend: 0.009 });
   const head = skull();
-  const net = clay.net({ cell: isFine ? 0.0068 : 0.021, within: (x, y, z) => head.distance(x, y, z) + (isFine ? 0.004 : 0.009) });
+  const net = yield* clay.netSteps({ cell: isFine ? 0.0068 : 0.021, within: (x, y, z) => head.distance(x, y, z) + (isFine ? 0.004 : 0.009) });
   const shape = rolled(net, () => [0, SKULL[2]], ROUNDS);
   // Naar de top toe lopen de rijen steken naar elkaar toe. Hoe hoog een steek zit, meten we daarom over de bol.
   const [place, uv] = [shape.attributes.position!, shape.attributes.uv!];
@@ -185,6 +186,14 @@ function hairMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
+const hats = [true, false].map((isFine) => new Gradual(() => hatSteps(isFine)));
+const hairs = [true, false].map((isFine) => new Gradual(function* () { return hairShape(isFine); }));
+
 /** De muts met het haar dat eronderuit komt. */
-export const childHat = (isFine: boolean): Garment => ({ shape: hatShape(isFine), material: wool() });
-export const childHair = (isFine: boolean): Garment => ({ shape: hairShape(isFine), material: hairMaterial() });
+export const childHat = (isFine: boolean): Garment => ({ shape: hats[isFine ? 0 : 1]!.get(), material: wool() });
+export const childHair = (isFine: boolean): Garment => ({ shape: hairs[isFine ? 0 : 1]!.get(), material: hairMaterial() });
+
+/** Al het rekenwerk aan de muts en het haar. */
+export const hatParts: readonly Gradual<unknown>[] = [...hats, ...hairs];
+export const hatFabric = (): THREE.Material => wool();
+export const hairFabric = (): THREE.Material => hairMaterial();
