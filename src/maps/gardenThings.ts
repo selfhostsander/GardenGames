@@ -235,6 +235,14 @@ const shedRoof: Thing<GardenLook> = {
   parts: [block('roof', [bounds.maxX - bounds.minX - 1.9, 0.14, 2.8], [0, 2.5, 0])],
 };
 
+/** De kraan steekt uit de muur van de schuur. De slang eraan ligt los in het gras, zie src/render/hose.ts. */
+const tap: Thing<GardenLook> = {
+  name: 'kraan',
+  x: layout.tap.x,
+  z: layout.tap.z + 0.1,
+  parts: [block('metal', [0.11, 0.24, 0.21], [0, layout.tap.height - 0.14, 0], { hidden: true })],
+};
+
 /** De poort zit in de achterwand; alleen de klink steekt echt uit. */
 const gateHandle: Thing<GardenLook> = {
   name: 'klink van de poort',
@@ -266,5 +274,6 @@ export const gardenThings: readonly Thing<GardenLook>[] = [
   shedWindow,
   shedRoof,
   wallShelf,
+  tap,
   gateHandle,
 ];

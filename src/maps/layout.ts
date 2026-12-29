@@ -82,6 +82,13 @@ export const layout = {
   /** Het krijtbord met de stand, schuin voor de linkerpot. Zo blijven de stoel en de hangmat vrij. */
   scoreboard: { x: -3.75, z: -0.15, turn: 0.75 },
   rug: { x: 0, z: 3.1, width: 3.2, depth: 2 },
+  /** Aan de muur van de schuur, tussen het rek en de regenpijp. Je pikt erop vanaf een plek `away` meter ervoor. */
+  tap: { x: 3.38, z: -5, height: 0.34, away: 0.42, reach: 0.45 },
+  /**
+   * De slang loopt tussen de plant en de stoel door. `end` is waar het uiteinde ligt: voor de stoel, zodat je hem vanaf het
+   * kleed ziet zwiepen. Hij spuit over het hele gazon, `lawn`, dus ook bij de kooien en bij Start.
+   */
+  hose: { by: [[3.42, -4.45], [3.38, -4], [3.05, -3.6], [2.6, -3.5], [2.3, -3.1], [2.22, -2.5], [2.45, -1.9]], end: { x: 3.3, z: -0.75 }, lawn: { x: -0.3, z: -0.3, halfW: 4.6, halfD: 2.9 } },
   /** Langs de rechterkant, met de keuken erin. */
   house,
 } as const;

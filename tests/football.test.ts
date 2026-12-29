@@ -238,7 +238,7 @@ describe('waar een pik voor is', () => {
 
   it('voor de bak of kooi als je daarnaar kijkt', () => {
     for (const bowl of garden.interactables) {
-      const from = animal(bowl.x, bowl.z + 0.5, 0);
+      const from = animal(bowl.x, bowl.z + Math.min(0.5, bowl.reach * 0.9), 0);
       if (!isFree(from.x, from.z)) continue;
       expect(canShoot(garden, from, at(from.x + 0.2, from.z - 0.2)), bowl.id).toBe(false);
     }

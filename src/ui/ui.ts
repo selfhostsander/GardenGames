@@ -148,6 +148,7 @@ const prompts: Record<Other, (state: UiState) => string> = {
   sign: () => 'Samen spelen',
   animal: () => 'Verander in een ander dier',
   settings: () => 'Instellingen openen',
+  tap: () => 'Aan de kraan draaien',
   start: (state) => (state.trip ? 'Je bent onderweg' : needsPlayers(state.lobby) ? 'Je hebt nog een speler nodig' : selfOf(state)?.ready ? 'Toch niet klaar' : 'Ik ben klaar'),
 };
 
@@ -156,6 +157,7 @@ const shortPrompts: Record<Other, (state: UiState) => string> = {
   sign: prompts.sign,
   animal: () => 'Kies je dier',
   settings: () => 'Instellingen',
+  tap: () => 'Kraan',
   start: (state) => (!state.trip && needsPlayers(state.lobby) ? 'Vanaf 2 spelers' : prompts.start(state)),
 };
 const promptFor = (id: InteractableId, state: UiState, isShort: boolean): PromptText =>

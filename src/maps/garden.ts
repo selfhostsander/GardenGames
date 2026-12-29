@@ -19,7 +19,7 @@ const hills: Hill[] = [
   { x: 3.85, z: 3.75, height: 0.22, radius: 1.25 },
 ];
 
-const { sign, bowls, cages } = layout;
+const { sign, bowls, cages, tap } = layout;
 const terrain = createTerrain(hills);
 
 const { minX, maxX, minZ, maxZ } = layout.bounds;
@@ -56,6 +56,7 @@ export const garden: GameMap = {
     { id: 'animal', ...bowls.animal },
     { id: 'settings', ...bowls.settings },
     { id: 'start', ...bowls.start },
+    { id: 'tap', x: tap.x, z: tap.z + tap.away, reach: tap.reach },
   ],
   trampoline: { ...layout.hammock, low: Math.min(...cloth.map(({ height }) => height)), cloth },
   spawn: { x: layout.rug.x, z: layout.rug.z, radius: 0.7, yaw: 0 },

@@ -19,6 +19,7 @@ import {
 import { isOver } from '../src/sim/shape';
 import { RaceCar } from '../src/render/cars/car';
 import { NestBox } from '../src/render/raceItems';
+import { BowlGlow } from '../src/render/bowlGlow';
 import { Lawn } from '../src/render/lawn';
 import { fakeCanvas } from './fakeCanvas';
 import { findGaps } from './gaps';
@@ -29,6 +30,7 @@ describe('alles is solide', () => {
   let orchardRoot: THREE.Object3D;
   let houseRoot: THREE.Object3D;
   let innerDoor: THREE.Object3D;
+  let hose: THREE.Object3D;
 
   beforeAll(async () => {
     vi.stubGlobal('document', { createElement: fakeCanvas });
@@ -38,11 +40,19 @@ describe('alles is solide', () => {
     houseRoot = buildHideHouse();
     const { buildOrchardParts } = await import('../src/render/orchard');
     orchardRoot = buildOrchardParts().root;
+    const { HoseView } = await import('../src/render/hose');
+    hose = new HoseView(new BowlGlow()).root;
   }, 30000);
   afterAll(() => vi.unstubAllGlobals());
 
   it('in de tuin en de keuken kun je nergens doorheen, behalve door de uitzonderingen', () => {
     expect(findGaps(root).join('\n')).toBe('');
+  });
+
+  it('ook de kraan is solide, en de tuinslang met opzet niet', () => {
+    hose.updateMatrixWorld(true);
+    for (const map of [garden, hideHouse]) expect(findGaps(hose, map).join('\n')).toBe('');
+    expect(findGaps(hose, { ...garden, colliders: [] }).join()).toContain('kraan is niet solide');
   });
 
   it('groeit er geen gras door de voerbakken en de zandbak', () => {
@@ -155,7 +165,7 @@ describe('alles is solide', () => {
     const used = new Set<unknown>();
     // Een vlam hoort bij een auto en een nestkastje bij een race, dus die staan niet in een tuin.
     const car = new RaceCar({ kind: 'racer', color: '#ffffff', number: 1 });
-    for (const part of [root, orchardRoot, car.root, new NestBox().root]) part.traverse((object) => used.add(object.userData.loose));
+    for (const part of [root, orchardRoot, hose, car.root, new NestBox().root]) part.traverse((object) => used.add(object.userData.loose));
     for (const why of Object.keys(LOOSE)) expect(used, `"${why}" kan weg uit src/maps/loose.ts`).toContain(why);
   });
 

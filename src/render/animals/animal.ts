@@ -20,6 +20,8 @@ export interface AnimalPose {
   dead?: boolean;
   /** Heeft het slablaadje van Petryk in zijn bek. */
   carries?: boolean;
+  /** Zoveel seconden is het nog nat van de tuinslang. */
+  wet?: number;
   /** Verandert als het dier omviel en ergens anders opnieuw begint. */
   life?: number;
   /** Aantal emotes tot nu toe, en de emote die nu bezig is of 0. */
@@ -195,6 +197,9 @@ export abstract class AnimalModel {
   private fallsFrom = 0;
   private points: THREE.Vector3[] | null = null;
   private resting: Rest | null = null;
+  /** Hoe scheef het dier zich droog schudt, en hoe scheef het daardoor nu staat. */
+  private twist = 0;
+  private twisted = 0;
   private mark: THREE.Group | null = null;
   private leaf: THREE.Mesh | null = null;
 
@@ -261,7 +266,7 @@ export abstract class AnimalModel {
     this.lastPecks = previous.lastPecks;
     Object.assign(this, {
       lastEmotes: previous.lastEmotes, emote: previous.emote, emoteTime: previous.emoteTime,
-      wag: previous.wag, ahead: previous.ahead, spin: previous.spin, spinFrom: previous.spinFrom,
+      wag: previous.wag, ahead: previous.ahead, spin: previous.spin, spinFrom: previous.spinFrom, twisted: previous.twisted,
     });
     const { distance, dance, beat, trick, trickTime } = previous.motion;
     Object.assign(this.motion, { distance, dance, beat, trick, trickTime });
@@ -272,6 +277,11 @@ export abstract class AnimalModel {
   bathe(bathing: boolean, shaking: number): void {
     this.bathing = bathing;
     this.shaking = shaking;
+  }
+
+  /** Slingert heen en weer om droog te worden. Telt mee vanaf het volgende beeld. */
+  wring(angle: number): void {
+    this.twist = angle;
   }
 
   /** Gaat in een auto zitten, of stapt weer uit. In een auto is er geen schaduw op de grond: die maakt de auto. */
@@ -334,7 +344,9 @@ export abstract class AnimalModel {
     const cos = Math.cos(facing);
     const follow = Math.min(1, dt * 14);
     this.root.rotation.x += (Math.atan(-slope.x * sin - slope.z * cos) - this.root.rotation.x) * follow;
-    this.root.rotation.z += (Math.atan(slope.x * cos - slope.z * sin) - this.root.rotation.z) * follow;
+    const lean = this.root.rotation.z - this.twisted;
+    this.root.rotation.z = lean + (Math.atan(slope.x * cos - slope.z * sin) - lean) * follow + this.twist;
+    this.twisted = this.twist;
     // De schaduw blijft op de grond en wordt kleiner als het dier hoog zit.
     const above = this.root.position.y - floor;
     this.shadow.position.y = 0.006 - above;
@@ -354,7 +366,7 @@ export abstract class AnimalModel {
     // Een aanval gaat waar het dier kijkt: het gooit even zijn hele lijf die kant op.
     const head = pose.head ?? 0;
     this.root.rotation.y = facing + head * motion.attack;
-    motion.look = head * (1 - motion.attack) * (1 - this.ahead * 0.6) + this.wag;
+    motion.look = head * (1 - motion.attack) * (1 - this.ahead * 0.6) + this.wag - this.twist * 2.4;
     this.root.position.x -= Math.sin(pose.yaw + head) * motion.attack * LUNGE;
     this.root.position.z -= Math.cos(pose.yaw + head) * motion.attack * LUNGE;
     this.showMark(pose.angry ?? false);

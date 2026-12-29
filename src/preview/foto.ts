@@ -25,6 +25,7 @@ import type { RaceInfo } from '../sim/race';
 import { freshCar } from '../sim/raceCar';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import type { Emote } from '../sim/emotes';
+import { SPRAY_TIME, Spray } from '../sim/hose';
 import { CALL_TIME } from '../sim/petryk';
 import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
@@ -70,6 +71,8 @@ interface Shot {
   inGarden?: boolean;
   /** Zoveel seconden na het begin van een beweging staat het beeld stil. */
   freeze?: number;
+  /** De tuinslang spuit al zoveel seconden. */
+  hose?: number;
   /** Het podium na een toernooi. Zoveel seconden na het begin, met deze plaatsen. */
   party?: { time: number; places: readonly (1 | 2 | 3 | 4 | 5 | 6 | 7 | 8)[] };
 }
@@ -217,6 +220,9 @@ const child = (turn: number, far: number, up: number, look: number, view = 38, c
   const { x, z } = petrykOrchard.petryk!.child;
   return { map: petrykOrchard, from: [x + Math.sin(turn) * far, up, z - Math.cos(turn) * far], to: [x, look, z], view, animals: [], calls };
 };
+
+/** Het hele dier in beeld, ook een haan. */
+const WHOLE = { far: 1, up: 0.42, look: 0.23 };
 
 export const SHOTS: Record<string, Shot> = {
   'tuin-start': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0, 3.3, 0), ...crowd([[-1.2, 1.9, 0.6], [1.5, 1.7, -0.5], [-2.2, 0.9, 1.4], [0.7, 1.2, 2.6], [-0.6, 0.9, -2], [2.9, 1.6, 1]])] },
@@ -494,6 +500,24 @@ export const SHOTS: Record<string, Shot> = {
   'konijn-danst': closeUp('rabbit-white', Math.PI - 0.3, { doing: emoting(2, 1.3) }),
   'konijn-valt': closeUp('rabbit-brown', Math.PI - 0.6, { up: 0.5, look: 0.08, doing: (time) => ({ dead: time > SETTLED - 1 }) }),
   'konijn-sla': closeUp('rabbit-brown', Math.PI - 0.6, { doing: () => ({ carries: true }) }),
+  /** De tuinslang. Met `--vraag straal=12` spuit hij anders. */
+  'slang-kraan': { map: garden, from: [2.75, 0.55, -3.5], to: [3.5, 0.17, -4.7], view: 42, animals: [] },
+  'slang-uiteinde': { map: garden, from: [2.3, 0.75, 0.75], to: [3.1, 0.05, -1.2], view: 60, animals: [] },
+  'slang-zwiept': { map: garden, from: [1.2, 0.8, 1.6], to: [2.9, 0.8, -1.4], view: 60, animals: [], hose: 2.6 },
+  /** Zoals je het ziet als je net binnenkomt, op drie momenten. */
+  ...Object.fromEntries([1.6, 3.2, 5].map((hose, i) => [`slang-kleed-${i + 1}`, { map: garden, follow: { pitch: 0.14, side: 1 }, animals: [animal('pigeon', 0.2, 3.1, -0.15), ...crowd([[-1.2, -0.9, 0.6], [0.4, -0.6, 2.4]])], hose } satisfies Shot])),
+  /** Hetzelfde beeld zonder water, om te meten wat het water kost. */
+  'slang-kleed-droog': { map: garden, follow: { pitch: 0.14, side: 1 }, animals: [animal('pigeon', 0.2, 3.1, -0.15), ...crowd([[-1.2, -0.9, 0.6], [0.4, -0.6, 2.4]])] },
+  /** Het water tegen de potten, het krijtbord en de voerbak Dier. */
+  'slang-veldje': { map: garden, from: [0.9, 1.2, 1.7], to: [-1.8, 0.2, -0.5], view: 60, animals: [], hose: 3.1 },
+  'slang-spuit': { map: garden, from: [-1.7, 0.85, 1.6], to: [2, 0.55, -2.8], animals: crowd([[0.6, -1.4, 0.6], [1.5, -0.6, 2.4], [-0.4, -0.3, 1.4]]), hose: 3.2 },
+  'slang-speler': { map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0.8, 0.9, -0.5), ...crowd([[0.6, -1.4, 0.6], [1.5, -0.6, 2.4]])], hose: 4 },
+  'slang-regenboog': { map: garden, from: [2.4, 0.6, 1.9], to: [0.6, 0.6, -2.4], animals: [], hose: 4.5 },
+  'slang-gras': { map: garden, from: [0.2, 1.3, 1.2], to: [1.2, 0, -1.2], animals: [], hose: 6.2 },
+  ...Object.fromEntries(ANIMALS.flatMap(({ kind }) => [
+    [`nat-${kind}`, closeUp(kind, Math.PI - 0.7, { ...WHOLE, doing: () => ({ wet: 4 }) })],
+    [`nat-schudt-${kind}`, closeUp(kind, Math.PI - 0.7, { ...WHOLE, doing: (time) => ({ wet: Math.max(0.55, 4 - time) }) })],
+  ])),
 };
 
 /** Het podium in elke rondetuin. `--vraag "tijd=12&vrij=0,0,1,0.6"` kiest een ander moment, en het deel van het beeld waar geen paneel staat. Met `plaats=x,z,graden` probeer je een andere plek uit. */
@@ -561,6 +585,8 @@ let grid: HTMLElement | null = null;
 /** Zoveel seconden is deze plek al te zien. */
 let passed = 0;
 
+let spray: Spray | null = null;
+
 /** Eén beeld van deze plek. */
 function draw(shot: Shot, dt: number, time: number, acts = false): void {
   passed += dt;
@@ -578,6 +604,11 @@ function draw(shot: Shot, dt: number, time: number, acts = false): void {
     return { ...now, ...doing?.(passed) };
   });
   view.updateAnimals(poses, dt);
+  if (shot.hose !== undefined) {
+    spray ??= new Spray(garden, { seed: Number(query.get('straal') ?? 5), time: 0, until: SPRAY_TIME });
+    spray.time = Math.max(0, passed - SETTLED + shot.hose);
+  }
+  view.hose.update(spray, 0, dt, view.isCalm);
   const [first] = poses;
   if (shot.follow && first) view.updateCamera(first.x, first.y, first.z, first.yaw, shot.follow.pitch, shot.follow.side, dt);
   else {
@@ -608,7 +639,7 @@ function showPortraits(): HTMLElement {
 
 const api = {
   view,
-  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla|auto)-/.test(name)), PORTRAITS],
+  names: [...Object.keys(SHOTS).filter((name) => !/^(oppervlak|dichtbij|vogel|konijn|egel|kikker|kindje|sla|auto|nat)-/.test(name)), PORTRAITS],
   /** Zet een plek klaar: alle dieren zijn geland en alles is geladen. */
   async show(name: string): Promise<void> {
     grid?.remove();
@@ -624,6 +655,7 @@ const api = {
     view.clearAnimals();
     if (shot.calls !== undefined) view.showPetryk({ leaf: shot.leaf ?? null, child: 0, walk: null, leaving: false, callLeft: shot.calls ? CALL_TIME : 0 });
     passed = 0;
+    spray = null;
     view.endPodium();
     if (shot.party) return this.celebrate(shot, shot.party);
     view.setShedDoor(shot.open === true);
@@ -639,6 +671,8 @@ const api = {
     bakeAll();
     // De kippen in de kooien worden stukje bij beetje gemaakt.
     for (let i = 0; i < 2000 && shot.map === garden && !view.coop.isComplete; i++) draw(shot, 1 / 60, 0);
+    passed = 0;
+    spray = null;
     // Een kip schudt zand op als ze een kleine 2 seconden stilstaat.
     const last = shot.happens ? 66 : 80;
     for (let i = 0; i < last + 10; i++) {

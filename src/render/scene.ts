@@ -26,6 +26,7 @@ import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
 import { Coop, type CoopEars, type CoopState } from './hens/coop';
 import { buildHideHouse } from './hideHouse';
+import { HoseView } from './hose';
 import { indoorsOf } from './houseRooms';
 import { buildOrchard } from './orchard';
 import { KITCHEN } from './kitchen';
@@ -163,6 +164,8 @@ export class SceneView {
   private readonly ball = new THREE.Sphere();
   private readonly football = new FootballView();
   private readonly spray: SandSpray;
+  /** De kraan en de tuinslang in de lobbytuin. */
+  readonly hose: HoseView;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
   private readonly stage = new RaceStage();
@@ -221,7 +224,9 @@ export class SceneView {
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
     this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translate(hen));
-    this.scene.add(this.garden.root, this.coop.root);
+    this.hose = new HoseView(this.garden.bowlGlow);
+    this.garden.root.add(this.hose.root);
+    this.scene.add(this.garden.root, this.coop.root, this.hose.water);
     // Eén keer per beeld is genoeg, zie `render`. Anders gebeurt het voor elk spiegelbeeld opnieuw.
     this.scene.matrixWorldAutoUpdate = false;
     // Bestelt meteen de plaatjes voor de veren.
@@ -469,6 +474,7 @@ export class SceneView {
       if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt, digs(kind) ? pose.yaw : undefined);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       trampoline.carry(pose, animal.model.root);
+      this.hose.soak(animal.model, pose, floor, dt, this.calm.matches);
       animal.pose = pose;
     }
     this.pressGrass(all);
@@ -552,6 +558,7 @@ export class SceneView {
     for (const puff of this.puffs) puff.dispose();
     this.puffs = [];
     this.spray.clear();
+    this.hose.clear();
   }
 
   /** Voor als je ineens ergens anders staat: de camera komt niet rustig bij, maar is er meteen. */

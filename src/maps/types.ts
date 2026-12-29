@@ -25,7 +25,7 @@ export interface Trampoline {
 }
 
 /** Elke gamemode en het toernooi hebben een eigen kooi met dezelfde naam. De rest zijn voerbakken en het bord. */
-export type InteractableId = 'sign' | GameMode | 'tournament' | 'animal' | 'settings' | 'start';
+export type InteractableId = 'sign' | GameMode | 'tournament' | 'animal' | 'settings' | 'start' | 'tap';
 
 /** Iets waar je naartoe loopt om het te gebruiken. */
 export interface Interactable {

@@ -4,6 +4,7 @@ import { SHADE_GLSL, scatterFlora, type Flora } from './lawnFlora';
 import { GAP, LawnMap, type LawnPlan } from './lawnMap';
 import { quality } from './quality';
 import { MOST_FEET, WORLD, finish, surface } from './surface';
+import { WET_GROUND, WET_GROUND_GLSL } from './wetGround';
 import { markLoose } from './things';
 
 /** Een tegel gras is zo breed. Alles wat buiten beeld valt, wordt per tegel overgeslagen. */
@@ -77,6 +78,7 @@ uvec3 lawnMix( uvec3 v ) {
 vec3 lawnRandom( ivec3 at ) { return vec3( lawnMix( uvec3( at + 32768 ) ) >> 8u ) / 16777216.0; }
 /** Gras groeit in polletjes. Sprieten en grond kennen dezelfde, dus van ver zie je ze op dezelfde plek. */
 vec2 lawnBunch( vec2 at ) { return at / 0.055 + 0.35 * sin( at.yx * 31.0 ); }
+${WET_GROUND_GLSL}
 ${SHADE_GLSL}`;
 
 /** Zon die door de sprieten heen schijnt. Tegen de zon in licht een gazon op. */
@@ -91,6 +93,7 @@ attribute vec2 tile;
 uniform float lawnPixel;
 centroid varying vec4 vBlade; // kleur, en hoe droog het puntje is
 centroid varying vec4 vCare; // zon, hemel, plek over de breedte, hoe dichtbij
+varying float vWetness;
 centroid varying vec4 vTall; // plek langs de spriet, hoogte boven de grond, hoe licht het polletje is, licht van opzij
 uniform float lawnSimple;
 /** Een spriet staat scheef en buigt verder door naar zijn punt. Zijn lengte blijft gelijk. */
@@ -111,6 +114,7 @@ const BLADE_MAIN = /* glsl */`
   float small = saturate( ( share - ( position.z + 0.5 ) / lawnReach.x ) / ( share * 0.35 + 1e-5 ) );
   vec3 place = vec3( root.x, 0.0, root.y ), objectNormal = vec3( 0.0, 1.0, 0.0 );
   vBlade = vCare = vTall = vec4( 0.0 );
+  vWetness = wetAt( root );
   // Wie hier niet mag staan, blijft een punt zonder grootte.
   if ( small > 0.0 ) {
     vec3 r = lawnRandom( ivec3( here, number ) ), q = lawnRandom( ivec3( here.yx, number + 8192 ) );
@@ -191,7 +195,7 @@ const BLADE_MAIN = /* glsl */`
     float dry = look.z + ( r.y - 0.5 ) * 0.75 + ( b.x - 0.5 ) * 0.55;
     vec3 color = lawnColor( q.x > 0.965 ? 1.1 : dry ) * ( 0.84 + 0.32 * q.y );
     // De maaier laat droge puntjes achter.
-    vBlade = vec4( mix( color, lawnMean( look.z ), far * 0.5 ), step( 0.6, r.z ) * 0.45 * ( 1.0 - far ) );
+    vBlade = vec4( mix( color, lawnMean( look.z ), far * 0.5 ) * ( 1.0 - 0.45 * vWetness ), step( 0.6, r.z ) * 0.45 * ( 1.0 - far ) );
   }`;
 
 /** Zoveel zon en hemel vangt het gazon van een afstand gemiddeld. Zo sluiten de sprieten zonder ring aan op de grond. */
@@ -221,7 +225,9 @@ function bladeMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
         .replace('#include <common>', `#include <common>
           centroid varying vec4 vBlade;
           centroid varying vec4 vCare;
-          centroid varying vec4 vTall;`)
+          centroid varying vec4 vTall;
+          varying float vWetness;`)
+        .replace('#include <lights_physical_fragment>', 'roughnessFactor *= 1.0 - 0.5 * vWetness;\n#include <lights_physical_fragment>')
         .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GLOW_GLSL}`)
         // Een lichte nerf in het midden.
         .replace('#include <color_fragment>', `diffuseColor.rgb = vBlade.rgb * ( 0.86 + 0.28 * vTall.x ) * ( 1.0 + vCare.w * 0.4 * ( 0.35 - abs( vCare.z ) ) );
@@ -273,7 +279,8 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           float tuft = ( lawnRandom( ivec3( ivec2( floor( inBunch ) ), 77 ) ).x - 0.5 ) * seen;
           vec3 grass = lawnMean( lawnHow.z + tuft * 0.55 ) * speckle * ( 1.0 + tuft * 0.5 );
           vec3 litter = mix( diffuseColor.rgb, grass * 0.8, covered * 0.6 );
-          diffuseColor.rgb = mix( litter, grass, asGrass );
+          float wetness = wetAt( vPlace.xz );
+          diffuseColor.rgb = mix( litter, grass, asGrass ) * ( 1.0 - 0.5 * wetness );
           float under = 1.0;
           for ( int i = 0; i < ${MOST_FEET}; i ++ ) {
             vec4 foot = lawnFeet[ i ];
@@ -283,6 +290,7 @@ function groundMaterial(uniforms: Uniforms): THREE.MeshStandardMaterial {
           float lawnSun = mix( 1.0, mix( 0.36, ${CANOPY.sun.toFixed(2)}, asGrass ), covered ) * under;
           float lawnSky = mix( 1.0, mix( 0.42, ${CANOPY.sky.toFixed(2)}, asGrass ), covered ) * lawnHow.w * under;
           #include <color_fragment>`)
+        .replace('#include <lights_physical_fragment>', 'roughnessFactor *= 1.0 - 0.45 * wetness;\n#include <lights_physical_fragment>')
         .replace('vec3 totalDiffuse =', `
           #if NUM_DIR_LIGHTS > 0
             reflectedLight.directDiffuse += lawnGlow( diffuseColor.rgb, directLight.color, geometryViewDir, directLight.direction ) * asGrass * ${CANOPY.glow.toFixed(2)};
@@ -367,7 +375,7 @@ export class Lawn extends THREE.LOD {
       lawnReach: { value: new THREE.Vector4(perTile, reach.full, reach.end, reach.wide) },
       lawnSoil: { value: reach.soil },
       lawnTint: { value: new THREE.Color(plan.tint ?? '#ffffff') },
-      lawnFeet: WORLD.feet, lawnPixel: this.pixel, lawnSimple: { value: simple },
+      lawnFeet: WORLD.feet, ...WET_GROUND, lawnPixel: this.pixel, lawnSimple: { value: simple },
     };
     this.addGround(plan, groundMaterial(uniforms));
     this.stages = this.addBlades(perTile, bladeMaterial(uniforms));

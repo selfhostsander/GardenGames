@@ -2,6 +2,7 @@ import { AnimalSounds } from './animalSounds';
 import type { Heard } from './hearing';
 import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
+import { WaterSounds } from './waterSounds';
 import { CALL_LENGTH, CALL_START, callsWithin } from './petrykCall';
 
 /** Boven deze sterkte in decibel drukt de begrenzer alles samen, zodat het bij drukte niet kraakt. Losse geluiden blijven eronder. */
@@ -31,6 +32,7 @@ export class Sounds {
   private volume = 0.6;
   readonly animals = new AnimalSounds();
   readonly hens = new HenSounds();
+  readonly water = new WaterSounds();
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
@@ -49,6 +51,7 @@ export class Sounds {
         this.output.connect(this.master).connect(this.context.destination);
         this.animals.start(this.context, this.output);
         this.hens.start(this.context, this.output);
+        this.water.start(this.context, this.output);
         void this.loadCall(this.context);
       }
       // Een iPhone zet het geluid ook stil na bijvoorbeeld een telefoontje, en noemt dat anders.

@@ -261,7 +261,7 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
           vExtra = extra; vLong = fur.w; vRoot = position;
           // Zo ver schuift een haar opzij tussen twee laagjes in.
           vSlip = fur.xyz * fur.w * ( 0.35 + 1.3 * vUp ) / shells;
-          transformed += fur.w * ( normal * vUp * ( 1.0 - flat2 * vUp * 0.65 ) + fur.xyz * vUp * ( 0.35 + 0.65 * vUp ) );`);
+          transformed += fur.w * ( 1.0 - 0.3 * vWet ) * ( normal * vUp * ( 1.0 - flat2 * vUp * 0.65 ) + fur.xyz * vUp * ( 0.35 + 0.65 * vUp ) );`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform sampler3D hairs;
@@ -295,7 +295,7 @@ export function furMaterial(shells: number, { second = '#ffffff', spacing = 0.00
           if ( other.r > hair.r ) hair = other;
           // Langs de rand van een kale plek houdt het ene haar eerder op dan het andere.
           if ( vLong < 0.0004 + 0.0018 * hair.g ) discard;
-          float length01 = vUp / ( 1.0 + ( ( lock.b - 0.5 ) * 0.45 + ( wide.b - 0.5 ) * 0.12 ) * loose );
+          float length01 = vUp / ( 1.0 + ( ( lock.b - 0.5 ) * 0.45 + ( wide.b - 0.5 ) * 0.12 ) * loose + ( wetPile - 0.5 ) * 0.7 * vWet );
           // Een haar loopt spits toe: hoe hoger, hoe kleiner de stip.
           float cover = hair.r - ( 0.06 + 0.92 * pow( length01, 1.2 ) );
           float blur = max( fwidth( hair.r ), 0.04 );

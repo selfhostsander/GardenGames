@@ -3,6 +3,7 @@ import type { GameMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import { FreeForAllRound } from '../sim/freeForAll';
 import { HideRound } from '../sim/hide';
+import { Tap } from '../sim/hose';
 import { ImpostorRound } from '../sim/impostor';
 import { LightRound } from '../sim/light';
 import { Lobby, MAX_PLAYERS, participants, type LobbyState } from '../sim/lobby';
@@ -73,6 +74,7 @@ export class HostRoom implements Room {
   private readonly rules: Lobby;
   /** Iedereen in de lobbytuin, de host ook. */
   private readonly visitors: Visitors;
+  private readonly tap: Tap;
   private readonly guests = new Map<number, Guest>();
   /** Wie eruit gezet is, komt er in deze tuin niet meer in. */
   private readonly removed = new Set<string>();
@@ -92,6 +94,7 @@ export class HostRoom implements Room {
     this.rules = new Lobby(HOST_ID, name, animal);
     this.lobby = this.rules.state();
     this.visitors = new Visitors(garden);
+    this.tap = new Tap(garden);
     this.visitors.add(HOST_ID);
     this.previous = this.current = this.visitors.get(HOST_ID).state;
   }
@@ -106,6 +109,10 @@ export class HostRoom implements Room {
 
   get stamina() {
     return this.current.stamina;
+  }
+
+  get spray() {
+    return this.tap.spray;
   }
 
   get bodyId(): number {
@@ -186,6 +193,7 @@ export class HostRoom implements Room {
     } else {
       this.visitors.tick();
       this.ballSight.push(now, this.visitors.football.ball);
+      if (this.tap.step(this.visitors.all, this.visitors.football)) this.publishHose();
       this.current = this.visitors.get(HOST_ID).state;
       this.publishHighest();
     }
@@ -283,6 +291,7 @@ export class HostRoom implements Room {
       this.publishTournament(true);
     }
     this.ballPost.forget();
+    if (this.tap.spray) this.publishHose();
     this.publishPositions();
     // Pas na de posities, want daarvoor is de gast nog aan het binnenkomen.
     if (this.highest) send(channel, { type: 'highest', highest: this.highest });
@@ -341,6 +350,10 @@ export class HostRoom implements Room {
     for (const { channel } of this.guests.values()) send(channel, { type: 'highest', highest: this.highest });
   }
 
+  private publishHose(): void {
+    for (const { channel } of this.guests.values()) send(channel, { type: 'hose', hose: this.tap.spray!.info });
+  }
+
   /** Na elk spel van een toernooi: de punten, de tussenstand en het volgende spel. */
   private stepTournament(): void {
     const { cup, round } = this;
@@ -367,6 +380,7 @@ export class HostRoom implements Room {
   private startRound(): void {
     const { mode, tournament, players } = this.lobby;
     if (tournament) this.cup ??= new Tournament(tournament, players.map(({ id }) => id));
+    this.tap.reset();
     this.game = this.createRound(this.cup?.mode ?? mode, players);
     this.sentVersion = -1;
     this.previous = this.current = this.game.bodyOf(HOST_ID)!.state;

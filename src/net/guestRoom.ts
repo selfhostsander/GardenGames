@@ -1,6 +1,7 @@
 import { mapOf, roundMaps } from '../maps/rounds';
 import type { GameMap } from '../maps/types';
 import { DEFAULT_ANIMAL, type AnimalKind } from '../sim/animals';
+import { Spray, type HoseInfo } from '../sim/hose';
 import { holdStamina } from '../sim/light';
 import { GuestBall, type BallMessage, type BallView } from './ball';
 import type { LobbyState } from '../sim/lobby';
@@ -38,6 +39,7 @@ export class GuestRoom implements Room {
 
   highest: HighJump | null = null;
 
+  spray: Spray | null = null;
   private readonly buffer = new PoseBuffer();
   /** Na een wissel van map of besturing geldt eerst de plek die de host geeft. */
   private placed = true;
@@ -66,9 +68,11 @@ export class GuestRoom implements Room {
     public tournament: TournamentInfo | null,
     start: PigeonEntry,
     ball: BallMessage | null,
+    hose: HoseInfo | null,
   ) {
     this.football = new GuestBall(garden);
     if (ball) this.football.tell(ball);
+    if (hose) this.hear(hose);
     this.previous = this.current = toState(start, null);
     channel.onMessage = (data) => this.receive(data);
     channel.onClose = () => this.end('host-gone');
@@ -103,6 +107,7 @@ export class GuestRoom implements Room {
       let round: RoundInfo | null = null;
       let tournament: TournamentInfo | null = null;
       let ball: BallMessage | null = null;
+      let hose: HoseInfo | null = null;
       const fail = (reason: JoinProblem) => {
         clearTimeout(timer);
         channel.onMessage = channel.onClose = null;
@@ -119,12 +124,13 @@ export class GuestRoom implements Room {
         if (message?.type === 'round') round = message.round;
         if (message?.type === 'tournament') tournament = message.tournament;
         if (message?.type === 'ball') ball = message.ball;
+        if (message?.type === 'hose') hose = message.hose;
         if (message?.type === 'positions' && id !== null && lobby) {
           // Kijk je alleen mee, dan heb je nog geen eigen plek. Neem die van een ander tot je er een krijgt.
           const self = isSpectator(round) ? message.pigeons[0] : message.pigeons.find((p) => p.id === id);
           if (!self) return;
           clearTimeout(timer);
-          resolve(new GuestRoom(channel, map, id, lobby, keep, round, tournament, self, ball));
+          resolve(new GuestRoom(channel, map, id, lobby, keep, round, tournament, self, ball, hose));
         }
       };
       send(channel, { type: 'join', v: PROTOCOL_VERSION, name, animal, key, open });
@@ -149,6 +155,8 @@ export class GuestRoom implements Room {
     if (this.pending.length > MAX_PENDING) this.pending.shift();
     this.previous = this.current;
     this.football.step();
+    this.spray?.step();
+    if (this.spray?.isOver) this.spray = null;
     if (this.predicts) this.current = this.advance(this.current, input);
     this.offsetX *= 0.8;
     this.offsetZ *= 0.8;
@@ -221,6 +229,7 @@ export class GuestRoom implements Room {
     if (message.type === 'round') this.changeRound(message.round);
     if (message.type === 'highest') this.highest = message.highest;
     if (message.type === 'ball') this.football.tell(message.ball);
+    if (message.type === 'hose') this.hear(message.hose);
     if (message.type === 'positions') this.reconcile(message.ack, message.stamina, message.pigeons);
     if (message.type === 'error') {
       this.channel.close();
@@ -228,9 +237,16 @@ export class GuestRoom implements Room {
     }
   }
 
+  /** De slang gaat aan, of juist dicht. Dan loopt de klok hier gewoon door, zodat de straal niet verspringt. */
+  private hear(hose: HoseInfo): void {
+    if (this.spray?.seed === hose.seed) this.spray.until = hose.until;
+    else if (!this.round) this.spray = new Spray(this.garden, hose);
+  }
+
   private changeRound(round: RoundInfo | null): void {
     const before = this.round;
     this.round = round;
+    this.spray = null;
     // In een toernooi volgt er meteen een ander spel, op een andere map en met een ander dier.
     const isOther = before?.mode !== round?.mode;
     if (isOther) this.buffer.clear();

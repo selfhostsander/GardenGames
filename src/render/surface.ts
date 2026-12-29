@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { order, type Recipe } from './baker';
+import { SOAKED_GLSL } from './animals/soaked';
 import type { Grain } from './metric';
 import { ROOMS_GLSL, roomUniforms } from './rooms';
 import { recipes, type SurfaceName } from './surfaces';
@@ -165,12 +166,36 @@ export function finish<M extends THREE.MeshStandardMaterial>(material: M, { patc
         }`);
     if (alive) {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying float vSolid;')
+        .replace('#include <common>', `#include <common>\nvarying float vSolid;\n${SOAKED_GLSL.declare}`)
+        .replace('void main() {', `void main() {${SOAKED_GLSL.read}`)
         .replace('#include <project_vertex>', `#include <project_vertex>
           vSolid = smoothstep( ${FADES[alive][0]}, ${FADES[alive][1]}, distance( cameraPosition, modelMatrix[ 3 ].xyz + vec3( 0.0, ${FADES[alive][2]}, 0.0 ) ) );
           if ( vSolid <= 0.0 ) gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 );`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vSolid;')
+        .replace('#include <common>', `#include <common>\nvarying float vSolid;\n${SOAKED_GLSL.declare}\n${SOAKED_GLSL.clump}`)
+        // Nat haar en natte veren zijn donkerder en glimmen.
+        .replace('#include <color_fragment>', `float wetPile = vWet > 0.0 ? wetClump( vWetAt ) : 0.5;
+          #include <color_fragment>`)
+        .replace('#include <lights_physical_fragment>', `diffuseColor.rgb *= mix( vec3( 1.0 ), 0.29 * vec3( 0.74 + 0.52 * wetPile ), vWet );
+          roughnessFactor = mix( roughnessFactor, 0.22, vWet * 0.85 );
+          #include <lights_physical_fragment>`)
+        .replace('vec3 totalDiffuse =', `
+          #if NUM_DIR_LIGHTS > 0
+            // Een laagje water glimt in de zon en spiegelt langs de rand de lucht.
+            if ( vWet > 0.0 ) {
+              // De plukken liggen iets omhoog, dus de glans breekt in streepjes.
+              vec3 wetSide = normalize( vNormal ), wetSun = directionalLights[ 0 ].direction;
+              vec3 wetX = dFdx( vViewPosition ), wetY = dFdy( vViewPosition );
+              vec3 wetA = cross( wetY, wetSide ), wetB = cross( wetSide, wetX );
+              float wetFlat = dot( wetX, wetA );
+              wetSide = normalize( abs( wetFlat ) * wetSide + sign( wetFlat ) * 0.004 * ( dFdx( wetPile ) * wetA + dFdy( wetPile ) * wetB ) );
+              float wetGlint = pow( saturate( dot( wetSide, normalize( wetSun + geometryViewDir ) ) ), 60.0 ) * smoothstep( 0.35, 0.75, wetPile );
+              float wetRim = pow( 1.0 - saturate( dot( wetSide, geometryViewDir ) ), 3.0 );
+              reflectedLight.directSpecular += vWet * directLight.color * wetGlint * 0.2;
+              reflectedLight.indirectSpecular += vWet * vec3( 0.5, 0.6, 0.7 ) * wetRim * 0.12;
+            }
+          #endif
+          vec3 totalDiffuse =`)
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           if ( vSolid < 1.0 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= vSolid ) discard;`);
     }

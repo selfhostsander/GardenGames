@@ -9,6 +9,7 @@ export const LOOSE = {
   cords: 'touw, snoer en lampjes zijn te dun',
   flame: 'vlammen en vonken uit een uitlaat zijn alleen licht',
   race: 'nestkastjes, accu\'s en wat er op de racebaan ligt: daar rijd je juist doorheen, en dan gebeurt er iets',
+  hose: 'een tuinslang is dun en buigzaam, dus je duwt hem zo opzij',
   hatch: 'het deurtje van een kippenhok klapt open tot boven je kop',
   water: 'door de ondiepe vijver kun je waden',
 } as const;

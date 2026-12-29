@@ -4,6 +4,7 @@ import type { CarState } from './raceCar';
 import { isOver, toLocal, toWorld } from './shape';
 import { canRun, stepStamina, type Stamina } from './stamina';
 import { stepOnTrampoline, type Bounce } from './trampoline';
+import { gripOf } from './wet';
 
 /** Het spel rekent in vaste stapjes, zodat host en spelers op hetzelfde uitkomen. */
 export const STEP = 1 / 30;
@@ -86,6 +87,8 @@ export interface PigeonState extends EmoteState {
   car?: CarState;
   /** Alleen op of boven de hangmat in de lobbytuin, zie src/sim/trampoline.ts. */
   bounce?: Bounce;
+  /** Alleen in de lobbytuin, na een straal water: hoeveel seconden het dier nog nat is. Zie src/sim/wet.ts. */
+  wet?: number;
 }
 
 export const NO_INPUT: PigeonInput = { moveX: 0, moveZ: 0, yaw: 0, peck: false, jump: false, sprint: false };
@@ -146,7 +149,8 @@ function walk(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState
   const fast = runs || Math.hypot(state.vx, state.vz) > WALK_SPEED + COASTING;
   const stamina = stepStamina(state.stamina, fast ? 'running' : moves ? 'walking' : 'standing', jumps);
   const pace = (runs ? RUN_SPEED : WALK_SPEED) * (slowLeft > 0 ? SLOW_PACE : 1) * (state.carries ? CARRY_PACE : 1);
-  const maxChange = ACCELERATION * STEP;
+  const wet = Math.max(0, (state.wet ?? 0) - STEP);
+  const maxChange = ACCELERATION * STEP * (wet > 0 ? gripOf(wet) : 1);
   const dvx = moveX * pace - state.vx;
   const dvz = moveZ * pace - state.vz;
   const change = Math.hypot(dvx, dvz);
@@ -184,7 +188,7 @@ function walk(state: PigeonState, input: PigeonInput, map: GameMap): PigeonState
     vy = 0;
   }
 
-  return { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina, emotes, emote, emoteTime };
+  return { x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, carries: state.carries, life: state.life, stamina, emotes, emote, emoteTime, ...(wet > 0 && { wet }) };
 }
 
 export function spawnPigeon(map: GameMap, index: number): PigeonState {

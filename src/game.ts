@@ -1,4 +1,5 @@
 import { GardenSounds } from './audio/gardenSounds';
+import { HoseShow } from './hoseShow';
 import { heardFrom, type Ear } from './audio/hearing';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
@@ -97,6 +98,7 @@ export class Game {
   private readonly gardenSounds = new GardenSounds(this.sounds);
   private readonly podium: PodiumShow;
   private readonly football: FootballShow;
+  private readonly hose: HoseShow;
   /** Wat dit tabblad onthoudt, ook na verversen. */
   private readonly tab = browserStore('sessionStorage');
   private readonly trial = new QualityTrial(this.tab);
@@ -180,6 +182,7 @@ export class Game {
     this.view = new SceneView(canvas, garden);
     this.podium = new PodiumShow(this.view, this.sounds);
     this.football = new FootballShow(this.view, this.sounds);
+    this.hose = new HoseShow(this.view, this.sounds.water);
     this.controls = new Controls(canvas);
     this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
@@ -317,6 +320,7 @@ export class Game {
       if (document.hidden) {
         this.trial.pass();
         this.sounds.engine(null);
+        this.sounds.water.flow(null);
       }
       if (!document.hidden) wake();
       // Een telefoon valt op de achtergrond stil. Laat de lijst met open tuinen dan aan een ander.
@@ -782,6 +786,7 @@ export class Game {
     this.podium.end();
     this.gardenSounds.clear();
     this.sounds.hens.clear();
+    this.hose.clear();
     this.view.clearAnimals();
     this.arriving = this.view.isIn(map) ? null : map;
     this.isWaitShown = false;
@@ -869,6 +874,7 @@ export class Game {
     for (const landing of trampoline.landings) this.sounds.trampoline(heardFrom(ear, landing), landing.height);
     this.gardenSounds.update(animals.filter(({ car }) => !car), self.id, ear, map, dt);
     this.updateCoop(poses, ear, dt);
+    this.hose.update(this.room, alpha, poses, ear, dt);
   }
 
   /** De kippen in de kooien en bij Start. Welke er los is volgt uit de lobby, en de rest rekent iedereen zelf uit. */
@@ -1010,7 +1016,7 @@ export class Game {
     if (this.travel.trip && (near === 'start' || near === 'tournament' || isGameMode(near))) this.ui.toast('Je bent onderweg naar een andere tuin.');
     else if (near === 'start') this.toggleReady();
     else if (isGameMode(near)) this.useCage(near);
-    else if (near) this.ui.open(near);
+    else if (near && near !== 'tap') this.ui.open(near);
   }
 
   /** Of je nu iemand raakt, voor zover je dat hier kunt zien. De host beslist. */

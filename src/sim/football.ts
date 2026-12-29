@@ -99,7 +99,7 @@ const turnTo = (from: Looker, x: number, z: number) => Math.abs(wrapAngle(Math.a
 
 /**
  * Of een pik van dit dier een schot is. De bal gaat voor een ander dier: wie om de bal speelt, stuurt elkaar niet steeds
- * terug naar het kleed. Een kooi gaat voor de bal als je daar ongeveer naar kijkt, en Start altijd: een spel kiezen en je klaar
+ * terug naar het kleed. Een kooi gaat voor de bal als je daar ongeveer naar kijkt, en Start en de kraan altijd: een spel kiezen en je klaar
  * melden kan dus waar de bal ook ligt. Bij de andere bakken wint waar je het rechtst naar kijkt, en anders de bal. Zo gaat er
  * tijdens het voetballen geen menu open.
  */
@@ -112,7 +112,7 @@ export function canShoot(map: GameMap, from: Looker, ball: Spot): boolean {
   if (off > SHOT_ANGLE) return false;
   const near = nearestInteractable(map, from.x, from.z);
   if (!near) return true;
-  if (near.id === 'start') return false;
+  if (near.id === 'start' || near.id === 'tap') return false;
   const isCage = near.id === 'tournament' || isGameMode(near.id);
   return turnTo(from, near.x, near.z) >= off + (isCage ? CAGE_FIRST : 0);
 }

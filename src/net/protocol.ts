@@ -12,6 +12,7 @@ import { PARKOUR_COUNT, PARKOUR_LAST, PARKOUR_TIME, type ParkourInfo } from '../
 import type { PetrykInfo } from '../sim/petryk';
 import { HEAD_LIMIT, type PigeonInput, type PigeonState } from '../sim/pigeon';
 import { BACK_TIME, LAPS, LAST_CALL, MAX_THINGS, RACE_COUNT, RACE_TIME, type RaceInfo } from '../sim/race';
+import { LONGEST_FLIGHT, SPRAY_TIME, type HoseInfo } from '../sim/hose';
 import type { CarState } from '../sim/raceCar';
 import { pickupsOf } from '../sim/raceCourse';
 import { THING_TIME, isRaceItem, isThing } from '../sim/raceItems';
@@ -20,10 +21,11 @@ import type { RoundBasics, RoundPhase } from '../sim/round';
 import { FULL, type Stamina } from '../sim/stamina';
 import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, type TournamentInfo, type TournamentPhase } from '../sim/tournament';
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
+import { WET_TIME } from '../sim/wet';
 import { parseBounce, parseHighJump, type HighJump } from '../sim/trampoline';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 40;
+export const PROTOCOL_VERSION = 41;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -62,6 +64,8 @@ export type HostMessage =
   | { type: 'positions'; ack: number; stamina: Stamina | null; pigeons: PigeonEntry[] }
   /** De voetbal in de lobbytuin. Alleen als er iets aan verandert, en altijd vlak voor `positions`: `ack` telt dus ook hier. */
   | { type: 'ball'; ball: BallMessage }
+  /** De tuinslang gaat aan of eerder dicht. Dat hij vanzelf stopt, weet iedereen al. */
+  | { type: 'hose'; hose: HoseInfo }
   | { type: 'error'; reason: HostReason };
 
 /** Wat er in een ronde nog meer aan een dier te zien is. */
@@ -152,11 +156,22 @@ export function parseHostMessage(data: unknown): HostMessage | null {
       const ball = parseBall(data.ball);
       return ball && { type: 'ball', ball };
     }
+    case 'hose': {
+      const hose = parseHose(data.hose);
+      return hose && { type: 'hose', hose };
+    }
     case 'error':
       return isOneOf(HOST_REASONS, data.reason) ? { type: 'error', reason: data.reason } : null;
     default:
       return null;
   }
+}
+
+function parseHose(data: unknown): HoseInfo | null {
+  if (!isObject(data)) return null;
+  const { seed, time, until } = data;
+  if (!isCount(seed) || seed >= 2 ** 31 || !isNumber(until) || until < 0 || until > SPRAY_TIME) return null;
+  return isNumber(time) && time >= 0 && time <= until + LONGEST_FLIGHT + 0.1 ? { seed, time, until } : null;
 }
 
 function parseLobby(data: unknown): LobbyState | null {
@@ -371,11 +386,13 @@ function parsePigeon(data: unknown): PigeonEntry | null {
   if (!isCount(emotes) || (emote !== 0 && !isEmote(emote)) || !isNumber(emoteTime) || emoteTime < 0) return null;
   // Verder draait geen enkel dier zijn kop.
   if (!isNumber(head) || Math.abs(head) > HEAD_LIMIT) return null;
+  const { wet } = data;
+  if (wet !== undefined && (!isNumber(wet) || wet <= 0 || wet > WET_TIME)) return null;
   const car = data.car === undefined ? undefined : parseCar(data.car);
   if (data.car !== undefined && !car) return null;
   const bounce = data.bounce === undefined ? undefined : parseBounce(data.bounce);
   if (data.bounce !== undefined && !bounce) return null;
-  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }), ...(bounce && { bounce }) };
+  return { id, x, z, y, yaw, head, vx, vz, vy, peckLeft, pecks, slowLeft, life, carries, attacks, angry, dead, emotes, emote, emoteTime, ...(car && { car }), ...(bounce && { bounce }), ...(wet !== undefined && { wet }) };
 }
 
 /** Kortere getallen op de lijn. Een tiende millimeter is nauwkeurig genoeg. */
@@ -404,6 +421,7 @@ export function packPigeon(id: number, state: PigeonState, { attacks, angry, dea
     emoteTime: round(state.emoteTime),
     ...(state.car && { car: packCar(state.car, round) }),
     ...(state.bounce && { bounce: state.bounce }),
+    ...(state.wet && round(state.wet) > 0 && { wet: round(state.wet) }),
   };
 }
 
