@@ -18,6 +18,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 /** Dezelfde tekst in twee lengtes: voor een computer, en kort voor een aanraakscherm. */
 export const byScreen = (long: string, short: string) => [el('span', { className: 'for-mouse' }, long), el('span', { className: 'for-touch' }, short)];
 
+/** Vervangt een lijst alleen als er echt iets anders in staat. Dan hoeft de browser de pagina niet opnieuw in te delen. */
+export function setRows(list: HTMLElement, rows: readonly HTMLElement[]): void {
+  if (rows.length === list.children.length && rows.every((row, i) => row.isEqualNode(list.children[i]!))) return;
+  list.replaceChildren(...rows);
+}
+
 /** Past tekst alleen aan als die echt anders is. */
 export function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;

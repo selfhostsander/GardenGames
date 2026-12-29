@@ -105,6 +105,27 @@ async function hideAndSeek(seed: number, ...names: string[]) {
 }
 const hideInfo = (room: HostRoom | GuestRoom) => room.round as HideInfo;
 
+it('stuurt gasten bij het inhalen alleen de laatste stand, en houdt voor zichzelf elke stand bij', async () => {
+  const host = new HostRoom(garden, 'Host', 'frog');
+  const { guest, guestSide } = await visit(host, 'Sander');
+  run(1, [[host, NO_INPUT], [guest, NO_INPUT]]);
+  const walk: PigeonInput = { ...NO_INPUT, moveX: 1 };
+  const catchUp = (steps: number) => {
+    for (let i = 1; i <= steps; i++) host.step(walk, (FakeChannel.time += STEP), i < steps);
+    const sent = guestSide.inbox.filter(({ message }) => (message as { type: string }).type === 'positions');
+    deliver();
+    return sent.length;
+  };
+  const kept = () => (host as unknown as { buffer: { snapshots: unknown[] } }).buffer.snapshots.length;
+  const before = kept();
+  expect(catchUp(12)).toBe(1);
+  expect(kept() - before).toBe(6);
+  // Zonder achterstand gaat er om de andere stap een bericht uit, net als altijd.
+  expect(Array.from({ length: 6 }, () => catchUp(1)).reduce((sum, count) => sum + count)).toBe(3);
+  FakeChannel.time += 1;
+  expect(guest.poses(FakeChannel.time, 1).find(({ id }) => id === host.selfId)!.x).toBeCloseTo(host.poses(FakeChannel.time, 1)[0]!.x, 3);
+});
+
 const reasonOf = (promise: Promise<unknown>) => promise.then(() => 'binnen', (e: JoinError) => e.reason);
 
 describe('Hide & seek met host en gasten', () => {

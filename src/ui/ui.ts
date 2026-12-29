@@ -22,7 +22,7 @@ import type { Trip } from '../net/travel';
 import { isBlind, isControlling, isSpectator } from '../net/room';
 import { confirmButton, copyButton } from './buttons';
 import { cagePrompt, rulesStatus, type PromptText } from './cageTexts';
-import { byScreen, el, setText } from './dom';
+import { byScreen, el, setRows, setText } from './dom';
 import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
 import type { Dashboard } from '../input/controls';
@@ -349,7 +349,7 @@ export class Ui {
       setText(this.tripTitle, title);
       setText(this.tripNote, this.usesTouch ? 'Stoppen kan in het menu' : `${note} Toch niet? Kies dan Esc.`);
     }
-    this.players.replaceChildren(...playerRows(state));
+    setRows(this.players, playerRows(state));
     this.phone.update(lobby, round, state.selfId, state.open !== 'closed', (id) => nameOf(state, id));
     this.petryk.update(round?.mode === 'petryk' ? round : null, state.selfId, (id) => nameOf(state, id));
     this.hide.update(round?.mode === 'hide' ? round : null, state.selfId);
@@ -503,7 +503,8 @@ export class Ui {
         this.placeBubble(label, x, y);
         continue;
       }
-      const down = `${y.toFixed(1)}px`;
+      // Op een hele beeldpunt, anders worden de letters van een eigen laag wazig.
+      const down = `${(Math.round(y * devicePixelRatio) / devicePixelRatio).toFixed(2)}px`;
       label.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${look === 'bubble' ? `max(var(--bubble-top), ${down})` : down})`;
     }
   }
@@ -517,7 +518,7 @@ export class Ui {
     bubble.classList.toggle('beside', isBeside);
     bubble.classList.toggle('left', isLeft);
     const left = !isBeside ? x - width / 2 : isLeft ? x - BUBBLE_GAP - width : x + BUBBLE_GAP;
-    bubble.style.transform = `translate(${left.toFixed(1)}px, ${(isBeside ? Math.max(free, y) : y - height - 12).toFixed(1)}px)`;
+    bubble.style.transform = `translate(${left.toFixed(1)}px, ${(Math.round((isBeside ? Math.max(free, y) : y - height - 12) * devicePixelRatio) / devicePixelRatio).toFixed(2)}px)`;
   }
 
   private build(id: Exclude<PanelId, 'rules'>): Panel {
@@ -1040,7 +1041,7 @@ export class Ui {
           : round.mode === 'parkour' ? parkourResult(state, round) : impostorResult(state, round);
         setText(title, result.title);
         setText(intro, result.intro);
-        list.replaceChildren(...result.rows);
+        setRows(list, result.rows);
       },
     };
   }

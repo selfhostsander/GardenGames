@@ -1,7 +1,7 @@
 import type { RoundMap } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
 import type { Spot } from './bot';
-import { nextStep } from './path';
+import { nextStep, prepareSteps } from './path';
 import { NO_INPUT, RUN_SPEED, STEP, groundHeight, lookOf, stepPigeon, type PigeonInput } from './pigeon';
 import { Round, aim, findVictim, openRoles, shuffled, type Actor, type RoundBasics, type RoundPhase } from './round';
 
@@ -103,6 +103,7 @@ export class FreeForAllRound extends Round {
   constructor(map: RoundMap, players: readonly FreeForAllPlayer[], random: () => number = Math.random) {
     const kinds = shuffled(ANIMALS.map(({ kind }) => kind), random).slice(0, Math.max(0, FIGHTERS - players.length));
     super(map, openRoles(players, kinds, random).map((role) => ({ ...role, refillPace: REFILL_PACE })), random);
+    prepareSteps(map);
     for (const actor of this.actors) {
       this.fighters.set(actor, {
         hearts: HEARTS, hits: 0, safeLeft: START_SAFE_TIME, out: 0,

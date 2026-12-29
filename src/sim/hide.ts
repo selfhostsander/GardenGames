@@ -2,7 +2,7 @@ import type { GameMap, HideMap, HidingSpot } from '../maps/types';
 import { ANIMALS, type AnimalKind } from './animals';
 import { NO_EMOTE } from './emotes';
 import { PIGEON_HEIGHT, STEP, idle, lookOf, stepPigeon, type PigeonInput, type PigeonState } from './pigeon';
-import { FIRST_BODY, NO_BODY, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
+import { FIRST_BODY, NO_BODY, aim, findVictim, shuffled, type Body, type Place, type RoundBasics, type RoundPhase } from './round';
 import { isOver } from './shape';
 import { freshStamina } from './stamina';
 
@@ -217,7 +217,8 @@ export class HideRound {
 
   /** De zoeker pikt: wie hij recht voor zich heeft en kan zien, is gevonden. */
   private seek(seeker: Body): void {
-    const near = this.hiders.filter(({ body }) => inSight(this.map, seeker.state, body.state));
+    // Eerst wie er binnen bereik zit, want kijken of er iets tussen staat is veel meer werk.
+    const near = this.hiders.filter(({ body }) => aim(seeker.state, body.state) !== null && inSight(this.map, seeker.state, body.state));
     const victim = findVictim(seeker.state, near, ({ body }) => body.state);
     if (!victim) return;
     seeker.attacks++;

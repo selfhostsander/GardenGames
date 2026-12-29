@@ -1,5 +1,8 @@
 import type { Random } from './voices/voice';
 
+/** Een geluid dat doorloopt, wordt om de zoveel seconden bijgesteld. Vaker hoor je niet, en het zijn wel steeds een hoop opdrachten. */
+export const TUNE_STEP = 0.04;
+
 export interface Point {
   x: number;
   y: number;

@@ -60,6 +60,7 @@ import type { LoadingScreen } from './ui/loading';
 import { BAD_INVITE, problems, tripProblem } from './ui/messages';
 import { FootballShow } from './footballShow';
 import { WashShow } from './washShow';
+import { hasCages } from './render/hens/coop';
 import { glowOf } from './render/wash/washView';
 import { aimAtWash, missing } from './sim/washing';
 import type { Weather } from './sim/weather';
@@ -379,7 +380,7 @@ export class Game {
       const input = { ...(this.room.round?.mode === 'race' ? this.controls.driving() : this.controls.movement()), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
-      this.room.step(input, this.simulated / 1000);
+      this.room.step(input, this.simulated / 1000, now - this.simulated >= STEP_MS);
       this.emoteStepped(input.peck || input.jump);
     }
     this.awayDoor.tick(now / 1000);
@@ -878,7 +879,7 @@ export class Game {
     if (round?.mode === 'race') this.feelCar(round, self);
 
     if (this.ui.emotes.isOpen && !this.mayEmote) this.ui.emotes.close();
-    this.ui.setPrompt(this.nearby(self) ?? cloth);
+    this.ui.setPrompt(near ?? cloth);
     this.ui.setStamina(round && isControlling(round, selfId) ? this.room.stamina : null);
     this.ui.touch.showStick(this.controls.pad.stick);
     this.ui.setHint(!this.controls.usesTouch && !this.controls.locked && !this.ui.openPanel && !races && round?.phase !== 'shed' && !isBlind(round, selfId));
@@ -895,12 +896,13 @@ export class Game {
 
   /** De kippen in de kooien en bij Start. Welke er los is volgt uit de lobby, en de rest rekent iedereen zelf uit. */
   private updateCoop(poses: Pose[], ear: Ear, dt: number): void {
-    const { lobby, round } = this.room;
+    const { lobby, round, map } = this.room;
     const ready = new Set(lobby.players.filter((player) => player.ready).map(({ id }) => id));
     const { hens } = this.sounds;
     this.view.updateCoop({
       choice: choiceOf(lobby), games: lobby.tournament ?? [], ready: ready.size, count: lobby.phase === 'countdown' ? lobby.countdown : null, round,
-      guests: poses.map(({ id, x, y, z, yaw, speed, pecks, wet }) => ({ id, x, y, z, yaw, speed, pecks, wet, ready: ready.has(id) })),
+      // Verderop is er geen kip die op iemand let.
+      guests: hasCages(map) ? poses.map(({ id, x, y, z, yaw, speed, pecks, wet }) => ({ id, x, y, z, yaw, speed, pecks, wet, ready: ready.has(id) })) : [],
     }, {
       play: (sound, at, strength, later) => hens.play(sound, heardFrom(ear, at), strength, later),
       motor: (speed, at) => hens.motor(speed, heardFrom(ear, at)),

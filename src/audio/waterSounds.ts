@@ -16,7 +16,8 @@ interface Voice { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNod
 export class WaterSounds {
   private context: AudioContext | null = null;
   private output: AudioNode | null = null;
-  private noise: AudioBuffer | null = null;
+  /** Twee seconden ruis, waar elk kort geluidje een stukje uit pakt. Die deelt hij met `Sounds`. */
+  noise: AudioBuffer | null = null;
   private voices: { hiss: Voice; splash: Voice } | null = null;
 
   start(context: AudioContext, output: AudioNode): void {

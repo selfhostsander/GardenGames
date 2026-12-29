@@ -1,7 +1,7 @@
 import { callsWithin } from '../audio/petrykCall';
 import type { GameMap, PetrykMap } from '../maps/types';
 import type { PetrykInfo } from '../sim/petryk';
-import { childAt, walkTime } from '../sim/petrykWalk';
+import { childAt, prepareWalks, walkTime } from '../sim/petrykWalk';
 import { clamp } from './animals/flesh';
 import { Baby } from './baby';
 import { ELBOW, SHOULDER, WRIST } from './childClothes';
@@ -40,8 +40,8 @@ export class PetrykChild {
     this.root.visible = petryk !== undefined;
     if (!petryk || petryk.places === this.places) return;
     this.places = petryk.places;
-    // De eerste route verdeelt de tuin in vakjes. Dat gebeurt nu, achter het laadscherm, want tijdens het spelen zou het haperen.
-    walkTime(this.places, 0, 1);
+    // Nu, achter het laadscherm.
+    prepareWalks(this.places);
   }
 
   /** Nieuws uit de ronde. Null is op zijn eerste plek, zonder te roepen. */

@@ -1,3 +1,5 @@
+import { TUNE_STEP } from './hearing';
+
 /** Hoe het weer nu klinkt. Alles loopt van 0 tot 1. */
 export interface WeatherHeard {
   rain: number;
@@ -52,6 +54,7 @@ export class WeatherSounds {
   private air: BiquadFilterNode | null = null;
   private readonly voices = new Map<'rain' | 'wind' | 'night', Voice>();
   private readonly buffers = new Map<Fill, AudioBuffer>();
+  private tuned = -Infinity;
 
   /** Geeft terug waar al het andere geluid doorheen moet: mist dempt de hoge tonen, ook van wie er loopt. */
   start(context: AudioContext, output: AudioNode): AudioNode {
@@ -67,6 +70,10 @@ export class WeatherSounds {
     const { context, outside, air } = this;
     if (!context || !outside || !air) return;
     const now = context.currentTime;
+    // Moet er iets stil worden, dan meteen: op de achtergrond komt er geen volgend beeld meer.
+    const hushes = rain + wind + night === 0 && this.voices.size > 0;
+    if (now - this.tuned < TUNE_STEP && !hushes) return;
+    this.tuned = now;
     outside.frequency.setTargetAtTime(isInside ? DULL : OPEN, now, 0.18);
     air.gain.setTargetAtTime(-11 * mist, now, 0.3);
     // Wind komt in vlagen.

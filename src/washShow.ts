@@ -22,9 +22,9 @@ export class WashShow {
   update({ lobby, round, map, spray }: Pick<Room, 'lobby' | 'round' | 'map' | 'spray'>, poses: readonly Pose[], ear: Ear, dt: number): void {
     const { weather } = lobby;
     const wearer = round ? null : lobby.wearer;
-    const at = (of: Weather) => heardFrom(ear, { ...pegs[of], y: lineHeight(pegShare(of)) });
     const home = this.view.showWash({ weather, wearer }, dt);
     if (map.id !== 'garden') return this.clear();
+    const at = (of: Weather) => heardFrom(ear, { ...pegs[of], y: lineHeight(pegShare(of)) });
     for (const landed of home) this.sounds.clothFlap(at(landed), 0.5);
     const taken = this.last && wearer !== null && (this.last.weather !== weather || this.last.wearer !== wearer);
     this.last = { weather, wearer };

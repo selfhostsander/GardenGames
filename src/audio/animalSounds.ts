@@ -1,5 +1,5 @@
 import type { AnimalKind } from '../sim/animals';
-import { CENTER, nextTake, silence, type Heard } from './hearing';
+import { CENTER, TUNE_STEP, nextTake, silence, type Heard } from './hearing';
 import type { Moment, Recording } from './voices/recording';
 
 /** Sterkte per soort geluid, voor je eigen dier en voor dat van anderen. */
@@ -54,6 +54,8 @@ export class AnimalSounds {
   private playing: Playing[] = [];
   private selfId = -1;
   private breather = 0;
+  /** Wanneer de klinkende geluiden voor het laatst met hun dier meeschoven. */
+  private tuned = 0;
   /** Wordt gespeeld zodra de stem berekend is. */
   private wanted: { kind: AnimalKind; moment: Moment } | null = null;
 
@@ -88,11 +90,14 @@ export class AnimalSounds {
       speaker.wait = silence(this.prepare(speaker.kind!)!.pause, Math.random);
       this.play(next.id, 'calls');
     }
+    const now = this.context?.currentTime ?? 0;
+    if (now - this.tuned < TUNE_STEP) return;
+    this.tuned = now;
     for (const { id, loudness, gain, panner } of this.playing) {
       const heard = this.speakers.get(id)?.heard;
       if (!heard) continue;
-      gain.gain.setTargetAtTime(loudness * heard.gain, this.context!.currentTime, 0.05);
-      panner.pan.setTargetAtTime(heard.pan, this.context!.currentTime, 0.05);
+      gain.gain.setTargetAtTime(loudness * heard.gain, now, 0.05);
+      panner.pan.setTargetAtTime(heard.pan, now, 0.05);
     }
   }
 

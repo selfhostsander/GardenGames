@@ -1,5 +1,5 @@
 /** Waar de roep van het kindje in petryk.mp3 begint, en hoe lang hij duurt, in seconden. Er zitten twee keer roepen in. */
-export const CALL_START = 5.35;
+export const CALL_START = 0.31;
 export const CALL_LENGTH = 4.75;
 /** Stilte tussen twee keer afspelen. */
 const CALL_PAUSE = 0.4;

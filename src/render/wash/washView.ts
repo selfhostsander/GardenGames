@@ -172,6 +172,8 @@ export class WashView {
     this.wear(wearer && gone && !(flying && !flying.home) ? { ...wearer, weather: gone } : null);
 
     const home: Weather[] = [];
+    // In een andere tuin zwaait en vliegt er niets.
+    if (this.root.parent?.visible === false) return home;
     WEATHERS.forEach((weather, i) => {
       const piece = this.pieces[weather];
       this.sway(piece, i, dt, calm);

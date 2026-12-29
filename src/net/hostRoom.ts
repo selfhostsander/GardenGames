@@ -86,6 +86,8 @@ export class HostRoom implements Room {
   private current: PigeonState;
   private nextId = HOST_ID + 1;
   private steps = 0;
+  /** De gasten hebben de nieuwste posities nog niet. */
+  private owes = false;
   /** Null tot de eerste stap: pas dan is bekend hoe laat het is. */
   private now: number | null = null;
   private open = true;
@@ -159,7 +161,7 @@ export class HostRoom implements Room {
     this.admit(channel, message, keep);
   }
 
-  step(input: PigeonInput, now: number): void {
+  step(input: PigeonInput, now: number, more = false): void {
     // Wie al vóór de eerste stap binnenkwam, heeft pas vanaf nu iets van zich laten horen.
     if (this.now === null) for (const guest of this.guests.values()) guest.lastHeard = now;
     this.now = now;
@@ -204,7 +206,12 @@ export class HostRoom implements Room {
       this.publishLobby();
       if (this.rules.hasStarted && !this.game) this.startRound();
     }
-    if (++this.steps % STEPS_PER_UPDATE === 0) this.publishPositions();
+    if (++this.steps % STEPS_PER_UPDATE === 0) {
+      this.watch();
+      this.owes = true;
+    }
+    // Haalt het spel een paar stappen in, dan hebben de gasten alleen iets aan de laatste stand.
+    if (this.owes && !more) this.sendPositions();
   }
 
   poses(now: number, alpha: number): Pose[] {
@@ -423,12 +430,24 @@ export class HostRoom implements Room {
   }
 
   private publishPositions(): void {
-    const { game } = this;
-    const everyone: (Condition & { id: number; state: PigeonState })[] = game?.bodies
-      ?? this.visitors.all.map(({ id, state, attacks }) => ({ ...FINE, id, state, attacks }));
-    // Ook de host krijgt alleen te zien wat hij als speler mag weten.
-    const own = game?.visibleTo?.(HOST_ID) ?? everyone;
+    this.watch();
+    this.sendPositions();
+  }
+
+  private get everyone(): (Condition & { id: number; state: PigeonState })[] {
+    return this.game?.bodies ?? this.visitors.all.map(({ id, state, attacks }) => ({ ...FINE, id, state, attacks }));
+  }
+
+  /** Onthoudt waar de anderen zijn, voor het beeld van de host zelf. Ook hij krijgt alleen te zien wat hij als speler mag weten. */
+  private watch(): void {
+    const own = this.game?.visibleTo?.(HOST_ID) ?? this.everyone;
     this.buffer.push(this.now ?? 0, own.filter(({ id }) => id !== this.bodyId).map((animal) => toPose(animal.id, animal.state, animal)));
+  }
+
+  private sendPositions(): void {
+    this.owes = false;
+    if (this.guests.size === 0) return;
+    const { game, everyone } = this;
     const news = game ? null : this.ballPost.next(this.visitors.football.ball);
     if (news) for (const { channel } of this.guests.values()) send(channel, news);
     const pigeons = everyone.map((animal) => packPigeon(animal.id, animal.state, animal));

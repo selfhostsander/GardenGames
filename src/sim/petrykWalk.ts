@@ -1,7 +1,7 @@
 import type { GameMap, PetrykMap } from '../maps/types';
 import type { Spot } from './bot';
 import { nextStep, type Hiker } from './path';
-import { STEP, wrapAngle } from './pigeon';
+import { STEP, nearThings, wrapAngle } from './pigeon';
 import { isOver } from './shape';
 import { Walker, gapTo, type Legs } from './walker';
 
@@ -26,7 +26,7 @@ const hasRoom = (map: GameMap, x: number, z: number, room: number): boolean => {
   const { minX, maxX, minZ, maxZ } = map.bounds;
   if (x < minX + room || x > maxX - room || z < minZ + room || z > maxZ - room) return false;
   const floor = map.terrain(x, z);
-  return !map.colliders.some((c) => c.height > floor && (c.base ?? 0) < floor + TALL && isOver(c, x, z, room));
+  return !nearThings(map, x, z, room).some(({ c }) => c.height > floor && (c.base ?? 0) < floor + TALL && isOver(c, x, z, room));
 };
 
 const CHILD: Hiker = {
@@ -79,6 +79,11 @@ function walkOf(places: Places, from: number, to: number): Stand[] {
   // Zoeken doet hij altijd op dezelfde map, zodat die maar één keer in vakjes verdeeld wordt.
   if (!walk) known.set(name, (walk = rehearse(places[0]!.petryk.away, places[from]!.petryk.child, places[to]!.petryk.child)));
   return walk;
+}
+
+/** Rekent alle tochten van een tuin alvast uit, want tijdens het spelen zou dat haperen. */
+export function prepareWalks(places: Places): void {
+  for (const from of places.keys()) for (const to of places.keys()) if (from !== to) walkOf(places, from, to);
 }
 
 /** Zoveel seconden duurt de tocht tussen twee plekken. */

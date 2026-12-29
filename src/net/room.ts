@@ -71,8 +71,8 @@ export interface Room {
   readonly stamina: Stamina | null;
   /** De tuinslang zolang hij spuit. Alleen in de lobbytuin. */
   readonly spray: Spray | null;
-  /** Eén vaste stap van het spel. `now` is in seconden. */
-  step(input: PigeonInput, now: number): void;
+  /** Eén vaste stap van het spel. `now` is in seconden. Met `more` volgt er meteen nog een, omdat het spel iets in te halen heeft. */
+  step(input: PigeonInput, now: number, more?: boolean): void;
   /** Waar elke duif getekend moet worden. `alpha` is hoe ver we tussen twee stappen zitten. */
   poses(now: number, alpha: number): Pose[];
   /** Waar je de voetbal ziet, of null tijdens een ronde. */

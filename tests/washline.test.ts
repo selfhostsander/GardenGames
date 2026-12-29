@@ -411,4 +411,32 @@ describe('het beeld', () => {
     expect(sounds.pegSnap).toHaveBeenCalled();
     vi.unstubAllGlobals();
   }, 60_000);
+
+  it('doet in een andere tuin niets meer, behalve uitkleden en bijhouden hoe hard het stormt', async () => {
+    vi.stubGlobal('document', { createElement: fakeCanvas });
+    const { Group } = await import('three');
+    const { createAnimal } = await import('../src/render/animals');
+    const { BowlGlow } = await import('../src/render/bowlGlow');
+    const { BREEZE } = await import('../src/render/wash/fabric');
+    const { WashView } = await import('../src/render/wash/washView');
+    const [wash, home] = [new WashView(new BowlGlow()), new Group()];
+    home.add(wash.root);
+    const model = createAnimal('frog');
+    const frames = (state: { weather: Weather; wearer: number | null }) => {
+      for (let i = 0; i < 240; i++) wash.update(state, () => ({ model, kind: 'frog' }), 1 / 60, false);
+      return JSON.stringify(Object.values(wash['pieces']).map(({ hook }) => hook.matrix.elements));
+    };
+    const dressed = () => model.root.children.some(({ name }) => name.startsWith('kleren'));
+    const swinging = frames({ weather: 'storm', wearer: 7 });
+    expect(dressed()).toBe(true);
+    home.visible = false;
+    expect(frames({ weather: 'storm', wearer: null })).toBe(swinging);
+    expect(dressed()).toBe(false);
+    expect(BREEZE.value).toBeGreaterThan(2.6);
+    frames({ weather: 'sun', wearer: null });
+    expect(BREEZE.value).toBeLessThan(1.1);
+    home.visible = true;
+    expect(frames({ weather: 'sun', wearer: null })).not.toBe(swinging);
+    vi.unstubAllGlobals();
+  });
 });

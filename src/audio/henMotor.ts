@@ -1,11 +1,9 @@
-import type { Heard } from './hearing';
+import { TUNE_STEP, type Heard } from './hearing';
 
 /** Op deze snelheid, in meters per seconde, klinkt de motor op zijn hoogst. */
 const TOP_SPEED = 2.4;
 /** Zolang na de laatste aanroep blijft hij nog lopen. Daarna sterft hij vanzelf weg, ook als niemand hem uitzet. */
 const HOLD = 0.25;
-/** Vaker bijstellen hoor je niet. */
-const STEP = 0.04;
 /** Zo snel zwelt hij aan en af, en zo lang na het laatste geluid ruimt hij zichzelf op. */
 const FADE = 0.07;
 const TAIL = 0.6;
@@ -42,7 +40,7 @@ export class HenMotor {
     const now = this.context.currentTime;
     if (this.running && now >= this.running.ends) this.running = null;
     const since = now - this.last;
-    if (this.running && since < STEP) return;
+    if (this.running && since < TUNE_STEP) return;
     this.worn = since < HOLD ? this.worn + since : this.worn * Math.exp(-since / RECOVER);
     this.last = now;
 

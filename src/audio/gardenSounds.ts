@@ -36,12 +36,12 @@ export class GardenSounds {
 
   constructor(private readonly sounds: Sounds) {}
 
-  /** Bij elk beeld. `selfId` is het dier waar je mee loopt of dat je volgt. */
+  /** Bij elk beeld, met steeds nieuwe `creatures`: de vorige houding wordt onthouden. `selfId` is het dier waar je mee loopt of dat je volgt. */
   update(creatures: readonly Creature[], selfId: number, ear: Ear, map: GameMap, dt: number): void {
     const { animals } = this.sounds;
-    const audible = creatures.map((creature) => ({ ...creature, heard: creature.id === selfId ? CENTER : heardFrom(ear, creature) }));
-    animals.update(audible.filter(({ dead }) => !dead), selfId, dt);
-    for (const { heard, ...pose } of audible) this.follow(pose, heard, map, dt);
+    const heard = creatures.map((creature) => (creature.id === selfId ? CENTER : heardFrom(ear, creature)));
+    animals.update(creatures.flatMap(({ id, kind, dead }, i) => (dead ? [] : [{ id, kind, heard: heard[i]! }])), selfId, dt);
+    creatures.forEach((creature, i) => this.follow(creature, heard[i]!, map, dt));
   }
 
   /** Een dier komt de tuin binnen. */

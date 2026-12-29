@@ -1,3 +1,4 @@
+import { topOf } from '../maps/terrain';
 import type { Collider, GameMap } from '../maps/types';
 import { toLocal } from './shape';
 
@@ -171,10 +172,14 @@ function distanceToEdge({ bounds }: GameMap, start: Point, direction: Point): nu
 function distanceToGround(map: GameMap, start: Point, direction: Point, wanted: number): number {
   const above = (distance: number) =>
     start.y + direction.y * distance - map.terrain(start.x + direction.x * distance, start.z + direction.z * distance) - MIN_HEIGHT;
+  // De laagste plek van wat er nog over is van de lijn ligt aan een van de twee uiteinden. Hangt die boven de hoogste heuvel, dan is hij klaar.
+  const clear = topOf(map.terrain) + MIN_HEIGHT + 1e-6;
+  const end = start.y + direction.y * wanted;
   let from = 0;
   let room = above(0);
   if (room < 0) return 0;
   while (from < wanted) {
+    if (end >= clear && start.y + direction.y * from >= clear) return wanted;
     const to = Math.min(wanted, from + GROUND_STEP);
     const next = above(to);
     if (next < 0) return from + (to - from) * (room / (room - next));

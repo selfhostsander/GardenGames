@@ -1,7 +1,7 @@
 import { raceLayout } from './raceLayout';
 import { raceThings } from './raceThings';
 import { raceTrack } from './raceTrack';
-import { createTerrain } from './terrain';
+import { createTerrain, topOf, withTop } from './terrain';
 import { collidersOf } from './thing';
 import type { Collider, RaceMap } from './types';
 
@@ -14,12 +14,12 @@ const TALL = 4;
 const fade = (t: number) => (t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t));
 const rolling = createTerrain(hills);
 /** Onder de plankenbrug zit een heuveltje: zo rijdt en loopt iedereen er vanzelf overheen. */
-const terrain = (x: number, z: number) => {
+const terrain = withTop((x, z) => {
   const half = (bridge.maxX - bridge.minX) / 2;
   const along = (x - bridge.minX - half) / half;
   const rise = Math.abs(along) < 1 ? bridge.height * (1 - along * along) ** 2 * fade((Math.abs(z - bridge.z) - bridge.wide) / bridge.slope) : 0;
   return rolling(x, z) + rise;
-};
+}, topOf(rolling) + bridge.height);
 
 const between = (minX: number, maxX: number, minZ: number, maxZ: number, height: number, base?: number): Collider => ({
   kind: 'box', x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, halfW: (maxX - minX) / 2, halfD: (maxZ - minZ) / 2, height, ...(base === undefined ? {} : { base }),

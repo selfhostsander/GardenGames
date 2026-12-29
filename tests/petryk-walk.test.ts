@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import recording from '../src/audio/petryk.mp3?inline';
+import { CALL_LENGTH, CALL_START } from '../src/audio/petrykCall';
 import { petrykFalcon } from '../src/maps/falcon';
 import { petrykOrchard } from '../src/maps/orchard';
 import { mapOf } from '../src/maps/rounds';
@@ -54,6 +56,20 @@ it('de tuin van een ronde heeft zijn botsvorm alleen als het kindje er solide st
   const place = petrykOrchard.petryk.places[2]!;
   expect(mapOf({ ...round, solid: true } as typeof round)).toBe(place);
   expect(mapOf({ ...round, solid: false } as typeof round)).toBe(place.petryk.away);
+});
+
+it('zit er in petryk.mp3 net iets meer dan de hele roep', () => {
+  // Elk stukje mp3 duurt 24 milliseconde. Het eerste is geen geluid.
+  const sound = Uint8Array.from(atob(recording.split(',')[1]!), (letter) => letter.charCodeAt(0));
+  const RATES = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  let seconds = -0.024;
+  for (let at = 0; at < sound.length; at += 3 * RATES[sound[at + 2]! >> 4]! + ((sound[at + 2]! >> 1) & 1)) {
+    expect([sound[at], sound[at + 1]! & 0xfe]).toEqual([0xff, 0xfa]);
+    seconds += 0.024;
+  }
+  expect(CALL_START).toBeGreaterThan(0.1);
+  expect(seconds - CALL_START - CALL_LENGTH).toBeGreaterThan(0.1);
+  expect(seconds).toBeLessThan(6);
 });
 
 describe('het kindje in beeld', () => {

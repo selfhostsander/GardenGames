@@ -1,5 +1,6 @@
 import type { Collider, LightMap } from './types';
 import { PIGEON_RADIUS } from '../sim/pigeon';
+import { createTerrain } from './terrain';
 import { wheatLayout } from './wheatLayout';
 
 const { bounds, corner, gate, girl, tree, slots, startLine, finishLine } = wheatLayout;
@@ -14,7 +15,7 @@ const colliders: Collider[] = [
 ];
 
 const base = {
-  id: 'wheat', bounds, terrain: () => 0, interactables: [], spawn: { x: 33, z: 0, radius: 1, yaw: Math.PI / 2 },
+  id: 'wheat', bounds, terrain: createTerrain([]), interactables: [], spawn: { x: 33, z: 0, radius: 1, yaw: Math.PI / 2 },
   haze: 0.2,
   // Vanaf de start moet je nog zien of het meisje omkijkt, en hoe laat het is.
   mist: 0.6,

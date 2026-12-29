@@ -266,6 +266,9 @@ function thingsNear({ all, cells }: Things, x: number, z: number, room: number):
   return near;
 }
 
+/** Alles wat binnen `room` meter van een plek kan staan, en soms nog iets dat net te ver staat. */
+export const nearThings = (map: GameMap, x: number, z: number, room: number): readonly { c: Collider }[] => thingsNear(thingsOf(map), x, z, room);
+
 /**
  * Of een voorwerp met `room` meter eromheen hier zeker niet bij kan, hoe het ook gedraaid staat. Bijna alles staat zo ver weg
  * dat de precieze berekening niets zou doen. Ruim geschat, dus overslaan verandert nooit iets aan de uitkomst.

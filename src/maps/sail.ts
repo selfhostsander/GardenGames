@@ -66,13 +66,16 @@ function clothStrips(): Collider[] {
   const [alongX, alongZ] = [-upZ, upX];
   const far = cloth.corners.map(({ x, z }) => x * upX + z * upZ);
   const [from, to] = [Math.min(...far), Math.max(...far)];
+  // Naast de verste hoeken ligt zeker geen doek.
+  const sides = cloth.corners.map(({ x, z }) => x * alongX + z * alongZ);
+  const [left, right] = [Math.min(...sides) - 0.1, Math.max(...sides) + 0.1];
   const count = Math.ceil(((to - from) * steep) / RISE);
   const wide = (to - from) / count;
   return Array.from({ length: count }, (_, i): Collider | null => {
     const up = from + (i + 0.5) * wide;
     let [first, last] = [Infinity, -Infinity];
     for (let along = -15; along <= 15; along += 0.02) {
-      if (!isOnCloth(up * upX + along * alongX, up * upZ + along * alongZ)) continue;
+      if (along < left || along > right || !isOnCloth(up * upX + along * alongX, up * upZ + along * alongZ)) continue;
       first = Math.min(first, along);
       last = along;
     }

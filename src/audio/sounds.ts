@@ -1,5 +1,5 @@
 import { AnimalSounds } from './animalSounds';
-import type { Heard } from './hearing';
+import { TUNE_STEP, type Heard } from './hearing';
 import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
 import { WaterSounds } from './waterSounds';
@@ -35,15 +35,12 @@ export class Sounds {
   readonly hens = new HenSounds();
   readonly water = new WaterSounds();
   readonly weather = new WeatherSounds();
-  private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
-  private motor: { gain: GainNode; filter: BiquadFilterNode; voices: OscillatorNode[] } | null = null;
+  private motor: { gain: GainNode; filter: BiquadFilterNode; voices: OscillatorNode[]; tuned: number } | null = null;
   private calling: { gain: GainNode; sources: AudioBufferSourceNode[] } | null = null;
 
   constructor() {
-    // Alvast ophalen. Lukt dat niet, dan blijft het kindje stil en gaat het spel gewoon door.
-    this.callFile = fetch(petrykUrl).then((answer) => (answer.ok ? answer.arrayBuffer() : null)).catch(() => null);
     // Browsers laten pas geluid toe na een klik of toets.
     const unlock = () => {
       if (!this.context) {
@@ -292,10 +289,12 @@ export class Sounds {
         voice.start();
       }
       filter.connect(gain).connect(this.output);
-      this.motor = { gain, filter, voices };
+      this.motor = { gain, filter, voices, tuned: -Infinity };
     }
     const { gain, filter, voices } = this.motor;
     const now = this.context.currentTime;
+    if (now - this.motor.tuned < TUNE_STEP) return;
+    this.motor.tuned = now;
     const pitch = 85 + share * 150 + (boosted ? 55 : 0);
     voices.forEach((voice, i) => voice.frequency.setTargetAtTime(pitch * (i ? 2.01 : 1), now, 0.06));
     filter.frequency.setTargetAtTime(380 + share * 900, now, 0.08);
@@ -345,13 +344,11 @@ export class Sounds {
   }
 
   private async loadCall(context: AudioContext): Promise<void> {
-    const file = await this.callFile;
-    if (!file) return;
     try {
-      this.callSound = await context.decodeAudioData(file);
+      this.callSound = await context.decodeAudioData(await (await fetch(petrykUrl)).arrayBuffer());
       this.hens.record(this.callSound, CALL_START, CALL_LENGTH);
     } catch {
-      // Kapot of onbekend bestand: het kindje blijft stil.
+      // Geen internet, of een kapot of onbekend bestand: het kindje blijft stil en het spel gaat gewoon door.
     }
   }
 
@@ -377,18 +374,15 @@ export class Sounds {
 
   private noise(seconds: number, frequency: number, loudness: number, output: AudioNode | null = this.output, delay = 0): void {
     if (!this.context || !output) return;
-    const length = Math.ceil(this.context.sampleRate * seconds);
-    const buffer = this.context.createBuffer(1, length, this.context.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) samples[i] = Math.random() * 2 - 1;
     const source = this.context.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = this.water.noise;
     const filter = this.context.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.value = frequency;
     const start = this.context.currentTime + delay;
     source.connect(filter).connect(this.envelope(start, seconds, loudness, output));
-    source.start(start);
+    // Elke keer een ander stuk van dezelfde ruis.
+    source.start(start, Math.random(), seconds);
   }
 
   private envelope(start: number, seconds: number, loudness: number, output: AudioNode): GainNode {

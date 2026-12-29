@@ -12,7 +12,14 @@ interface Grid {
   columns: number;
   rows: number;
   free: Uint8Array;
+  /** Per vakje naar welke van de acht vakjes eromheen je kunt lopen: voor elke kant uit `AROUND` één bit. */
+  ways: Uint8Array;
+  /** Kladruimte voor het zoeken, want steeds een nieuwe maken kost meer tijd dan het zoeken zelf. */
+  next: Int32Array;
+  queue: Int32Array;
 }
+
+const AROUND = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 
 /** Wie er een weg zoekt: waar hij past, en waar hij recht doorheen kan lopen. */
 export interface Hiker {
@@ -31,6 +38,11 @@ const ANIMAL: Hiker = {
   grids: new WeakMap(),
 };
 
+/** Verdeelt een map alvast in vakjes. Anders gebeurt dat bij de eerste stap, en dan hapert het spel even. */
+export function prepareSteps(map: GameMap): void {
+  gridOf(map, ANIMAL);
+}
+
 function gridOf(map: GameMap, { fits, grids }: Hiker): Grid {
   const known = grids.get(map);
   if (known) return known;
@@ -41,7 +53,13 @@ function gridOf(map: GameMap, { fits, grids }: Hiker): Grid {
     const { x, z } = middleOf(map, columns, i);
     return fits(map, x, z) ? 1 : 0;
   });
-  const grid = { columns, rows, free };
+  const isFree = (c: number, r: number) => c >= 0 && c < columns && r >= 0 && r < rows && free[r * columns + c] === 1;
+  const ways = free.map((_, i) => {
+    const [column, row] = [i % columns, Math.floor(i / columns)];
+    // Schuin alleen als er geen hoek afgesneden wordt.
+    return AROUND.reduce((all, [dc, dr], way) => (isFree(column + dc, row + dr) && isFree(column + dc, row) && isFree(column, row + dr) ? all | (1 << way) : all), 0);
+  });
+  const grid = { columns, rows, free, ways, next: new Int32Array(free.length), queue: new Int32Array(free.length) };
   grids.set(map, grid);
   return grid;
 }
@@ -68,8 +86,6 @@ function cellAt(map: GameMap, { columns, rows, free }: Grid, { x, z }: Spot): nu
   return found;
 }
 
-const AROUND = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
-
 /**
  * Waar een dier nu recht op af moet lopen om bij zijn doel te komen: het doel zelf als de weg vrij is,
  * en anders het verste punt van de route eromheen. Null als er geen route is. Werkt op elke map.
@@ -77,27 +93,24 @@ const AROUND = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1
 export function nextStep(map: GameMap, from: Spot & { y?: number }, to: Spot, hiker = ANIMAL): Spot | null {
   if (hiker.isClear(map, from, to)) return to;
   const grid = gridOf(map, hiker);
-  const { columns, rows, free } = grid;
+  const { columns, ways, next, queue } = grid;
   const start = cellAt(map, grid, from);
   const goal = cellAt(map, grid, to);
   if (start === null || goal === null) return null;
 
   // Vanaf het doel terugzoeken. Dan wijst elk vakje naar het volgende op weg naar het doel.
-  const next = new Int32Array(free.length).fill(-1);
+  next.fill(-1);
   next[goal] = goal;
-  const queue = [goal];
-  for (let i = 0; i < queue.length && next[start] === -1; i++) {
+  queue[0] = goal;
+  let found = 1;
+  for (let i = 0; i < found && next[start] === -1; i++) {
     const cell = queue[i]!;
-    const [column, row] = [cell % columns, Math.floor(cell / columns)];
-    for (const [dc, dr] of AROUND) {
-      const [c, r] = [column + dc, row + dr];
-      if (c < 0 || c >= columns || r < 0 || r >= rows) continue;
-      const other = r * columns + c;
-      if (!free[other] || next[other] !== -1) continue;
-      // Schuin alleen als er geen hoek afgesneden wordt.
-      if (dc && dr && !(free[row * columns + c] && free[r * columns + column])) continue;
+    for (let way = 0; way < AROUND.length; way++) {
+      if (!(ways[cell]! & (1 << way))) continue;
+      const other = cell + AROUND[way]![0] + AROUND[way]![1] * columns;
+      if (next[other] !== -1) continue;
       next[other] = cell;
-      queue.push(other);
+      queue[found++] = other;
     }
   }
   if (next[start] === -1) return null;

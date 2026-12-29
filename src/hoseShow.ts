@@ -19,7 +19,8 @@ export class HoseShow {
   /** Bij elk beeld. `alpha` is hoe ver dit beeld tussen twee stappen zit. */
   update({ spray, map }: Pick<Room, 'spray' | 'map'>, alpha: number, poses: readonly Pose[], ear: Ear, dt: number): void {
     this.view.hose.update(spray, (alpha - 1) * STEP, dt, this.view.isCalm);
-    this.follow(poses, map, ear, dt);
+    // Alleen in de lobbytuin maakt de slang iemand nat.
+    if (map.id === 'garden') this.follow(poses, map, ear, dt);
     if (!spray || spray.pressure(spray.time) <= 0) return this.sounds.flow(null);
     const { time } = spray;
     // Het water dat nu ongeveer neerkomt.
