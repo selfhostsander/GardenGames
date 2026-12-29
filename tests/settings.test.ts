@@ -17,6 +17,16 @@ describe('schouder', () => {
   });
 });
 
+describe('sturen in de race', () => {
+  it('begint met kantelen en onthoudt de stuurbalk', () => {
+    expect(loadSettings().settings.steerWith).toBe('tilt');
+    saveSettings({ ...loadSettings().settings, steerWith: 'thumb' });
+    expect(loadSettings().settings.steerWith).toBe('thumb');
+    saved = JSON.stringify({ name: 'Player', steerWith: 'voeten' });
+    expect(loadSettings().settings.steerWith).toBe('tilt');
+  });
+});
+
 describe('camera-afstand', () => {
   it('begint gewoon en onthoudt je keuze', () => {
     expect(loadSettings().settings.distance).toBe(CAMERA_DISTANCE.normal);

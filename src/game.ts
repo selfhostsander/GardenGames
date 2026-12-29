@@ -1,6 +1,7 @@
 import { GardenSounds } from './audio/gardenSounds';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
+import type { TiltState } from './input/motion';
 import type { GameMap, InteractableId } from './maps/types';
 import { isBlind, isControlling, isSpectator, isWaiting, kindOf } from './net/room';
 import { parseCode } from './net/code';
@@ -59,7 +60,7 @@ import { PodiumShow } from './podiumShow';
 import { placeOf, runnerName } from './ui/lightHud';
 import { together } from './ui/messages';
 import { clock } from './ui/petrykHud';
-import { ownRacer, racePlace, racerName } from './ui/raceHud';
+import { ownRacer, racePlace, racerName, steerNote } from './ui/raceHud';
 import { tagLabel, tagNews } from './ui/tagHud';
 import { tournamentName } from './ui/tournament';
 import { Ui, hostName, startBowlText, type Label, type UiState } from './ui/ui';
@@ -159,6 +160,7 @@ export class Game {
   /** De tuin waar je heen gaat, zolang die nog niet in beeld is. */
   private arriving: GameMap | null = null;
   private isWaitShown = false;
+  private lastTilt: TiltState = 'off';
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, private readonly garden: GameMap, private readonly loading: LoadingScreen) {
     const { settings, isNew } = loadSettings();
@@ -230,6 +232,7 @@ export class Game {
         return animalPortraits();
       },
       hearAnimal: (kind) => this.sounds.animals.sample(kind),
+      allowTilt: () => this.controls.motion.ask(),
       playEmote: (emote) => (this.emote = { emote, before: this.selfPose()?.emotes ?? 0, left: EMOTE_MEMORY }),
       panelChanged: (open) => {
         this.controls.setActive(!open);
@@ -245,7 +248,12 @@ export class Game {
       if (event.pointerType !== 'mouse' && event.target === canvas && !this.ui.openPanel) this.screen.fill();
     });
 
-    for (const [button, element] of this.ui.touch.buttons) this.controls.addButton(element, button);
+    const { touch } = this.ui;
+    for (const [button, element] of touch.buttons) this.controls.addButton(element, button);
+    this.controls.addPedal(touch.gas, 'gas');
+    this.controls.addPedal(touch.brake, 'brake');
+    this.controls.addSlide(touch.slide);
+    this.controls.addCenter(touch.wheel);
     this.controls.addButton(this.ui.prompt, 'peck');
     this.controls.onTouchChange = () => this.ui.setTouch(this.controls.usesTouch);
     this.ui.setTouch(this.controls.usesTouch);
@@ -647,6 +655,8 @@ export class Game {
       return;
     }
     if (!before) return;
+    // Zoals je je telefoon bij de start houdt, is rechtdoor.
+    if (before.phase === 'counting') this.controls.motion.center();
     const [own, old] = [ownRacer(after), ownRacer(before)];
     if (own && old && own.lap > old.lap && own.lap === LAPS && own.time === null) {
       this.sounds.start();
@@ -681,6 +691,23 @@ export class Game {
     if (old.item && !car.item && !isBoosted(car)) this.sounds.drop();
     if (Math.max(car.accu, car.laken) > Math.max(old.accu, old.laken) + 0.3) this.sounds.boost();
     if ((car.hit && !old.hit) || (old.pot > 0.2 && car.pot === 0)) this.sounds.crash();
+  }
+
+  /** Op een telefoon: de pedalen en het kantelen, alleen zolang je zelf in een auto zit. */
+  private steerCar(dt: number): void {
+    const { round, selfId } = this.room;
+    const { controls } = this;
+    const drives = round?.mode === 'race' && isControlling(round, selfId);
+    const waits = round?.mode === 'race' && round.phase === 'counting' && ownRacer(round) !== undefined;
+    controls.setCar(drives || waits, this.settings.steerWith);
+    controls.motion.frame(dt);
+    const { dashboard } = controls;
+    // Met een menu open mag je je telefoon draaien. Daarna staat het beeld weer vast.
+    this.screen.holdStill(drives && dashboard.tilt === 'on' && !this.ui.openPanel);
+    if (drives || waits) this.ui.showDashboard(dashboard);
+    // In het startvak staat er al bij waarom kantelen niet kan. Daarna hoor je het alleen als het verandert.
+    if (drives && dashboard.tilt !== this.lastTilt && ['refused', 'none', 'lost'].includes(dashboard.tilt)) this.ui.toast(steerNote[dashboard.tilt]);
+    this.lastTilt = dashboard.tilt;
   }
 
   private stopRacing(): void {
@@ -776,6 +803,7 @@ export class Game {
     // De stappen lopen in de maat van het scherm. Een losse timer loopt er steeds net naast: dan staat je dier even stil
     // en springt het daarna vooruit, en de camera springt mee.
     if (now - this.simulated >= STEP_MS) this.tick(now);
+    this.steerCar(dt);
     if (this.arriving) return this.buildNext(this.arriving);
     const alpha = Math.min(1, Math.max(0, (now - this.simulated) / STEP_MS));
     this.turnGirl(dt);

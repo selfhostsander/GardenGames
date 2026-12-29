@@ -1,5 +1,5 @@
 import { raceItemName, type RaceItem } from '../sim/raceItems';
-import type { TouchButton } from '../input/controls';
+import type { Dashboard, TouchButton } from '../input/controls';
 import { STICK_RADIUS, type Stick } from '../input/touchPad';
 import { browserStore } from '../storage';
 import { ButtonWords } from './buttonWords';
@@ -18,6 +18,12 @@ export class TouchHud {
   private readonly peck = this.button('thumb peck', 'peck', 'Pik');
   private readonly jump = this.button('thumb jump', 'jump', 'Spring');
   private readonly emote = this.button('thumb emote', 'emote', 'Emote');
+  /** In een race: de pedalen, de stuurbalk voor als kantelen niet kan, en het stuur dat je met een tik recht zet. */
+  readonly gas = this.button('pedal gas', 'gas', 'Gas');
+  readonly brake = this.button('pedal brake', 'brake', 'Rem');
+  readonly wheel = this.button('thumb wheel', 'wheel', 'Recht');
+  private readonly slideKnob = el('i', {}, icon('wheel'));
+  readonly slide = el('div', { className: 'slide' }, this.slideKnob);
   private watches = false;
   private race: RaceButtons = null;
   private item: RaceItem | null = null;
@@ -28,7 +34,10 @@ export class TouchHud {
     this.menu.onclick = openMenu;
     this.buttons = new Map([['peck', this.peck], ['jump', this.jump], ['emote', this.emote]]);
     this.stick.style.setProperty('--radius', `${STICK_RADIUS}px`);
-    this.root = el('div', { className: 'touch-hud' }, this.stick, el('div', { className: 'thumb-buttons' }, this.jump, this.peck, this.emote), this.menu);
+    this.root = el('div', { className: 'touch-hud' }, this.stick, 
+      el('div', { className: 'thumb-buttons' }, this.brake, this.slide, this.wheel, this.gas, this.jump, this.peck, this.emote), this.menu);
+    this.slide.setAttribute('role', 'img');
+    this.slide.setAttribute('aria-label', 'Stuurbalk: schuif je duim naar links of rechts');
   }
 
   /** `steers` is onwaar als je dier vanzelf loopt, `watches` is waar als je eruit ligt en meekijkt. */
@@ -36,6 +45,7 @@ export class TouchHud {
     this.root.classList.toggle('waiting', !steers);
     this.jump.hidden = watches || race === 'choosing';
     this.emote.hidden = watches || race !== null;
+    this.root.classList.toggle('in-car', race !== null && !watches);
     Object.assign(this, { watches, race });
     this.dress();
   }
@@ -45,6 +55,20 @@ export class TouchHud {
     if (item === this.item) return;
     this.item = item;
     this.dress();
+  }
+
+  /** Laat zien wat je aan de pedalen en het stuur doet. De stuurbalk is er alleen als kantelen niet werkt. */
+  showDashboard({ tilt, steer, thumb, gas, brake }: Dashboard): void {
+    const tilts = tilt === 'on';
+    const slides = this.race === 'driving' && !tilts;
+    this.root.classList.toggle('slides', slides);
+    this.slide.hidden = !slides;
+    this.wheel.hidden = this.race !== 'driving' || !tilts;
+    this.gas.classList.toggle('pressed', gas);
+    this.brake.classList.toggle('pressed', brake);
+    this.wheel.style.setProperty('--turn', `${(steer * 90).toFixed(1)}deg`);
+    this.slideKnob.style.setProperty('--turn', `${(steer * 90).toFixed(1)}deg`);
+    this.slideKnob.style.setProperty('--slide', thumb.toFixed(3));
   }
 
   /** Geeft de knoppen het teken dat nu klopt. */

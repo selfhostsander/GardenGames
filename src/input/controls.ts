@@ -1,5 +1,7 @@
 import { DRIVE_SHARE } from '../sim/raceCar';
 import { Look } from './look';
+import { Motion, type TiltState } from './motion';
+import { Pedals, type Pedal } from './pedals';
 import { TouchPad } from './touchPad';
 
 const FORWARD = ['KeyW', 'ArrowUp'];
@@ -20,6 +22,20 @@ const TOUCH_SENSITIVITY = 0.0065;
 /** De knoppen op een touchscherm. */
 export type TouchButton = 'peck' | 'jump' | 'emote';
 
+/** Waarmee je op een touchscherm stuurt in de race: door te kantelen, of met je duim op de stuurbalk. */
+export type SteerWith = 'tilt' | 'thumb';
+
+/** Wat je aan het stuur en de pedalen doet, om te tekenen. */
+export interface Dashboard {
+  tilt: TiltState;
+  /** -1 is helemaal links en 1 helemaal rechts. */
+  steer: number;
+  /** Waar je duim op de stuurbalk is, van -1 tot 1. */
+  thumb: number;
+  gas: boolean;
+  brake: boolean;
+}
+
 /** Een rond menu dat over het spel heen ligt terwijl je dier door kan lopen. */
 export interface WheelMenu {
   readonly isOpen: boolean;
@@ -32,11 +48,13 @@ export interface WheelMenu {
 
 /**
  * Toetsenbord, muis en touchscherm. De muis draait de camera, en je dier kijkt mee. Op een
- * touchscherm loop je met je linkerduim en stuur je met je rechter. Staat stil zolang er een menu open is.
+ * touchscherm loop je met je linkerduim en stuur je met je rechter. In een race zitten daar pedalen, en stuur je door te kantelen. Staat stil zolang er een menu open is.
  */
 export class Controls {
   readonly look = new Look();
   readonly pad = new TouchPad();
+  readonly motion = new Motion();
+  private readonly pedals = new Pedals();
   sensitivity = 1;
   onPeck: () => void = () => {};
   onJump: () => void = () => {};
@@ -52,6 +70,8 @@ export class Controls {
 
   private readonly held = new Set<string>();
   private active = true;
+  /** Je zit in een auto: dan zijn er pedalen in plaats van een joystick. */
+  private inCar = false;
   private dragging = false;
   private releasing = false;
   /** Wanneer Esc het ronde menu sloot. Het gewone menu blijft dan dicht. */
@@ -121,6 +141,54 @@ export class Controls {
     keepTouch(element);
   }
 
+  /** Een pedaal onder je duim. Schuif je eraf, dan houd je hem toch ingedrukt. */
+  addPedal(element: HTMLElement, pedal: Pedal): void {
+    this.onTouch(element, ({ pointerId }) => this.pedals.press(pointerId, pedal));
+  }
+
+  /** De stuurbalk, voor als kantelen niet kan. Waar je hem aanraakt, stuur je meteen heen. */
+  addSlide(element: HTMLElement): void {
+    const share = ({ clientX }: PointerEvent) => {
+      const { left, width } = element.getBoundingClientRect();
+      return width > 0 ? ((clientX - left) / width) * 2 - 1 : 0;
+    };
+    this.onTouch(element, (event) => this.pedals.hold(event.pointerId, share(event)));
+    window.addEventListener('pointermove', (event) => this.pedals.move(event.pointerId, share(event)));
+  }
+
+  /** Zet je stuur recht zoals je je telefoon nu houdt. */
+  addCenter(element: HTMLElement): void {
+    this.onTouch(element, () => this.motion.center());
+  }
+
+  private onTouch(element: HTMLElement, press: (event: PointerEvent) => void): void {
+    element.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      if (!this.active) return;
+      this.setTouching(event.pointerType !== 'mouse');
+      press(event);
+    });
+    keepTouch(element);
+  }
+
+  /** Of je nu in een auto zit, en waarmee je die stuurt. De sensor staat alleen aan zolang dat zo is. */
+  setCar(inCar: boolean, steerWith: SteerWith): void {
+    if (inCar !== this.inCar) this.release();
+    this.inCar = inCar;
+    // Een laptop met een touchscherm kun je niet kantelen, ook al heeft hij soms wel een sensor.
+    if (inCar && this.touching && steerWith === 'tilt' && isHandheld()) this.motion.start();
+    else this.motion.stop();
+  }
+
+  get dashboard(): Dashboard {
+    const { motion, pedals } = this;
+    return { tilt: motion.state, steer: this.steer, thumb: pedals.thumb, gas: pedals.isPressed('gas'), brake: pedals.isPressed('brake') };
+  }
+
+  private get steer(): number {
+    return this.motion.state === 'on' ? this.motion.wheel.steer : this.pedals.steer;
+  }
+
   private listenToTouch(): void {
     const { canvas, pad } = this;
     keepTouch(canvas);
@@ -128,7 +196,11 @@ export class Controls {
       if (event.pointerType === 'mouse') return;
       event.preventDefault();
       this.setTouching(true);
-      if (this.active) pad.touch(event.pointerId, event.clientX, event.clientY, canvas.clientWidth, event.timeStamp / 1000);
+      if (!this.active) return;
+      const [x, y, now] = [event.clientX, event.clientY, event.timeStamp / 1000];
+      // Naast een pedaal tikken gebruikt niet per ongeluk je item.
+      if (this.inCar) pad.press(event.pointerId, x, y, 'steer', now);
+      else pad.touch(event.pointerId, x, y, canvas.clientWidth, now);
     });
     window.addEventListener('pointerdown', (event) => this.setTouching(event.pointerType !== 'mouse'));
     window.addEventListener('pointermove', (event) => {
@@ -142,9 +214,13 @@ export class Controls {
       if (swipe && !this.wheel?.isOpen) this.look.turn(-swipe.dx * scale, swipe.dy * scale);
     });
     window.addEventListener('pointerup', (event) => {
+      this.pedals.lift(event.pointerId);
       if (pad.lift(event.pointerId, event.timeStamp / 1000)) this.tap();
     });
-    window.addEventListener('pointercancel', (event) => pad.drop(event.pointerId));
+    window.addEventListener('pointercancel', (event) => {
+      this.pedals.lift(event.pointerId);
+      pad.drop(event.pointerId);
+    });
     // Een andere app of een vergrendeld scherm meldt niet altijd dat je vingers weg zijn.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.release();
@@ -195,6 +271,7 @@ export class Controls {
   private release(): void {
     this.held.clear();
     this.pad.clear();
+    this.pedals.clear();
     this.dragging = false;
   }
 
@@ -219,14 +296,12 @@ export class Controls {
     };
   }
 
-  /** Gas en stuur in een race, los van waar de camera heen kijkt. Met de joystick geef je gas, tenzij je hem naar je toe trekt. */
+  /** Gas en stuur in een race, los van waar de camera heen kijkt: met de toetsen, of met de pedalen en je telefoon. */
   driving(): { moveX: number; moveZ: number; sprint: boolean } {
     if (!this.active) return { moveX: 0, moveZ: 0, sprint: false };
     const pressed = (keys: string[]) => Number(keys.some((k) => this.held.has(k)));
-    const { walk } = this.pad;
-    const pushed = walk !== null && Math.hypot(walk.forward, walk.right) > 0;
-    const gas = walk ? (pushed ? (walk.forward < -0.5 ? -1 : 1) : 0) : pressed(FORWARD) - pressed(BACK);
-    const right = walk?.right ?? pressed(RIGHT) - pressed(LEFT);
+    const gas = this.touching ? this.pedals.gas : pressed(FORWARD) - pressed(BACK);
+    const right = this.touching ? this.steer : pressed(RIGHT) - pressed(LEFT);
     // Samen nooit meer dan 1, want dat weigert de host. De auto rekent dit weer terug.
     return { moveX: right / DRIVE_SHARE, moveZ: -gas / DRIVE_SHARE, sprint: false };
   }
@@ -279,6 +354,9 @@ export class Controls {
     return true;
   }
 }
+
+/** Een telefoon of tablet, dus geen laptop die toevallig ook een touchscherm heeft. */
+export const isHandheld = (): boolean => matchMedia('(pointer: coarse)').matches || /Android/.test(navigator.userAgent);
 
 /** Voorkomt dat de browser zelf iets met de vinger doet: scrollen, zoomen, tekst kiezen of er alsnog een muisklik van maken. */
 function keepTouch(element: HTMLElement): void {

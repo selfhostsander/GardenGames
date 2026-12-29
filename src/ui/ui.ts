@@ -24,6 +24,7 @@ import { confirmButton, copyButton } from './buttons';
 import { byScreen, el, setText } from './dom';
 import { EmoteWheel } from './emoteWheel';
 import { FreeForAllHud, fighterName, heartsText } from './freeForAllHud';
+import type { Dashboard } from '../input/controls';
 import type { FullScreen } from './fullScreen';
 import { icon, type IconName } from './icons';
 import { HideHud } from './hideHud';
@@ -109,6 +110,8 @@ export interface UiActions {
   animalPortraits(): AnimalPortraits;
   /** Laat horen hoe een dier klinkt. */
   hearAnimal(kind: AnimalKind): void;
+  /** Vanuit een tik: de speler wil in een race sturen door te kantelen. */
+  allowTilt(): void;
   playEmote(emote: Emote): void;
   panelChanged(open: boolean): void;
 }
@@ -202,7 +205,7 @@ export class Ui {
   private readonly ffa = new FreeForAllHud();
   private readonly tag = new TagHud();
   private readonly light = new LightHud();
-  private readonly race = new RaceHud();
+  private readonly race = new RaceHud(() => this.actions.allowTilt());
   private readonly parkour = new ParkourHud();
   private readonly impostor = new ImpostorClock();
   private readonly phone = new PhoneHud(this.corner);
@@ -404,6 +407,12 @@ export class Ui {
   setStamina(stamina: Stamina | null): void {
     this.stamina.update(stamina);
     this.phone.setStamina(stamina);
+  }
+
+  /** De pedalen en het stuur, bij elk beeld van een race op een telefoon. */
+  showDashboard(dashboard: Dashboard): void {
+    this.touch.showDashboard(dashboard);
+    this.race.showSteering(dashboard);
   }
 
   /** Je item in een race, en of er een mol aankomt. */
@@ -926,6 +935,25 @@ export class Ui {
     );
     shoulder.setAttribute('role', 'radiogroup');
     shoulder.setAttribute('aria-labelledby', 'shoulder');
+    // Ook een tik op wat al gekozen is telt, want zo vraag je nog een keer om toestemming.
+    const steer = el('div', { className: 'choices' },
+      ...([['tilt', 'Kantelen'], ['thumb', 'Met je duim']] as const).map(([steerWith, text]) =>
+        el('label', {},
+          el('input', {
+            type: 'radio', name: 'steer', value: steerWith, checked: steerWith === settings.steerWith,
+            onclick: () => {
+              this.actions.changeSettings({ steerWith });
+              if (steerWith === 'tilt') this.actions.allowTilt();
+            },
+          }),
+          text,
+        ),
+      ),
+    );
+    steer.setAttribute('role', 'radiogroup');
+    steer.setAttribute('aria-labelledby', 'steer');
+    const steerRow = settingRow('wheel', el('p', { id: 'steer', className: 'field' }, 'Sturen in de RC-race'), steer);
+    steerRow.classList.add('for-touch');
     const picture = qualityField(this.actions, settings.quality);
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
@@ -938,6 +966,7 @@ export class Ui {
         settingRow('camera', el('label', { htmlFor: 'distance' }, 'Camera-afstand'),
           slider('distance', CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, settings.distance, (distance) => this.actions.changeSettings({ distance }))),
         settingRow('shoulder', el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'), shoulder),
+        steerRow,
         settingRow('picture', picture.title, picture.choices),
         ...picture.notes,
       ),
@@ -1183,7 +1212,7 @@ function signsOf({ round, open }: UiState): (readonly [IconName, string])[] {
     ffa: [['people', 'nog in het spel']],
     tag: [['tag', 'de tikker'], ['wait', 'even wachten']],
     parkour: [['cup', 'jouw plaats'], ['flag', 'jouw controlepunten'], ['turn', 'gevallen'], ['wait', 'zo lang nog']],
-    race: [['cup', 'jouw plaats'], ['flag', 'de ronde'], ['turn', 'terug op de baan'], ['box', 'geen item']],
+    race: [['cup', 'jouw plaats'], ['flag', 'de ronde'], ['turn', 'terug op de baan'], ['box', 'geen item'], ['wheel', 'tik: zet recht']],
     light: [['run', 'groen: rennen'], ['hand', 'rood: sta stil'], ['flag', 'nog tot de finish'], ['cup', 'jouw plaats']],
   };
   return [...own[round.mode], ...(round.mode === 'race' ? [] : [['run', 'zo lang kun je rennen']] as const), ['eye', 'je kijkt mee']];
@@ -1211,7 +1240,7 @@ function controlsList(): HTMLElement {
       row(['Pik'], 'of tik rechts: pikken en gebruiken'),
       row(['Spring'], 'springen'),
       row(['Emote'], 'emote kiezen'),
-      el('li', {}, 'In de RC-race geef je met de joystick gas, en stuur je door hem opzij te duwen.'),
+      el('li', {}, 'In de RC-race: gas met je rechterduim, remmen en achteruit met je linker, en sturen door je telefoon te kantelen. Tik op het stuurtje om het recht te zetten.'),
     ),
   );
 }

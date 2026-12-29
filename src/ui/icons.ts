@@ -23,8 +23,12 @@ const LINES = {
   eye: 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   wait: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c4 5 4 13 0 18M12 3c-4 5-4 13 0 18',
-  // In de race: de auto, de items en een leeg vakje.
+  // In de race: de auto, het stuur, de items en een leeg vakje.
   car: 'M3 16v-4l3-1 2-5h8l2 5 3 1v4zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+  // Een smal gaspedaal, een breed rempedaal en een stuur.
+  gas: 'M9 2h6a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2M10 6h4M10 10.5h4M10 15h4M12 19v3',
+  brake: 'M4 5h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 8.5v4M12 8.5v4M17 8.5v4M12 16v6',
+  wheel: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M2.3 10.5l7.3.8M21.7 10.5l-7.3.8M12 14.5V22',
   box: 'M4 10l8-7 8 7M6 9v12h12V9M12 16.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
   accu: 'M6 6h12v15H6zM10 6V3h4v3M13.5 9L10 14h4l-3.5 4',
   pot: 'M5 21h14v-5H5zM7 16L9 3h6l2 13M10 10h4',

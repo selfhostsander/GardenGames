@@ -71,7 +71,8 @@ export const rules: Record<GameMode, readonly string[]> = {
   race: [
     `Rijd met je RC-auto ${LAPS} rondes door de tuin. Wie als eerste over de finish is, wint. De rest heeft daarna nog ${LAST_CALL} seconden.`,
     'Je zit er als je eigen dier in. In het startvak kies je een andere auto. Ze rijden allemaal even goed.',
-    'Met W geef je gas, met S rem je en rijd je achteruit, en met A en D stuur je. Op een telefoon doe je dat allemaal met de joystick.',
+    'Met W geef je gas, met S rem je en rijd je achteruit, en met A en D stuur je.',
+    'Op een telefoon staan er pedalen: gas onder je rechterduim, en remmen en achteruit onder je linker. Sturen doe je door je telefoon te kantelen, als een stuur. Tik op het stuurtje om het recht te zetten.',
     'Op gras rijd je veel langzamer, en door het zand iets langzamer. Tussen de bomen door kun je een stuk afsnijden.',
     `Sta je vast of rijd je verkeerd? Druk op Spatie of op de knop Terug, dan sta je weer op de baan. Na ${BACK_TIME} seconden gaat het vanzelf.`,
     'Rijd door een nestkastje voor een item, en gebruik het met E, een klik of de itemknop. Een losse accu op de baan werkt meteen.',

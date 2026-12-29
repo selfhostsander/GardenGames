@@ -1,3 +1,5 @@
+import type { Dashboard } from '../input/controls';
+import type { TiltState } from '../input/motion';
 import { animalName } from '../sim/animals';
 import { CARS } from '../sim/cars';
 import { LAPS, type RaceInfo, type Racer } from '../sim/race';
@@ -25,6 +27,17 @@ export const racerNote = (racer: Racer): string => (racer.time === null ? `nog $
 
 export const carName = ({ car }: Racer): string => CARS.find(({ kind }) => kind === car)!.name;
 
+/** Hoe je op een telefoon stuurt, en waarom als dat niet met kantelen kan. */
+export const steerNote: Record<TiltState, string> = {
+  off: 'Stuur met de stuurbalk',
+  ask: 'Je telefoon vraagt of dat mag',
+  waiting: 'Kantel je telefoon om te sturen',
+  on: 'Kantel je telefoon om te sturen',
+  refused: 'Kantelen mag niet van je telefoon. Stuur met de stuurbalk.',
+  none: 'Kantelen kan niet op dit apparaat. Stuur met de stuurbalk.',
+  lost: 'Kantelen werkt niet meer. Stuur met de stuurbalk.',
+};
+
 /** Tijdens een race: boven je plaats en ronde, onder je item, en in het midden wat je nu meteen moet weten. */
 export class RaceHud {
   readonly root = el('section', { className: 'petryk race', hidden: true });
@@ -42,12 +55,19 @@ export class RaceHud {
   private mole = false;
   private back: number | null = null;
 
-  constructor() {
+  private readonly steerText = el('span');
+  private readonly wheel = icon('wheel');
+  private readonly allow: HTMLButtonElement;
+
+  constructor(allowTilt: () => void) {
+    // Een gewone klik: alleen dan mag een iPhone om toestemming vragen.
+    this.allow = el('button', { type: 'button', className: 'main', onclick: allowTilt }, 'Stuur door te kantelen');
     this.alert.setAttribute('role', 'status');
     this.root.append(this.place, el('p', {}, this.lap), this.rush);
     this.slot.append(this.itemIcon, this.itemName, el('kbd', {}, 'E'));
     this.choice.append(el('span', {}, 'Jouw auto'), this.carText,
-      el('span', { className: 'for-mouse' }, el('kbd', {}, 'E'), ' voor een andere'), el('span', { className: 'for-touch' }, 'Tik op de knop voor een andere'));
+      el('span', { className: 'for-mouse' }, el('kbd', {}, 'E'), ' voor een andere'), 
+      el('div', { className: 'race-steer for-touch' }, this.allow, el('p', {}, this.wheel, this.steerText)));
     this.setItem(null);
   }
 
@@ -72,6 +92,14 @@ export class RaceHud {
     }
     this.rush.hidden = timeLeft === null;
     setText(this.rush, `Nog ${timeLeft ?? 0} seconden`);
+  }
+
+  /** In het startvak zie je alvast hoe je stuurt. */
+  showSteering({ tilt, steer }: Dashboard): void {
+    this.allow.hidden = tilt !== 'ask';
+    setText(this.steerText, steerNote[tilt]);
+    this.wheel.toggleAttribute('hidden', tilt !== 'on' && tilt !== 'waiting');
+    this.wheel.style.setProperty('--turn', `${(steer * 90).toFixed(1)}deg`);
   }
 
   setItem(item: RaceItem | null): void {

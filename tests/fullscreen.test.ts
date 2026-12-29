@@ -15,6 +15,7 @@ let filled = false;
 let changed: () => void = () => {};
 const request = vi.fn();
 const lock = vi.fn();
+const unlock = vi.fn();
 
 function leave(): void {
   filled = false;
@@ -31,6 +32,7 @@ beforeEach(() => {
     changed();
   });
   lock.mockReset().mockResolvedValue(undefined);
+  unlock.mockReset();
   vi.stubGlobal('localStorage', { getItem: () => saved, setItem: (_key: string, value: string) => (saved = value) });
   vi.stubGlobal('document', {
     get fullscreenEnabled() { return state.can || undefined; },
@@ -45,7 +47,7 @@ beforeEach(() => {
     get standalone() { return state.standalone; },
     get userActivation() { return { isActive: state.tapped }; },
   });
-  vi.stubGlobal('screen', { orientation: { lock } });
+  vi.stubGlobal('screen', { orientation: { lock, unlock, type: 'landscape-secondary' } });
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query === '(pointer: coarse)' ? state.coarse : query === `(display-mode: ${filled ? 'fullscreen' : state.mode})`,
   }));
@@ -159,6 +161,48 @@ describe('volledig scherm', () => {
     again.fill();
     await settle();
     expect(again.isOn).toBe(true);
+  });
+});
+
+describe('het beeld vastzetten tijdens een race', () => {
+  it('houdt het zoals je je telefoon nu vasthoudt, en laat het daarna weer meedraaien', async () => {
+    const screen = new FullScreen();
+    screen.fill();
+    await settle();
+    lock.mockClear();
+    screen.holdStill(true);
+    screen.holdStill(true);
+    expect(lock).toHaveBeenCalledExactlyOnceWith('landscape-secondary');
+    screen.holdStill(false);
+    expect(lock).toHaveBeenLastCalledWith('any');
+    expect(unlock).not.toHaveBeenCalled();
+  });
+
+  it('zet het ook vast als je tijdens de race pas volledig scherm kiest', async () => {
+    const screen = new FullScreen();
+    screen.holdStill(true);
+    screen.fill();
+    await settle();
+    expect(lock.mock.calls).toEqual([['landscape-secondary'], ['landscape-secondary']]);
+  });
+
+  it('laat zonder volledig scherm de telefoon daarna zelf beslissen', () => {
+    const screen = new FullScreen();
+    screen.holdStill(true);
+    screen.holdStill(false);
+    expect(unlock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['het weigert', () => lock.mockRejectedValue(new Error('mag niet'))],
+    ['het niet kent, zoals een iPhone', () => vi.stubGlobal('screen', { orientation: { type: 'portrait-primary' } })],
+    ['oud is', () => vi.stubGlobal('screen', {})],
+  ])('geeft geen fout als het apparaat %s', async (_when, change) => {
+    change();
+    const screen = new FullScreen();
+    screen.holdStill(true);
+    screen.holdStill(false);
+    await settle();
   });
 });
 

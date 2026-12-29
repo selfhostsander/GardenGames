@@ -1,3 +1,5 @@
+import { isHandheld } from '../input/controls';
+
 const KEY = 'garden-games-screen';
 
 /** Wat er van een vorig bezoek onthouden wordt. */
@@ -18,6 +20,8 @@ export class FullScreen {
   /** Zelf weggegaan, of het mocht niet. Dan dringen we het niet nog eens op. */
   private gaveUp = false;
   private entering = false;
+  /** Tijdens een race kantel je je telefoon om te sturen. Dan mag het beeld niet meedraaien. */
+  private still = false;
 
   constructor() {
     document.addEventListener('fullscreenchange', () => {
@@ -78,10 +82,24 @@ export class FullScreen {
     } finally {
       this.entering = false;
     }
+    this.turn();
+  }
+
+  /** Zet het beeld vast zoals het nu staat, of laat het weer meedraaien. Een iPhone kan dit niet. */
+  holdStill(still: boolean): void {
+    if (still === this.still) return;
+    this.still = still;
+    this.turn();
+  }
+
+  private turn(): void {
+    // TypeScript kent dit niet overal.
+    const orientation = screen.orientation as (ScreenOrientation & { lock?: (to: string) => Promise<void> }) | undefined;
     try {
-      // Niet vastzetten op liggend: dan klapt het beeld om bij wie staand speelt. Zo draait het beeld
-      // met de telefoon mee, ook als draaien in Android uit staat. TypeScript kent dit niet overal.
-      await (screen.orientation as ScreenOrientation & { lock?: (to: string) => Promise<void> }).lock?.('any');
+      // Verder niet vastzetten op liggend: dan klapt het beeld om bij wie staand speelt. Met `any` draait het beeld met de
+      // telefoon mee, ook als draaien in Android uit staat. Buiten volledig scherm beslist de telefoon.
+      if (this.still || this.isOn) orientation?.lock?.(this.still ? orientation.type : 'any').catch(() => {});
+      else orientation?.unlock?.();
     } catch {
       // Kan niet op elk apparaat. Dan bepaalt de telefoon zelf of het beeld draait.
     }
@@ -96,9 +114,6 @@ export class FullScreen {
     }
   }
 }
-
-/** Een telefoon of tablet, dus geen laptop die toevallig ook een touchscherm heeft. */
-const isHandheld = () => matchMedia('(pointer: coarse)').matches || /Android/.test(navigator.userAgent);
 
 /** Alleen een iPhone en iPad vertellen dit. Op andere apparaten is het `undefined`. */
 const openedFromHome = () => (navigator as { standalone?: boolean }).standalone;
