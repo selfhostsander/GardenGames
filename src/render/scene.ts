@@ -49,6 +49,7 @@ import { fadeRooms, isLighting, lightRooms, relightRooms, setOutside, setRooms, 
 import { buildSail } from './sail';
 import { SandSpray } from './sandSpray';
 import { drawsFloats, SUN } from './sky';
+import { translateShadow } from './shadowShaders';
 import { Sharpness } from './sharpness';
 import { MOST_FEET, WORLD } from './surface';
 import { WashView } from './wash/washView';
@@ -97,6 +98,8 @@ const NEW_PER_FRAME = 4;
 const TRANSLATED_PER_FRAME = 8;
 /** En om de zoveel beelden daarna één van wat er buiten beeld staat. */
 const LATER_EVERY = 3;
+/** Zo diep staat het podium tijdens de uitslag: verder dan de camera kijkt. */
+const UNDERGROUND = 1000;
 
 interface Animal {
   kind: AnimalKind;
@@ -142,6 +145,20 @@ interface Newcomer {
   state: 'nieuw' | 'bezig' | 'klaar';
 }
 
+/** Alles wat zichtbaar is, op materiaal gesorteerd. */
+function newcomersIn(root: THREE.Object3D): Newcomer[] {
+  const all = new Map<THREE.Material, Newcomer>();
+  root.traverseVisible((object) => {
+    const { material } = object as Partial<THREE.Mesh>;
+    for (const one of Array.isArray(material) ? material : material ? [material] : []) if (one.visible) {
+      const newcomer = all.get(one) ?? { material: one, objects: [], state: 'nieuw' };
+      all.set(one, newcomer);
+      newcomer.objects.push(object);
+    }
+  });
+  return [...all.values()];
+}
+
 export class SceneView {
   readonly garden: GardenView;
   private readonly renderer: THREE.WebGLRenderer;
@@ -183,7 +200,7 @@ export class SceneView {
   private readonly adrift = new THREE.Group();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
   private readonly stage = new RaceStage();
-  private podium: { ceremony: Ceremony; view: PodiumView; before: GameMap | null } | null = null;
+  private podium: { ceremony: Ceremony; view: PodiumView; before: GameMap | null; parts: readonly Newcomer[] } | null = null;
   private puffs: Puff[] = [];
   private fallen: Fallen[] = [];
   /** Dieren die knipperen, en tot welk moment. */
@@ -244,7 +261,7 @@ export class SceneView {
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
-    this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translate(hen));
+    this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translateWhole(hen));
     this.hose = new HoseView(this.garden.bowlGlow);
     this.wash = new WashView(this.garden.bowlGlow);
     this.garden.root.add(this.hose.root, this.wash.root);
@@ -360,7 +377,7 @@ export class SceneView {
   private unveil(ready: boolean): void {
     this.veil = ready ? 0 : LONGEST_VEIL;
     this.patience = PATIENCE;
-    for (const { material } of this.unseen.splice(0)) material.visible = true;
+    for (const { material } of [...this.unseen.splice(0), ...this.later]) material.visible = true;
     if (!ready) {
       this.isSorted = false;
       this.toDraw = 0;
@@ -661,12 +678,14 @@ export class SceneView {
   preparePodium(ceremony: Ceremony): void {
     this.endPodium();
     const view = new PodiumView(ceremony, this.calm.matches);
-    this.podium = { ceremony, view, before: null };
+    const parts = newcomersIn(view.root);
+    this.podium = { ceremony, view, before: null, parts };
+    // Diep onder de grond ziet niemand het. Daar komt het stuk voor stuk alvast in beeld, anders staat het feest bij het begin stil.
+    view.root.position.y -= UNDERGROUND;
+    for (const object of parts.flatMap(({ objects }) => objects)) object.visible = false;
     this.scene.add(view.root);
-    const translate = () => void this.renderer.compileAsync(view.root, this.camera, this.scene);
-    if (this.post) this.post.within(translate);
-    else translate();
-    view.root.visible = false;
+    this.translate(parts);
+    this.later.push(...parts);
   }
 
   /** Laat het feest zien zoals het na zoveel seconden is. `free` is het deel van het beeld waar geen paneel overheen staat. */
@@ -679,7 +698,8 @@ export class SceneView {
       this.clearAnimals();
       this.setMap(ceremony.map);
       this.showPetryk(null);
-      view.root.visible = true;
+      view.root.position.y += UNDERGROUND;
+      for (const object of podium.parts.flatMap(({ objects }) => objects)) object.visible = true;
     }
     const calm = this.calm.matches;
     this.updateAnimals(ceremony.poses(time, calm), dt);
@@ -768,40 +788,38 @@ export class SceneView {
     this.camera.updateMatrixWorld();
     this.scene.updateMatrixWorld();
     const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-    const all = new Map<THREE.Material, Newcomer>();
-    const seen = new Set<Newcomer>();
-    this.scene.traverseVisible((object) => {
-      const { material } = object as Partial<THREE.Mesh>;
-      for (const one of Array.isArray(material) ? material : material ? [material] : []) if (one.visible) {
-        const newcomer = all.get(one) ?? { material: one, objects: [], state: 'nieuw' };
-        all.set(one, newcomer);
-        newcomer.objects.push(object);
-        if (!object.frustumCulled || view.intersectsObject(object)) seen.add(newcomer);
-      }
-    });
-    this.unseen = [...seen];
-    this.later = [...all.values()].filter((newcomer) => !seen.has(newcomer));
+    const all = newcomersIn(this.scene);
+    this.unseen = all.filter(({ objects }) => objects.some((object) => !object.frustumCulled || view.intersectsObject(object)));
+    this.later = all.filter((newcomer) => !this.unseen.includes(newcomer));
     bakeFirst(new Set(this.unseen.flatMap(({ material }) => Object.values(material).filter((value) => value instanceof THREE.Texture))));
-    for (const { material } of this.unseen) material.visible = false;
+    // Ook wat nu buiten beeld staat: de camera draait achter de sluier nog bij, en de vijver ziet meer dan jij.
+    for (const { material } of all) material.visible = false;
   }
 
   /** Laat de browser een paar shaders vertalen. Wie eerder tekent, wacht op elke shader apart, en dan staat de hele pagina stil. */
   private translateSome(): void {
-    const next = [...this.unseen, ...this.later].filter(({ state }) => state === 'nieuw').slice(0, TRANSLATED_PER_FRAME);
+    this.translate([...this.unseen, ...this.later].filter(({ state }) => state === 'nieuw').slice(0, TRANSLATED_PER_FRAME));
+  }
+
+  private translate(newcomers: readonly Newcomer[]): void {
     const translate = () => {
-      for (const newcomer of next) {
+      for (const newcomer of newcomers) {
         newcomer.state = 'bezig';
-        void Promise.all(newcomer.objects.map((object) => this.renderer.compileAsync(object, this.camera, this.scene))).then(() => { newcomer.state = 'klaar'; });
+        void Promise.all(newcomer.objects.map((object) => this.compile(object))).then(() => { newcomer.state = 'klaar'; });
       }
     };
     if (this.post) this.post.within(translate);
     else translate();
   }
 
+  private compile(object: THREE.Object3D): Promise<unknown> {
+    return Promise.all([this.renderer.compileAsync(object, this.camera, this.scene), translateShadow(this.renderer, object, this.camera, this.scene)]);
+  }
+
   /** Laat de browser de shaders van iets nieuws vertalen, en wacht tot dat klaar is. */
-  private translate(object: THREE.Object3D): Promise<unknown> {
+  private translateWhole(object: THREE.Object3D): Promise<unknown> {
     let done: Promise<unknown> = Promise.resolve();
-    const start = () => { done = this.renderer.compileAsync(object, this.camera, this.scene); };
+    const start = () => { done = this.compile(object); };
     if (this.post) this.post.within(start);
     else start();
     return done;
@@ -843,7 +861,6 @@ export class SceneView {
       this.veil -= dt;
       if (!this.isSorted) this.sortNewcomers();
       const fresh = this.isPostReady ? this.takeReady(this.unseen, NEW_PER_FRAME) : [];
-      for (const { material } of fresh) material.visible = true;
       this.translateSome();
       isReady = this.isPostReady && (this.coop.isComplete || !this.coopState || !this.garden.root.visible) && this.unseen.length === 0 && !isBakingFirst() && !isLighting();
       if (isReady) {
@@ -851,10 +868,14 @@ export class SceneView {
         this.patience -= dt;
         isReady = this.patience <= 0 || (this.later.length === 0 && !isBaking());
       }
+      for (const { material } of [...fresh, ...extra]) material.visible = true;
       // Achter de sluier heeft tekenen alleen zin als er iets nieuws bij komt.
       if (this.veil > 0 && !isReady && fresh.length + extra.length === 0) return;
       if (this.veil <= 0 || (isReady && !this.reflections.isMissing)) this.unveil(true);
-    } else if (this.frames % LATER_EVERY === 0) extra = this.takeReady(this.later, 1);
+    } else if (this.frames % LATER_EVERY === 0) {
+      extra = this.takeReady(this.later, 1);
+      for (const { objects } of extra.filter((part) => this.podium?.parts.includes(part))) for (const object of objects) object.visible = true;
+    }
     const restore = this.drawLater(extra);
     // Zolang er nog dingen buiten beeld bij komen, zegt het tempo niets.
     if (this.later.length === 0 && !isBaking() && this.sharpness.frame(dt)) this.post?.use(this.sharpness.step);

@@ -8,6 +8,7 @@ import { isGroundShadow } from './groundShadow';
 import { PortraitActor, type PortraitMode } from './portraitActor';
 import { quality } from './quality';
 import { fitShadow } from './shadows';
+import { translateShadow } from './shadowShaders';
 import { lightFromSky, SUN } from './sky';
 
 /** Ruim twee beeldpunten per punt op het scherm: een plaatje is in het menu hoogstens 130 breed. */
@@ -48,6 +49,8 @@ export class AnimalPortraits {
     // Twee keer zo groot tekenen en daarna verkleinen. Anders spikkelt een vacht.
     const finer = quality().tier === 'laag' ? 1 : 2;
     this.renderer.setSize(WIDTH * finer, HEIGHT * finer, false);
+    // Three.js vraagt anders bij elke shader of hij goed vertaald is, en dan staat het spel stil.
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.toneMapping = THREE.CustomToneMapping;
     this.renderer.toneMappingExposure = EXPOSURE;
     this.studio.position.y = STUDIO;
@@ -81,13 +84,16 @@ export class AnimalPortraits {
    */
   private async fill(): Promise<void> {
     this.drawable.clear();
+    // Eerst het menu zelf, dan pas het rekenwerk.
+    await nextFrame();
     lightFromSky(this.renderer, this.scene);
     const translated = new Map<Portrait, Promise<unknown>>();
     for (const { kind } of ANIMALS) {
       await nextFrame();
       const portrait = this.portraits.get(kind) ?? this.create(kind);
       this.portraits.set(kind, portrait);
-      translated.set(portrait, this.renderer.compileAsync(portrait.model.root, this.camera, this.scene));
+      const { root } = portrait.model;
+      translated.set(portrait, Promise.all([this.renderer.compileAsync(root, this.camera, this.scene), translateShadow(this.renderer, root, this.camera, this.scene)]));
     }
     for (const [portrait, done] of translated) {
       await done;
