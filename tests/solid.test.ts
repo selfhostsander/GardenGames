@@ -91,28 +91,34 @@ describe('alles is solide', () => {
   }, 60000);
 
   it('ook door het kindje kun je niet heen, waar het ook staat, roept of gedag zwaait', async () => {
-    const { createChild } = await import('../src/render/child');
-    const child = createChild();
-    const stand = (map: GameMap) => {
-      const { x, z, yaw } = map.petryk!.child;
-      child.root.position.set(x, map.terrain(x, z), z);
-      child.root.rotation.y = yaw;
+    const { PetrykChild } = await import('../src/render/petrykChild');
+    const child = new PetrykChild();
+    const still = { child: 0, walk: null, leaving: false, callLeft: 0 };
+    const solid = (map: GameMap) => {
+      child.root.updateMatrixWorld(true);
+      expect(findGaps(child.root, map).join('\n')).toBe('');
     };
-    stand(petrykOrchard);
-    for (const calling of [false, true]) {
+    child.enter(petrykOrchard);
+    for (const callLeft of [0, 10]) {
+      child.tell({ ...still, callLeft });
       for (let i = 0; i < 40; i++) {
-        child.update(0.1, calling);
+        child.update(0.1);
         // De eerste halve seconde gaat de arm nog omhoog of omlaag.
-        if (i > 5) expect(findGaps(child.root, petrykOrchard).join('\n')).toBe('');
+        if (i > 5) solid(petrykOrchard);
       }
     }
-    for (const map of [petrykOrchard, petrykYard, petrykFalcon].flatMap(({ petryk }) => petryk.places)) {
-      stand(map);
-      child.arrive();
-      for (let i = 0; i < 12; i++) child.update(0.1, false, true);
-      expect(findGaps(child.root, map).join('\n')).toBe('');
+    for (const garden of [petrykOrchard, petrykYard, petrykFalcon]) {
+      child.enter(garden);
+      for (const [place, map] of garden.petryk.places.entries()) {
+        child.tell({ ...still, child: place, leaving: true });
+        for (let i = 0; i < 12; i++) child.update(0.1);
+        solid(map);
+      }
     }
-    stand(petrykOrchard);
+    child.enter(petrykOrchard);
+    child.tell(null);
+    for (let i = 0; i < 12; i++) child.update(0.1);
+    child.root.updateMatrixWorld(true);
     expect(findGaps(child.root, orchard).join()).toContain('kindje is niet solide');
   });
 

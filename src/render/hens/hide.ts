@@ -3,7 +3,7 @@ import { clamp, smooth } from '../animals/flesh';
 import { Spring } from './fitting';
 import { GameHen, type Where } from './hen';
 import { BOX, onlyLegs, wearBox } from './hideGear';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { isClear, isFree } from './route';
 import type { CageDoor, HenWorld } from './world';
 

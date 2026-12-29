@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { layout } from '../maps/layout';
 import type { GameMap, RaceMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
-import type { LeafSpot } from '../sim/petryk';
+import type { LeafSpot, PetrykInfo } from '../sim/petryk';
 import { shootPodium, type Ceremony, type Frame } from '../sim/podium';
 import type { RaceInfo } from '../sim/race';
 import type { CarState } from '../sim/raceCar';
@@ -13,7 +13,6 @@ import { createAnimal, shapeAnimals } from './animals';
 import { crowdAt } from './animals/closeUp';
 import { plumageMaterial } from './animals/plumage';
 import { runShare, type AnimalModel, type AnimalPose, type Slope } from './animals/animal';
-import { createChild, type ChildView } from './child';
 import type { DollView } from './doll';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
@@ -31,6 +30,7 @@ import { KITCHEN } from './kitchen';
 import { createLeaf } from './leaf';
 import { Reflections } from './mirror';
 import { Motes } from './motes';
+import { PetrykChild, type ChildNews } from './petrykChild';
 import { PodiumView } from './podium';
 import { Post } from './post';
 import { Puff } from './puff';
@@ -146,9 +146,7 @@ export class SceneView {
   private roundGarden: RoundGarden | null = null;
   /** De kamers achter de binnendeur, alleen bij Hide & seek. */
   private hideHouse: THREE.Group | null = null;
-  private child: ChildView | null = null;
-  private childCalls = false;
-  private childLeaves = false;
+  private child: PetrykChild | null = null;
   /** Het slablaadje als het los ligt. */
   private leaf: THREE.Mesh | null = null;
   private leafSpot: LeafSpot | null = null;
@@ -245,11 +243,10 @@ export class SceneView {
     if (map === this.map) return;
     const isSame = this.isIn(map);
     this.map = map;
-    // Dezelfde tuin, met het kindje op een andere plek of zonder parkourbaan.
+    this.placeChild(map);
+    // Dezelfde tuin, maar het kindje loopt of staat ergens anders, of de parkourbaan is weg.
     if (isSame) {
       this.roundGarden?.setCourse?.(map.course !== undefined);
-      this.placeChild(map);
-      this.child?.arrive();
       return;
     }
     const { id } = map;
@@ -271,8 +268,7 @@ export class SceneView {
     if (this.hideHouse) this.hideHouse.visible = inHouse;
     this.garden.innerDoor.visible = !inHouse;
     setRooms(indoorsOf(map));
-    this.placeChild(map);
-    this.showPetryk(null, false);
+    this.showPetryk(null);
     this.daylight.cover(map);
     this.reflections.cover(map);
     this.motes.cover(map);
@@ -303,26 +299,19 @@ export class SceneView {
     this.canvas.classList.toggle('veiled', !ready);
   }
 
-  /** Het kindje staat er alleen als er Petryk gespeeld wordt. */
-  private placeChild({ petryk, terrain }: GameMap): void {
-    if (petryk && !this.child) {
-      this.child = createChild();
+  /** Het kindje is er alleen als er Petryk gespeeld wordt. */
+  private placeChild(map: GameMap): void {
+    if (map.petryk && !this.child) {
+      this.child = new PetrykChild();
       this.scene.add(this.child.root);
     }
-    if (!this.child) return;
-    const { root } = this.child;
-    root.visible = petryk !== undefined;
-    if (!petryk) return;
-    const { x, z, yaw } = petryk.child;
-    root.position.set(x, terrain(x, z), z);
-    root.rotation.y = yaw;
+    this.child?.enter(map);
   }
 
-  /** Waar het slablaadje los ligt, en of het kindje roept of weggaat. */
-  showPetryk(leaf: LeafSpot | null, childCalls: boolean, childLeaves = false): void {
-    this.childLeaves = childLeaves;
-    this.leafSpot = leaf;
-    this.childCalls = childCalls;
+  /** Waar het slablaadje los ligt, en wat het kindje doet. */
+  showPetryk(round: ChildNews & Pick<PetrykInfo, 'leaf'> | null): void {
+    this.child?.tell(round);
+    const leaf = (this.leafSpot = round?.leaf ?? null);
     if (leaf && !this.leaf) {
       this.leaf = createLeaf();
       this.leaf.scale.setScalar(1.4);
@@ -580,7 +569,7 @@ export class SceneView {
       podium.before = this.map;
       this.clearAnimals();
       this.setMap(ceremony.map);
-      this.showPetryk(null, false);
+      this.showPetryk(null);
       view.root.visible = true;
     }
     const calm = this.calm.matches;
@@ -766,7 +755,7 @@ export class SceneView {
     this.roundGarden?.update(dt);
     this.time += dt;
     WORLD.time.value = this.time;
-    if (this.child?.root.visible) this.child.update(dt, this.childCalls, this.childLeaves);
+    if (this.child?.root.visible) this.child.update(dt);
     if (this.leaf && this.leafSpot) {
       // Zweeft net boven het gras en draait rond, zodat het opvalt.
       const { x, y, z } = this.leafSpot;

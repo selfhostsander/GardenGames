@@ -2,6 +2,7 @@ import { AnimalSounds } from './animalSounds';
 import type { Heard } from './hearing';
 import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
+import { CALL_LENGTH, CALL_START, callsWithin } from './petrykCall';
 
 /** Boven deze sterkte in decibel drukt de begrenzer alles samen, zodat het bij drukte niet kraakt. Losse geluiden blijven eronder. */
 const LIMIT = -6;
@@ -9,11 +10,6 @@ const LIMIT_RATIO = 20;
 /** Een begrenzer in de browser maakt uit zichzelf alles harder. Dit haalt dat er weer af. */
 const LIMIT_REPAIR = 10 ** ((0.6 * LIMIT * (1 - 1 / LIMIT_RATIO)) / 20);
 
-/** Waar de roep van het kindje in petryk.mp3 begint, en hoe lang hij duurt, in seconden. Er zitten twee keer roepen in. */
-const CALL_START = 5.35;
-const CALL_LENGTH = 4.75;
-/** Stilte tussen twee keer afspelen. */
-const CALL_PAUSE = 0.4;
 /** Zo snel sterft de roep weg als iemand het kindje bereikt. */
 const CALL_FADE = 0.3;
 /** Zo hard klinkt de roep nog aan de andere kant van de tuin. Vlak bij het kindje is het 1. */
@@ -79,8 +75,7 @@ export class Sounds {
   }
 
   /**
-   * Het kindje roept, en wacht daarna zoveel seconden. Het fragment klinkt nog een keer als het
-   * dan helemaal past, en nooit twee keer tegelijk.
+   * Het kindje roept, en wacht daarna zoveel seconden. Zijn mond loopt gelijk met dezelfde `callsWithin`.
    */
   childCall(waiting: number, distance: number): void {
     this.stopChildCall();
@@ -91,7 +86,7 @@ export class Sounds {
     const gain = this.context.createGain();
     gain.connect(this.output);
     const sources: AudioBufferSourceNode[] = [];
-    for (let at = 0; at + CALL_LENGTH <= waiting; at += CALL_LENGTH + CALL_PAUSE) {
+    for (const at of callsWithin(waiting)) {
       const source = this.context.createBufferSource();
       source.buffer = this.callSound;
       source.connect(gain);

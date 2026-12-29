@@ -4,7 +4,7 @@ import { wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth } from '../animals/flesh';
 import { brow, glove, headband, plaster, punchBag, shorts, stars } from './ffaGear';
 import { GameHen } from './hen';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { MIDDLE } from './rig';
 import { isFree } from './route';
 import type { CageDoor, HenWorld } from './world';

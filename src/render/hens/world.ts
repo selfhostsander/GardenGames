@@ -1,6 +1,6 @@
 import type { HenSound } from '../../audio/henSounds';
 import type { GameMap } from '../../maps/types';
-import type { Spot } from './mover';
+import type { Spot } from '../../sim/walker';
 
 /** Een speler, zoals een kip die ziet. */
 export interface HenGuest extends Spot {

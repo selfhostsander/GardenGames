@@ -1057,7 +1057,7 @@ describe('toelaten', () => {
 
 const petrykRound: PetrykInfo = {
   mode: 'petryk', phase: 'playing', bodyId: 1000, animals: [{ id: 1000, kind: 'frog' }], timeLeft: 12,
-  scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, child: 2, leaving: false, winners: [],
+  scores: [{ player: 0, body: 1000, points: 3, visits: 1 }], holder: 0, leaf: null, callLeft: 4, child: 2, leaving: false, walk: null, solid: true, winners: [],
 };
 
 const ffaRound: FreeForAllInfo = {

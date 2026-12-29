@@ -1,7 +1,7 @@
-import { wrapAngle } from '../../sim/pigeon';
+import type { Spot } from './bot';
+import { wrapAngle } from './pigeon';
 
-/** Een plek op het gras. */
-export interface Spot { x: number; z: number }
+export type { Spot };
 
 export interface Legs {
   /** Meters per seconde bij het rennen, en hoe snel ze optrekt en remt. */

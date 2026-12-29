@@ -1,17 +1,18 @@
 import * as THREE from 'three';
-import { wrapAngle } from '../../sim/pigeon';
-import type { Point } from '../animals/clay';
-import { clamp, lerp, smooth } from '../animals/flesh';
-import { skeletonOf } from '../animals/pelt';
-import { childParts, dressTwin, headAndArms, joint, snippets, type ChildTop } from '../child';
-import { ELBOW, LEG, SHOULDER, WRIST, bodyClothes, type Garment } from '../childClothes';
-import { BLINK, SHUT } from '../childHead';
-import { groundShadow, groundShadowMaterial } from '../groundShadow';
-import { createLeaf } from '../leaf';
-import { Spring } from './fitting';
-import type { Spot } from './mover';
+import { shoutAt } from '../audio/petrykCall';
+import { wrapAngle } from '../sim/pigeon';
+import type { Point } from './animals/clay';
+import { clamp, lerp, smooth } from './animals/flesh';
+import { skeletonOf } from './animals/pelt';
+import { childParts, hang, headAndArms, joint, type ChildTop } from './child';
+import { ELBOW, LEG, SHOULDER, WRIST, bodyClothes, type Garment } from './childClothes';
+import { BLINK, SHUT } from './childHead';
+import { groundShadow, groundShadowMaterial } from './groundShadow';
+import { createLeaf } from './leaf';
+import { Spring } from './hens/fitting';
+import type { Spot } from '../sim/walker';
 
-/** De gewrichten die het kindje uit de ronde niet heeft. In meters, rechtop met de laarsjes op nul en de neus naar min z. */
+/** Zijn gewrichten. In meters, rechtop met de laarsjes op nul en de neus naar min z. */
 const HIP: Point = [LEG, 0.425, 0.004];
 const KNEE: Point = [LEG, 0.288, -0.003];
 const ANKLE: Point = [LEG + 0.001, 0.058, 0.012];
@@ -62,14 +63,6 @@ const ASIDE = 0.072;
 const STEP_TIME = [0.3, 0.17] as const;
 const STEP_UP = [0.045, 0.075] as const;
 const LOOSE = 0.035;
-
-/** Hoe hard er op elk moment geroepen wordt, elke 0,08 seconde. Nagemeten aan `petryk.mp3`, vanaf `CALL_START`. */
-const SHOUT = '01687414972100000000000000000000000000000034158417415876410';
-export const shoutAt = (since: number): number => {
-  const at = since / 0.08;
-  const read = (i: number) => Number(SHOUT[i] ?? 0) / 9;
-  return at < 0 ? 0 : lerp(read(Math.floor(at)), read(Math.floor(at) + 1), at % 1);
-};
 
 /** Hieronder zitten zijn broekspijpen los van elkaar. */
 const APART = 0.37;
@@ -150,14 +143,11 @@ function bend(upper: THREE.Object3D, lower: THREE.Object3D, from: THREE.Vector3,
 }
 
 /**
- * Het kindje van Petryk, met benen die echt lopen. Zet `x`, `z`, `yaw`, `pose` en de handen, en roep `show` aan. Zijn
- * gezicht, kleren en maat zijn precies die van het kindje in de ronde: stilstaand is er geen verschil.
+ * Het kindje van Petryk, met benen die echt lopen. Zet `x`, `z`, `yaw`, `pose` en de handen, en roep `show` aan. Wat hij doet,
+ * staat ergens anders: in de lobby in `hens/petrykChase.ts`, en in een ronde in `petrykChild.ts`.
  */
 export class Baby {
   readonly root = new THREE.Group();
-  private readonly hang = dressTwin();
-  /** Hang dit in de tuin tot `grow` klaar is, en daarna `root`. */
-  readonly herald = snippets(this.hang);
   readonly pose: BabyPose = { ...STILL };
   readonly now: BabyPose = { ...STILL };
   private readonly rush: BabyPose = { ...STILL };
@@ -167,6 +157,8 @@ export class Baby {
   /** Hoe het blad uit zijn vuist steekt: 0 recht vooruit in het verlengde van zijn arm, 1 rechtop. En op zijn kant, om tussen tralies door te passen. */
   rise = 0.35;
   edge = 0;
+  /** Hoe ver hij zijn rechterhand naar voren draait om te zwaaien. */
+  palm = 0;
   private readonly leafRise = new Spring(12, 0.45);
   private readonly leafEdge = new Spring(12, 0.8);
   private readonly flop = new Spring(11, 0.22);
@@ -193,13 +185,11 @@ export class Baby {
   private readonly body = new THREE.Group();
   private shown: Shown | null = null;
 
-  constructor() {
+  /** In een ronde heeft hij geen blad: daar roept hij erom. */
+  constructor(private readonly hasLeaf = true) {
     this.root.name = 'kindje van Petryk';
     this.shadow = groundShadow(new THREE.PlaneGeometry(0.75, 0.75).rotateX(-Math.PI / 2), groundShadowMaterial(0.5));
     this.shadow.position.y = 0.012;
-    const speck = createLeaf();
-    speck.scale.setScalar(0.001);
-    this.herald.add(speck);
     this.root.add(this.shadow);
   }
 
@@ -218,8 +208,9 @@ export class Baby {
     return false;
   }
 
-  private dress(): void {
-    const { body, hang } = this;
+  /** Trekt hem alles aan. Wat `grow` nog niet uitgerekend had, komt nu in één keer. */
+  dress(): void {
+    const { body } = this;
     const pelvis = joint(body, 0, HIP[1], 0);
     const chest = joint(pelvis, 0, WAIST - HIP[1], 0);
     const legs = [-1, 1].map((side): Leg => {
@@ -229,11 +220,11 @@ export class Baby {
     }) as [Leg, Leg];
     const joints = [pelvis, chest, ...legs.map(({ hip }) => hip), ...legs.map(({ knee }) => knee), ...legs.map(({ ankle }) => ankle)];
     const skeleton = skeletonOf(body, joints, []);
-    const meshes = hang(body, (isFine) => bodyClothes(isFine, true).map(({ shape, material }): Garment => ({ shape: withBones(shape), material })), skeleton);
+    const meshes = hang(body, (isFine) => bodyClothes(isFine).map(({ shape, material }): Garment => ({ shape: withBones(shape), material })), skeleton);
     // Anders meet Three.js hem één keer op, en verdwijnt hij aan de rand van het beeld zodra hij gaat zitten.
     for (const mesh of meshes as THREE.SkinnedMesh[]) mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0.1), 0.95);
     // Zijn hoofd en armen zijn getekend vanaf de grond, maar bewegen met zijn borst mee.
-    const top = headAndArms(joint(chest, 0, -WAIST, 0), hang);
+    const top = headAndArms(joint(chest, 0, -WAIST, 0));
     top.head.rotation.order = 'YXZ';
     const leaf = joint(top.arms[1].wrist, -0.004, -0.052, -0.02);
     const blade = new THREE.Group();
@@ -241,7 +232,7 @@ export class Baby {
     lettuce.scale.setScalar(LEAF_SIZE);
     lettuce.position.y = -0.028;
     blade.add(lettuce);
-    leaf.add(blade);
+    if (this.hasLeaf) leaf.add(blade);
     // Pas nu, want zijn botten zijn opgemeten terwijl hij nog op nul stond.
     this.root.add(body);
     this.shown = { pelvis, chest, legs, top, leaf, blade };
@@ -250,7 +241,7 @@ export class Baby {
   /** Terug naar gewoon staan. Daarna vul je in wat er nu anders is. */
   rest(): BabyPose {
     this.hands.forEach((hand) => Object.assign(hand, HANGS));
-    [this.rise, this.edge, this.walks] = [0.35, 0, true];
+    [this.rise, this.edge, this.palm, this.walks] = [0.35, 0, 0, true];
     return Object.assign(this.pose, STILL);
   }
 
@@ -258,6 +249,17 @@ export class Baby {
   hand(side: 0 | 1, x: number, y: number, z: number, share = 1): void {
     const hand = this.hands[side];
     Object.assign(hand, { x: lerp(hand.x, x, share), y: lerp(hand.y, y, share), z: lerp(hand.z, z, share) });
+  }
+
+  /** Roept met zijn hele lijf. Geeft terug hoe hard, `since` seconden na het begin van de opname. */
+  shout(since: number): number {
+    const { pose } = this;
+    const loud = shoutAt(since);
+    pose.mouth = loud > 0.12 ? 0.35 + loud * 0.75 : 0.05;
+    pose.nod -= 0.2 * loud;
+    pose.bend -= 0.09 * loud;
+    pose.shut = 0.45 * smooth(0.5, 1, loud);
+    return loud;
   }
 
   kick(key: keyof BabyPose, speed: number): void {
@@ -415,7 +417,7 @@ export class Baby {
         to.lerp(low, clamp(ground));
       }
       bend(shoulder, elbow, SHOULDERS, to, ELBOWS, [UPPER, FORE], [DOWN.upper, DOWN.fore], null);
-      wrist.rotation.set(0, lerp(0.35, 0.05, i), 0);
+      wrist.rotation.set(0, i ? lerp(this.hasLeaf ? 0.05 : 0.35, Math.PI / 2, this.palm) : 0.35, 0);
     });
 
     // Het blad is slap: het blijft achter bij wat zijn hand doet.

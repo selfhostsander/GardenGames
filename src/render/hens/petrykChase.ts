@@ -4,13 +4,12 @@ import type { GameMap } from '../../maps/types';
 import { wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth } from '../animals/flesh';
 import { seededRandom } from '../textures';
-import { Walker, gapTo, headingTo, type Legs, type Spot } from './mover';
-import { Baby, shoutAt } from './petrykBaby';
+import { TODDLER } from '../../sim/petrykWalk';
+import { Walker, gapTo, headingTo, type Spot } from '../../sim/walker';
+import { Baby } from '../baby';
 import { isClear, isFree, route } from './route';
 import type { HenWorld } from './world';
 
-/** Een dreumes trekt langzaam op, remt slecht en draait met zijn hele lijf. */
-const TODDLER: Legs = { top: 0.95, gain: 1.5, brake: 2, turn: 3.4 };
 /** Zo ver staat hij van haar af als hij haar voert: dan hangt het blad precies onder haar snavel. */
 export const FEEDS = 0.63;
 /** Zittend is dat dichterbij: zijn billen zitten dan ver achter zijn laarsjes. */
@@ -286,7 +285,6 @@ export class Chase {
   private stand(w: HenWorld, lead: Lead | null): void {
     const { baby, walker, doing } = this;
     const { pose } = baby;
-    const loud = this.shout === null ? 0 : shoutAt(this.shout);
     const moves = clamp(walker.speed / 0.25);
 
     // Zijn linkerarm omhoog voor het evenwicht, en het blad vooruit.
@@ -305,12 +303,8 @@ export class Chase {
       pose.nod = 0.16;
     } else if (doing === 'zit') baby.edge = 1;
 
-    if (loud > 0 || this.shout !== null) {
-      // Hij roept met zijn hele lijf.
-      pose.mouth = loud > 0.12 ? 0.35 + loud * 0.75 : 0.05;
-      pose.nod -= 0.2 * loud;
-      pose.bend -= 0.09 * loud;
-      pose.shut = 0.45 * smooth(0.5, 1, loud);
+    if (this.shout !== null) {
+      const loud = baby.shout(this.shout);
       if (!offers) baby.hand(1, 0.115, 0.745, -0.235, loud * 0.8);
     }
     if (this.stuns > 0.2 && doing !== 'op') Object.assign(pose, { mouth: 0.75, nod: -0.05, shut: 0 });

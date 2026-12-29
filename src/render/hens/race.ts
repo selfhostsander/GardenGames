@@ -3,7 +3,7 @@ import { CAGE } from '../../maps/layout';
 import { wrapAngle } from '../../sim/pigeon';
 import { clamp } from '../animals/flesh';
 import { GameHen } from './hen';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { CAR, Drive, Planner, Ride, along, atOnce, behind, hasCage, type Block, type Search, type Stance, type Track } from './raceDrive';
 import { Kart, Plank, helmet } from './raceGear';
 import { MIDDLE } from './rig';

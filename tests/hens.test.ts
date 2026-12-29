@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { garden, layout } from '../src/maps/garden';
 import type { GameHen } from '../src/render/hens/hen';
-import { gapTo } from '../src/render/hens/mover';
+import { gapTo } from '../src/sim/walker';
 import { GuestRoom } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
 import { CHOICES, choiceOf } from '../src/sim/modes';

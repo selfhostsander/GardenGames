@@ -21,7 +21,7 @@ import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, ty
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 35;
+export const PROTOCOL_VERSION = 36;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de
@@ -210,12 +210,17 @@ function parseImpostor({ out, winner, timeLeft, reveal }: Data, basics: RoundBas
   return parsed;
 }
 
-function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, child, leaving, winners }: Data, basics: RoundBasics): RoundInfo | null {
+function parsePetryk({ timeLeft, scores, holder, leaf, callLeft, child, leaving, walk, solid, winners }: Data, basics: RoundBasics): RoundInfo | null {
   if (!isCount(timeLeft) || !isCount(callLeft) || (holder !== null && !isCount(holder))) return null;
   if (!isList(scores) || !isList(winners) || !winners.every(isCount)) return null;
   // Een plek die deze tuin niet heeft, zou het spel laten vastlopen.
-  if (!isCount(child) || child >= roundMaps.petryk.petryk.places.length || typeof leaving !== 'boolean') return null;
-  const parsed: PetrykInfo = { mode: 'petryk', ...basics, timeLeft, scores: [], holder, leaf: null, callLeft, child, leaving, winners };
+  const { places } = roundMaps.petryk.petryk;
+  if (!isCount(child) || child >= places.length || typeof leaving !== 'boolean' || typeof solid !== 'boolean') return null;
+  const parsed: PetrykInfo = { mode: 'petryk', ...basics, timeLeft, scores: [], holder, leaf: null, callLeft, child, leaving, walk: null, solid, winners };
+  if (walk !== null) {
+    if (!isObject(walk) || !isCount(walk.from) || walk.from >= places.length || walk.from === child || !isNumber(walk.time) || walk.time < 0) return null;
+    parsed.walk = { from: walk.from, time: walk.time };
+  }
   if (leaf !== null) {
     if (!isObject(leaf) || !isNumber(leaf.x) || !isNumber(leaf.y) || !isNumber(leaf.z)) return null;
     parsed.leaf = { x: leaf.x, y: leaf.y, z: leaf.z };

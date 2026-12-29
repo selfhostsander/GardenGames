@@ -1,7 +1,7 @@
 import { GRAVITY, wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth } from '../animals/flesh';
 import { GameHen } from './hen';
-import { gapTo, type Spot } from './mover';
+import { gapTo, type Spot } from '../../sim/walker';
 import { Headband, Touch } from './parkourGear';
 import { isClear } from './route';
 import type { CageDoor, HenWorld } from './world';

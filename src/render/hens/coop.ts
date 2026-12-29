@@ -10,7 +10,7 @@ import type { GameHen } from './hen';
 import { HideHen } from './hide';
 import { ImpostorHen } from './impostor';
 import { LightHen } from './light';
-import { gapTo } from './mover';
+import { gapTo } from '../../sim/walker';
 import { ParkourHen } from './parkour';
 import { PetrykHen } from './petryk';
 import { RaceHen } from './race';

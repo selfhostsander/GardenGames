@@ -4,9 +4,10 @@ import { LID_ANGLE } from '../animals/bareParts';
 import { JOINT } from '../animals/bird';
 import { clamp, smooth } from '../animals/flesh';
 import { PLAN } from '../animals/chicken';
+import { snippets } from '../child';
 import { Spring } from './fitting';
 import { DISH, GameHen, type Where } from './hen';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { Chase, FEEDS, FEEDS_LOW, type Lead } from './petrykChase';
 import { dropTail, growTufts } from './petrykGear';
 import { isClear, isFree } from './route';
@@ -30,6 +31,8 @@ const DODGE = 0.5;
 /** De witte araucana met oorpluimen, en het kindje dat haar met alle geweld sla wil voeren. */
 export class PetrykHen extends GameHen {
   readonly child = new Chase();
+  /** Hangt in de tuin tot het kindje zelf klaar is. */
+  private readonly herald = snippets();
   private readonly tufts = growTufts(this.rig);
   /** Per pluim: op en neer, en naar voren en achteren. De punten zijn trager. */
   private readonly flaps = [0, 1].map(() => ({ up: new Spring(17, 0.26), tip: new Spring(10, 0.18), sweep: new Spring(13, 0.25) }));
@@ -53,7 +56,7 @@ export class PetrykHen extends GameHen {
     // Ze pikt graantjes uit het stro: boven haar bakje in de hoek steekt er een pluim door de tralies.
     Object.assign(this.dish, this.local(0.03, DISH.front - 0.02));
     dropTail(this.rig);
-    this.props.add(this.child.baby.herald);
+    this.props.add(this.herald);
     this.rig.root.traverse((part) => {
       if (part instanceof THREE.SkinnedMesh && this.lids.length === 0) this.lids.push(...JOINT.lids.map((i) => part.skeleton.bones[i]!));
     });
@@ -360,7 +363,7 @@ export class PetrykHen extends GameHen {
     const isHere = w.map.id === 'garden';
     const { baby } = child;
     if (!baby.root.parent && baby.grow(w.simple ? 3 : 4)) {
-      this.props.remove(baby.herald);
+      this.props.remove(this.herald);
       this.props.add(baby.root);
     }
     this.props.visible = isHere;

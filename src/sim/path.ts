@@ -7,16 +7,31 @@ const CELL = 0.2;
 /** Zoveel vakjes verderop zoekt hij nog naar vrij gras, voor wie ergens bovenop of tegenaan staat. */
 const NEARBY = 8;
 
-/** Een map in vakjes. Per vakje staat vast of een dier er op de grond kan staan. */
+/** Een map in vakjes. Per vakje staat vast of je er op de grond kunt staan. */
 interface Grid {
   columns: number;
   rows: number;
   free: Uint8Array;
 }
 
-const grids = new WeakMap<GameMap, Grid>();
+/** Wie er een weg zoekt: waar hij past, en waar hij recht doorheen kan lopen. */
+export interface Hiker {
+  fits(map: GameMap, x: number, z: number): boolean;
+  isClear(map: GameMap, from: Spot & { y?: number }, to: Spot): boolean;
+  /** De vakjes van elke map waar hij al eens liep. */
+  grids: WeakMap<GameMap, Grid>;
+}
 
-function gridOf(map: GameMap): Grid {
+const ANIMAL: Hiker = {
+  fits(map, x, z) {
+    const pushed = resolveCollisions(x, z, WALK_ROOM, map, map.terrain(x, z));
+    return Math.hypot(pushed.x - x, pushed.z - z) < 1e-6;
+  },
+  isClear,
+  grids: new WeakMap(),
+};
+
+function gridOf(map: GameMap, { fits, grids }: Hiker): Grid {
   const known = grids.get(map);
   if (known) return known;
   const { minX, maxX, minZ, maxZ } = map.bounds;
@@ -24,8 +39,7 @@ function gridOf(map: GameMap): Grid {
   const rows = Math.ceil((maxZ - minZ) / CELL);
   const free = Uint8Array.from({ length: columns * rows }, (_, i) => {
     const { x, z } = middleOf(map, columns, i);
-    const pushed = resolveCollisions(x, z, WALK_ROOM, map, map.terrain(x, z));
-    return Math.hypot(pushed.x - x, pushed.z - z) < 1e-6 ? 1 : 0;
+    return fits(map, x, z) ? 1 : 0;
   });
   const grid = { columns, rows, free };
   grids.set(map, grid);
@@ -60,9 +74,9 @@ const AROUND = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1
  * Waar een dier nu recht op af moet lopen om bij zijn doel te komen: het doel zelf als de weg vrij is,
  * en anders het verste punt van de route eromheen. Null als er geen route is. Werkt op elke map.
  */
-export function nextStep(map: GameMap, from: Spot & { y?: number }, to: Spot): Spot | null {
-  if (isClear(map, from, to)) return to;
-  const grid = gridOf(map);
+export function nextStep(map: GameMap, from: Spot & { y?: number }, to: Spot, hiker = ANIMAL): Spot | null {
+  if (hiker.isClear(map, from, to)) return to;
+  const grid = gridOf(map, hiker);
   const { columns, rows, free } = grid;
   const start = cellAt(map, grid, from);
   const goal = cellAt(map, grid, to);
@@ -92,7 +106,7 @@ export function nextStep(map: GameMap, from: Spot & { y?: number }, to: Spot): S
   for (let cell = start; cell !== goal;) {
     cell = next[cell]!;
     const further = middleOf(map, columns, cell);
-    if (!isClear(map, from, further)) break;
+    if (!hiker.isClear(map, from, further)) break;
     step = further;
   }
   return step;

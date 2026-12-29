@@ -3,7 +3,7 @@ import type { GameMap } from '../../maps/types';
 import { GRAVITY, resolveCollisions, wrapAngle } from '../../sim/pigeon';
 import { clamp } from '../animals/flesh';
 import { DISH } from './hen';
-import { gapTo, type Spot } from './mover';
+import { gapTo, type Spot } from '../../sim/walker';
 
 /**
  * Hoe het autootje van de racekip rijdt. Een auto draait om zijn achterwielen: hij kan nooit opzij of op de plek draaien, dus

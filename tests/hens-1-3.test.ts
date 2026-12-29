@@ -5,7 +5,7 @@ import { layout } from '../src/maps/garden';
 import { garden } from '../src/maps/garden';
 import { CAGE } from '../src/maps/layout';
 import { DOOR } from '../src/render/cages';
-import { gapTo } from '../src/render/hens/mover';
+import { gapTo } from '../src/sim/walker';
 import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
 import { HenTest } from './henWorld';

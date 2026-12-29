@@ -56,6 +56,8 @@ export interface GameMap {
     child: { x: number; z: number; yaw: number };
     /** Deze tuin met het kindje op elke plek waar het kan staan. De eerste is waar het begint. */
     places: readonly PetrykMap[];
+    /** Dezelfde plek zonder zijn botsvorm: zo lang hij erheen loopt, en tot er niemand meer in de weg staat. */
+    away: PetrykMap;
   };
   /** Alleen als er Hide & seek gespeeld wordt. */
   hide?: {

@@ -44,7 +44,7 @@ describe('elk spel naar punten', () => {
     scores: seconds.map((time, player) => ({ player, body: 1000 + player, seconds: time })).sort((a, b) => a.seconds - b.seconds),
   });
   const petryk = (points: number[]): PetrykInfo => ({
-    mode: 'petryk', ...basics, timeLeft: 0, holder: null, leaf: null, callLeft: 0, child: 0, leaving: false, winners: [],
+    mode: 'petryk', ...basics, timeLeft: 0, holder: null, leaf: null, callLeft: 0, child: 0, leaving: false, walk: null, solid: true, winners: [],
     scores: points.map((count, player) => ({ player, body: 1000 + player, points: count, visits: 0 })),
   });
   const ffa = (fighters: [player: number | null, hearts: number, hits: number][]): FreeForAllInfo => ({

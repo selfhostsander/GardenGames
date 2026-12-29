@@ -488,9 +488,9 @@ export class Game {
   private petrykChanged(before: PetrykInfo | null, after: PetrykInfo | null): void {
     // Bij het podium staat het kindje er niet.
     if (this.podium.isOpen) return;
-    // Het kindje kan verhuisd zijn. Moet de tuin nog gemaakt worden, dan gebeurt dat achter het laadscherm.
+    // Het kindje kan weggelopen of aangekomen zijn. Moet de tuin nog gemaakt worden, dan gebeurt dat achter het laadscherm.
     if (after && !this.arriving) this.view.setMap(this.room.map);
-    this.view.showPetryk(after?.leaf ?? null, (after?.callLeft ?? 0) > 0, after?.leaving);
+    this.view.showPetryk(after);
     if (!after || after.callLeft === 0) this.sounds.stopChildCall();
     if (!after) return;
     const { selfId } = this.room;
@@ -761,6 +761,8 @@ export class Game {
     }
     this.arriving = null;
     this.view.setMap(map);
+    const { round } = this.room;
+    this.view.showPetryk(round?.mode === 'petryk' ? round : null);
     this.view.setShedDoor(this.isDoorOpen);
   }
 

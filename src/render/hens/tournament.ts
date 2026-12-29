@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth, type V3 } from '../animals/flesh';
 import { GameHen } from './hen';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { isClear } from './route';
 import { Cape, Crown, Cup, Flakes } from './tournamentGear';
 import type { CageDoor, HenGuest, HenWorld } from './world';

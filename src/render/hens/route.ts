@@ -2,7 +2,7 @@ import { CHOICES } from '../../sim/modes';
 import { CAGE, beforeCage, layout } from '../../maps/layout';
 import type { GameMap } from '../../maps/types';
 import { resolveCollisions } from '../../sim/pigeon';
-import { gapTo, type Spot } from './mover';
+import { gapTo, type Spot } from '../../sim/walker';
 
 /** Zo breed is een kip. */
 export const HEN_RADIUS = 0.15;

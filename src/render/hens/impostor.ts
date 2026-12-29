@@ -4,7 +4,7 @@ import { clamp, lerp, smooth, type V3 } from '../animals/flesh';
 import { Spring } from './fitting';
 import { GameHen, type Where } from './hen';
 import { HANDLE, TASH_HALF, detectiveHat, magnifier, moustache, wearCoat } from './impostorGear';
-import { gapTo, headingTo, type Spot } from './mover';
+import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { isClear, isFree, route } from './route';
 import type { CageDoor, HenGuest, HenWorld } from './world';
 

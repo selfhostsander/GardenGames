@@ -25,6 +25,7 @@ import type { RaceInfo } from '../sim/race';
 import { freshCar } from '../sim/raceCar';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import type { Emote } from '../sim/emotes';
+import { CALL_TIME } from '../sim/petryk';
 import { groundHeight } from '../sim/pigeon';
 import { Ceremony } from '../sim/podium';
 import { CAR_SHOTS } from './autos';
@@ -610,7 +611,7 @@ const api = {
     shown = null;
     view.setMap(shot.map);
     view.clearAnimals();
-    if (shot.calls !== undefined) view.showPetryk(shot.leaf ?? null, shot.calls);
+    if (shot.calls !== undefined) view.showPetryk({ leaf: shot.leaf ?? null, child: 0, walk: null, leaving: false, callLeft: shot.calls ? CALL_TIME : 0 });
     passed = 0;
     view.endPodium();
     if (shot.party) return this.celebrate(shot, shot.party);

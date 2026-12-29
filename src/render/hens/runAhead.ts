@@ -2,7 +2,7 @@ import { beforeCage, layout } from '../../maps/layout';
 import type { GameMap, RoundMap } from '../../maps/types';
 import type { RoundInfo } from '../../sim/modes';
 import type { GameHen } from './hen';
-import type { Spot } from './mover';
+import type { Spot } from '../../sim/walker';
 import { HEN_RADIUS, OUTSIDE, isFree, route } from './route';
 import type { HenWorld } from './world';
 

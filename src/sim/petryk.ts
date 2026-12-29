@@ -1,6 +1,7 @@
 import type { PetrykMap } from '../maps/types';
 import type { AnimalKind } from './animals';
 import type { Spot } from './bot';
+import { walkTime, type ChildWalk } from './petrykWalk';
 import { PIGEON_HEIGHT, STEP, groundHeight, type PigeonState } from './pigeon';
 import { ROUND_ANIMALS, Round, aim, crowdKinds, openRoles, type Actor, type RoundBasics } from './round';
 import { RUN_TIME, refill, withRunTime } from './stamina';
@@ -20,12 +21,16 @@ export const CALL_TIME = 10;
 export const SAFE_TIME = 1;
 /** Zo dicht moet je bij een los blaadje komen om het te pakken. */
 export const LEAF_REACH = 0.4;
-/** Zo lang zwaait het kindje nog na een beloning. Daarna staat het ergens anders. */
+/** Zo lang zwaait het kindje nog na een beloning. Daarna loopt het ergens anders heen. */
 export const GOODBYE_TIME = 2;
 /** Zo ver verderop gaat het kindje staan, als dat kan. */
 export const MOVE_FAR = 4;
-/** Zoveel ruimte houdt het daarbij tot de dieren en het losse blaadje, van midden tot midden. */
+/** Zoveel ruimte houdt het daarbij tot het losse blaadje, van midden tot midden. */
 export const MOVE_ROOM = 0.9;
+/** Zo ver moeten alle dieren en het losse blaadje van hem af zijn voordat hij op zijn nieuwe plek weer solide wordt. Dan wordt er niemand weggeduwd. */
+export const SOLID_ROOM = 0.6;
+/** Zo lang staat hij minstens stil voordat hij weer roept. */
+export const CATCH_BREATH = 2;
 
 /** Zoveel seconden rennen zitten er in een vol balkje als je het blaadje hebt. */
 export const CARRY_RUN_TIME = 4;
@@ -55,10 +60,14 @@ export interface PetrykInfo extends RoundBasics {
   leaf: LeafSpot | null;
   /** Hele seconden dat het kindje nog wacht. Nul als het niet roept. */
   callLeft: number;
-  /** Op welke plek het kindje staat: het nummer in `places` van de tuin. */
+  /** Op welke plek het kindje staat of waar het heen loopt: het nummer in `places` van de tuin. */
   child: number;
-  /** Of het kindje net een beloning gaf en nu weggaat. */
+  /** Of het kindje net een beloning gaf en nu gedag zwaait. */
   leaving: boolean;
+  /** Vanaf welke plek het loopt en hoelang al, of null als het stilstaat. De route zelf rekent iedereen uit, zie `childAt`. */
+  walk: ChildWalk | null;
+  /** Of je tegen hem aan botst. Dat is niet zo als hij loopt, en ook niet zolang er iemand op zijn nieuwe plek staat. */
+  solid: boolean;
   /** Pas na afloop gevuld. Bij een gelijke stand zijn het er meer. */
   winners: number[];
 }
@@ -91,6 +100,8 @@ export class PetrykRound extends Round {
   private place = 0;
   /** Seconden dat het kindje nog zwaait voor het weggaat. */
   private goodbyeLeft = 0;
+  private walk: ChildWalk | null = null;
+  private solid = true;
   /** De eindstand. Die verandert niet meer als er daarna iemand weggaat. */
   private final: PetrykScore[] | null = null;
 
@@ -116,6 +127,8 @@ export class PetrykRound extends Round {
       callLeft: seconds(this.callLeft),
       child: this.place,
       leaving: this.goodbyeLeft > 0,
+      walk: this.walk && { ...this.walk },
+      solid: this.solid,
       // Met nul punten heeft niemand gewonnen.
       winners: this.phase === 'over' && best > 0 ? scores.filter(({ points }) => points === best).map((score) => score.player) : [],
     };
@@ -123,7 +136,11 @@ export class PetrykRound extends Round {
 
   override tick(): void {
     super.tick();
-    if (this.phase === 'over') this.standStill();
+    if (this.phase === 'over') {
+      this.standStill();
+      // Hij maakt zijn tocht gewoon af.
+      this.moveChild();
+    }
     if (this.phase !== 'playing') return;
     this.safeLeft = Math.max(0, this.safeLeft - STEP);
     this.pickUp();
@@ -132,7 +149,7 @@ export class PetrykRound extends Round {
     if (this.holder) this.tally.get(this.holder)!.held += STEP;
     this.timeLeft -= STEP;
     if (seconds(this.timeLeft) === 0) {
-      this.timeLeft = this.callLeft = this.goodbyeLeft = 0;
+      this.timeLeft = this.callLeft = 0;
       this.final = this.scores();
       this.enter('over');
     }
@@ -186,8 +203,8 @@ export class PetrykRound extends Round {
   private call(): void {
     this.callLeft = Math.max(0, this.callLeft - STEP);
     this.untilCall -= STEP;
-    // Zonder drager heeft roepen geen zin. Dan wacht het kindje tot iemand het blaadje heeft.
-    if (this.untilCall <= 0 && this.holder) {
+    // Zonder drager heeft roepen geen zin. Dan wacht het kindje tot iemand het blaadje heeft. En eerst moet het er zijn.
+    if (this.untilCall <= 0 && this.holder && !this.walk) {
       this.callLeft = CALL_TIME;
       this.untilCall = this.nextCall();
     }
@@ -201,26 +218,42 @@ export class PetrykRound extends Round {
     this.version++;
   }
 
-  /** Na een beloning gaat het kindje ergens anders staan. Zijn botsvorm verhuist op hetzelfde moment mee. */
+  /** Na een beloning loopt het kindje ergens anders heen. Onderweg is het niet solide: zo zet het nooit een dier klem. */
   private moveChild(): void {
-    if (this.goodbyeLeft === 0) return;
-    this.goodbyeLeft = Math.max(0, this.goodbyeLeft - STEP);
-    if (this.goodbyeLeft > 0) return;
-    this.place = this.nextPlace();
-    this.map = this.places[this.place]!;
+    if (this.goodbyeLeft > 0) {
+      this.goodbyeLeft = Math.max(0, this.goodbyeLeft - STEP);
+      if (this.goodbyeLeft > 0) return;
+      this.walk = { from: this.place, time: 0 };
+      this.place = this.nextPlace();
+      this.solid = false;
+    } else if (this.walk) {
+      this.walk.time += STEP;
+      if (this.walk.time < walkTime(this.places, this.walk.from, this.place)) return;
+      this.walk = null;
+      this.untilCall = Math.max(this.untilCall, CATCH_BREATH);
+    } else if (!this.solid && this.isClearOf(this.place, SOLID_ROOM)) this.solid = true;
+    else return;
+    const place = this.places[this.place]!;
+    this.map = this.solid ? place : place.petryk.away;
     this.version++;
   }
 
-  /** Een andere plek dan nu, als het kan een eind verderop en zonder dier dat er al staat. */
+  private gapTo(place: number, { x, z }: Spot): number {
+    const { child } = this.places[place]!.petryk;
+    return Math.hypot(child.x - x, child.z - z);
+  }
+
+  /** Of er op een plek geen dier staat en geen los blaadje ligt. Onder hem zou niemand bij het blaadje kunnen. */
+  private isClearOf(place: number, room: number): boolean {
+    return [...this.actors.map(({ body }) => body.state), ...(this.leaf ? [this.leaf] : [])].every((at) => this.gapTo(place, at) >= room);
+  }
+
+  /** Een andere plek dan nu, als het kan een eind verderop. En nooit boven op het losse blaadje. */
   private nextPlace(): number {
-    const { leaf } = this;
-    const spotOf = (place: number) => this.places[place]!.petryk.child;
-    const gap = (place: number, to: Spot) => Math.hypot(spotOf(place).x - to.x, spotOf(place).z - to.z);
-    // Boven op het losse blaadje mag nooit: dan kan niemand er meer bij.
-    const others = [...this.places.keys()].filter((place) => place !== this.place && !(leaf && gap(place, leaf) < MOVE_ROOM));
-    const free = others.filter((place) => this.actors.every(({ body }) => gap(place, body.state) >= MOVE_ROOM));
-    const far = free.filter((place) => gap(place, spotOf(this.place)) >= MOVE_FAR);
-    const choice = [far, free, others].find(({ length }) => length > 0)!;
+    const { leaf, place: now } = this;
+    const others = [...this.places.keys()].filter((place) => place !== now && !(leaf && this.gapTo(place, leaf) < MOVE_ROOM));
+    const far = others.filter((place) => this.gapTo(place, this.places[now]!.petryk.child) >= MOVE_FAR);
+    const choice = far.length > 0 ? far : others;
     return choice[Math.floor(this.random() * choice.length)]!;
   }
 

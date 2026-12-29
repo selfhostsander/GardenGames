@@ -6,7 +6,7 @@ import { GRAVITY, resolveCollisions, wrapAngle } from '../../sim/pigeon';
 import type { HenPlumage } from '../animals/chicken';
 import { clamp } from '../animals/flesh';
 import { seededRandom } from '../textures';
-import { HEN_LEGS, Walker, gapTo, headingTo, type Legs, type Spot } from './mover';
+import { HEN_LEGS, Walker, gapTo, headingTo, type Legs, type Spot } from '../../sim/walker';
 import { HenRig } from './rig';
 import { HEN_RADIUS, OUTSIDE, isClear, route } from './route';
 import type { Stretch } from './runAhead';

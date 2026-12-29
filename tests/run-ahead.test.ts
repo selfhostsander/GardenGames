@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { layout } from '../src/maps/garden';
 import { mapOf, roundMaps } from '../src/maps/rounds';
 import type { GameMap, RoundMap } from '../src/maps/types';
-import { gapTo } from '../src/render/hens/mover';
+import { gapTo } from '../src/sim/walker';
 import { FreeForAllRound } from '../src/sim/freeForAll';
 import { HideRound } from '../src/sim/hide';
 import { ImpostorRound } from '../src/sim/impostor';

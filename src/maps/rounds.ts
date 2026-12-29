@@ -24,9 +24,12 @@ export const roundMaps = {
   parkour: parkourGarden,
 } satisfies Record<GameMode, PartyMap>;
 
-/** De tuin van een ronde zoals hij nu voor jou is: bij Petryk met het kindje op zijn plek, en bij Red light, green light met of zonder hek. */
+/** De tuin van een ronde zoals hij nu voor jou is: bij Petryk met het kindje op zijn plek als het daar staat, en bij Red light, green light met of zonder hek. */
 export function mapOf(round: RoundInfo): GameMap {
-  if (round.mode === 'petryk') return roundMaps.petryk.petryk.places[round.child]!;
+  if (round.mode === 'petryk') {
+    const place = roundMaps.petryk.petryk.places[round.child]!;
+    return round.solid ? place : place.petryk.away;
+  }
   if (round.mode === 'parkour') return parkourMapOf(round);
   if (round.mode !== 'light') return roundMaps[round.mode];
   const { start, race } = roundMaps.light;

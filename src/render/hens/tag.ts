@@ -4,7 +4,7 @@ import { GRAVITY, wrapAngle } from '../../sim/pigeon';
 import { clamp, smooth } from '../animals/flesh';
 import { headband } from './ffaGear';
 import { GameHen } from './hen';
-import { gapTo, headingTo, type Legs, type Spot } from './mover';
+import { gapTo, headingTo, type Legs, type Spot } from '../../sim/walker';
 import { isClear, isFree, route } from './route';
 import { foamHand, tongue } from './tagGear';
 import type { CageDoor, HenGuest, HenWorld } from './world';

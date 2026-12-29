@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { orchardLayout, petrykOrchard } from '../src/maps/orchard';
+import { orchard, orchardLayout, petrykOrchard } from '../src/maps/orchard';
 import { petrykFalcon } from '../src/maps/falcon';
 import { petrykYard } from '../src/maps/yard';
 import type { AnimalKind } from '../src/sim/animals';
 import { Bot, WALK_ROOM } from '../src/sim/bot';
 import { nextStep } from '../src/sim/path';
 import {
-  CALL_EVERY, CALL_TIME, CHILD_POINTS, CHILD_REACH, GOODBYE_TIME, LEAF_REACH, MOVE_FAR, PetrykRound, ROUND_TIME, SAFE_TIME,
+  CALL_EVERY, CALL_TIME, CATCH_BREATH, CHILD_POINTS, CHILD_REACH, GOODBYE_TIME, LEAF_REACH, MOVE_FAR, PetrykRound, ROUND_TIME, SAFE_TIME, SOLID_ROOM,
 } from '../src/sim/petryk';
+import { childAt } from '../src/sim/petrykWalk';
 import { CARRY_PACE, NO_INPUT, PIGEON_RADIUS, RUN_SPEED, STEP, resolveCollisions, stepPigeon, type PigeonInput } from '../src/sim/pigeon';
 import { ATTACK_REACH, LEAVE_TIME, ROUND_ANIMALS, SHED_TIME, type Body } from '../src/sim/round';
 
@@ -249,7 +250,7 @@ describe('punten en het kindje', () => {
     expect(Math.hypot(state.x - child.x, state.z - child.z)).toBeGreaterThan(0.4);
   });
 
-  /** Laat deze speler een beloning halen, en wacht tot het kindje verhuisd is. */
+  /** Laat deze speler een beloning halen, en wacht tot het kindje wegloopt. */
   function reward(round: PetrykRound, player: number): void {
     const { child: at } = placeOf(round);
     untilCall(round);
@@ -258,11 +259,22 @@ describe('punten en het kindje', () => {
     expect(round.info(0)).toMatchObject({ callLeft: 0, leaving: true });
     put(round.bodyOf(player)!, AWAY.x, AWAY.z + player * 1.2);
     seconds(GOODBYE_TIME + STEP, () => round.tick());
-    expect(round.info(0).leaving).toBe(false);
+    expect(round.info(0)).toMatchObject({ leaving: false, solid: false });
+    expect(round.info(0).walk).not.toBeNull();
+  }
+  /** Wacht tot het kindje er is. Geeft terug hoelang het liep. */
+  function untilThere(round: PetrykRound, each: () => void = () => {}): number {
+    let time = 0;
+    for (; round.info(0).walk; time += STEP) {
+      expect(time).toBeLessThan(30);
+      each();
+      round.tick();
+    }
+    return time;
   }
   const placeOf = (round: PetrykRound) => petrykOrchard.petryk.places[round.info(0).child]!.petryk;
 
-  it('zwaait na een beloning nog even en gaat dan ergens anders staan, een eind verderop', () => {
+  it('zwaait na een beloning nog even en loopt dan naar een andere plek, een eind verderop', () => {
     const seen = new Set<number>();
     for (let seed = 1; seed < 12; seed++) {
       const round = playing(2, seed);
@@ -273,6 +285,11 @@ describe('punten en het kindje', () => {
         const { child: after } = placeOf(round);
         seen.add(round.info(0).child);
         expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeGreaterThanOrEqual(MOVE_FAR);
+        untilThere(round, () => expect(round.map.colliders).toEqual(orchard.colliders));
+        const others = round.bodies.filter(({ state }) => Math.hypot(state.x - after.x, state.z - after.z) < 1.5);
+        for (const other of others) put(other, AWAY.x + 1, AWAY.z);
+        round.tick();
+        expect(round.info(0)).toMatchObject({ walk: null, solid: true });
         expect(round.map).toBe(petrykOrchard.petryk.places[round.info(0).child]);
         expect(round.info(0).scores.find(({ player }) => player === 1)!.visits).toBe(turn);
       }
@@ -302,25 +319,106 @@ describe('punten en het kindje', () => {
     expect(round.info(0)).toMatchObject({ child: 0, leaving: false });
   });
 
-  it('gaat niet boven op een dier of het losse blaadje staan als er ergens anders plek is', () => {
+  it('roept en beloont onderweg niet, en eerst komt het even op adem', () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const round = playing(2, seed);
+      const body = giveLeaf(round, 1);
+      reward(round, 1);
+      const { places } = petrykOrchard.petryk;
+      untilThere(round, () => {
+        const { child: to, walk, callLeft } = round.info(0);
+        expect(callLeft).toBe(0);
+        // De drager loopt de hele weg met hem mee.
+        const { x, z } = childAt(places, to, walk);
+        put(body, x, z);
+      });
+      put(body, AWAY.x, AWAY.z);
+      expect(untilCall(round)).toBeGreaterThan(CATCH_BREATH - 2 * STEP);
+      expect(round.info(0).scores[1]!.visits).toBe(1);
+      put(body, placeOf(round).child.x, placeOf(round).child.z - 0.6);
+      round.tick();
+      expect(round.info(0).scores[1]!.visits).toBe(2);
+    }
+  });
+
+  it('duwt niemand weg en zet niemand klem, waar het ook loopt of aankomt', () => {
+    const round = playing(2);
+    giveLeaf(round, 1);
+    reward(round, 1);
+    const { child: to } = placeOf(round);
+    const stander = round.bodyOf(0)!;
+    const bots = round.bodies.filter((body) => body !== stander && body !== round.bodyOf(1));
+    // Een speler staat precies waar het kindje heen loopt, en de AI-dieren lopen er steeds omheen.
+    put(stander, to.x, to.z);
+    const stay = () => {
+      const { x, z } = stander.state;
+      round.control(0, NO_INPUT);
+      expect([stander.state.x, stander.state.z]).toEqual([x, z]);
+    };
+    bots.forEach((bot, i) => put(bot, to.x + Math.sin(i) * 0.4, to.z + Math.cos(i) * 0.4));
+    untilThere(round, stay);
+    seconds(5, () => { stay(); round.tick(); });
+    expect(round.info(0).solid).toBe(false);
+    // Loopt hij weg, dan wordt het kindje solide zodra er niemand meer in de weg staat, en geen stap eerder.
+    seconds(60, () => {
+      if (round.info(0).solid) return;
+      const before = round.bodies.map(({ state }) => Math.hypot(state.x - to.x, state.z - to.z));
+      round.control(0, { ...NO_INPUT, moveX: 1 });
+      round.tick();
+      if (round.info(0).solid) expect(Math.min(...before)).toBeGreaterThan(SOLID_ROOM - 0.15);
+    });
+    expect(round.info(0).solid).toBe(true);
+    for (const { state } of round.bodies) {
+      const free = resolveCollisions(state.x, state.z, PIGEON_RADIUS, round.map, state.y);
+      expect(Math.hypot(free.x - state.x, free.z - state.z)).toBeLessThan(0.05);
+    }
+  });
+
+  it('gaat nooit boven op het losse blaadje staan, ook niet als het onderweg valt', () => {
     const { places } = petrykOrchard.petryk;
-    for (let open = 1; open < places.length; open++) {
-      const round = playing(2, open);
+    for (let seed = 1; seed < 12; seed++) {
+      const round = playing(2, seed);
       const body = giveLeaf(round, 1);
       untilCall(round);
       put(body, child.x, child.z - 0.6);
       round.tick();
-      // Op één plek ligt het blaadje, en op alle andere behalve één staat een dier.
-      const taken = places.map(({ petryk }) => petryk.child).filter((_, place) => place !== 0 && place !== open);
-      put(body, taken[0]!.x, taken[0]!.z);
+      // Tijdens het zwaaien valt het blaadje op een plek waar het heen had gekund.
+      const taken = 1 + (seed % (places.length - 1));
+      put(body, places[taken]!.petryk.child.x, places[taken]!.petryk.child.z);
       round.leave(1);
-      const others = round.bodies.filter((other) => other !== round.bodyOf(0));
-      seconds(GOODBYE_TIME + STEP, () => {
-        others.forEach((other, i) => put(other, taken[1 + (i % (taken.length - 1))]!.x, taken[1 + (i % (taken.length - 1))]!.z));
-        round.tick();
-      });
-      expect(round.info(0).child).toBe(open);
+      seconds(GOODBYE_TIME + STEP, () => round.tick());
+      expect(round.info(0).child).not.toBe(taken);
     }
+    const round = playing(2);
+    const body = giveLeaf(round, 1);
+    reward(round, 1);
+    const { child: to } = placeOf(round);
+    put(body, to.x, to.z);
+    round.leave(1);
+    untilThere(round);
+    seconds(10, () => round.tick());
+    // Het blijft liggen waar een ander het zo kan pakken, en pas daarna wordt het kindje solide.
+    expect(round.info(0)).toMatchObject({ holder: null, solid: false });
+    put(round.bodyOf(0)!, to.x + LEAF_REACH - 0.05, to.z);
+    round.tick();
+    expect(round.info(0).holder).toBe(0);
+  });
+
+  it('loopt ook na het einde van de ronde door tot het er is', () => {
+    const round = playing(2);
+    giveLeaf(round, 1);
+    while (round.info(0).timeLeft > CALL_TIME) {
+      if (round.info(0).callLeft > 0) reward(round, 1);
+      round.tick();
+    }
+    const body = round.bodyOf(1)!;
+    // De laatste seconden: hij zwaait of loopt nog als de tijd op is.
+    while (round.phase === 'playing') {
+      if (round.info(0).callLeft > 0) put(body, placeOf(round).child.x, placeOf(round).child.z - 0.6);
+      round.tick();
+    }
+    seconds(40, () => round.tick());
+    expect(round.info(0)).toMatchObject({ phase: 'over', leaving: false, walk: null, callLeft: 0 });
   });
 
   const gardens = [['boomgaard', petrykOrchard], ['schuurtjestuin', petrykYard], ['Valkentuin', petrykFalcon]] as const;
