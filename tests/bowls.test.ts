@@ -31,11 +31,14 @@ function cameraAt(index: number, side: number, yaw = garden.spawn.yaw) {
 }
 
 describe('plekken van de voerbakken', () => {
-  it('hebben Start naast de zandbak, Dier erachter bij het huis en Instellingen bij de kamercode', () => {
+  it('hebben Start naast de zandbak, Dier links tussen het kleed en het veldje en Instellingen bij de kamercode', () => {
     expect(gap(bowls.start, layout.sandbox)).toBeLessThan(1.6);
-    expect(bowls.animal.x).toBeGreaterThan(layout.sandbox.x + 1.5);
-    expect(bowls.animal.z).toBeGreaterThan(layout.lanterns[1].z);
-    expect(bowls.animal.z).toBeLessThan(layout.flowerPot.z);
+    const { rug, pitch } = layout;
+    expect(bowls.animal.x).toBeLessThan(rug.x - 1);
+    expect(bowls.animal.z).toBeLessThan(rug.z - rug.depth / 2 - 0.8);
+    expect(bowls.animal.z).toBeGreaterThan(pitch.z + pitch.width / 2 + 0.6);
+    // Vanaf het kleed ben je er in een paar passen.
+    for (let player = 0; player < MAX_PLAYERS; player++) expect(gap(spawnPigeon(garden, player), bowls.animal)).toBeLessThan(3.8);
     for (const [, bowl] of all) if (bowl !== bowls.settings) expect(gap(bowl, sign)).toBeGreaterThan(gap(bowls.settings, sign));
     expect(gap(bowls.settings, sign)).toBeLessThan(2.3);
   });
@@ -56,6 +59,29 @@ describe('plekken van de voerbakken', () => {
         state = stepPigeon(state, { ...NO_INPUT, yaw, moveX: -Math.sin(yaw) * 0.5, moveZ: -Math.cos(yaw) * 0.5 }, garden);
       }
       expect(gap(state, goal), `${goal.x}, ${goal.z}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('hebben cirkels die elkaar niet raken, ook niet met die van de kooien en de kamercode', () => {
+    const spots = garden.interactables;
+    for (const [i, one] of spots.entries()) for (const other of spots.slice(i + 1)) {
+      if (CHOICES.some((id) => id === one.id) && CHOICES.some((id) => id === other.id)) continue;
+      expect(gap(one, other), `${one.id} en ${other.id}`).toBeGreaterThan(one.reach + other.reach);
+    }
+  });
+
+  it('laten vanaf het kleed het krijtbord vrij', () => {
+    const { x, z, turn } = layout.scoreboard;
+    for (let player = 0; player < MAX_PLAYERS; player++) for (const side of [1, -1]) {
+      const { position } = cameraAt(player, side);
+      for (const right of [-0.2, 0, 0.2]) for (const y of [0.2, 0.35, 0.55]) {
+        const point = toWorld({ kind: 'box', x, z, turn, halfW: 0, halfD: 0, height: 0 }, right, 0.17);
+        for (let i = 1; i < 300; i++) {
+          const at = (from: number, to: number) => from + ((to - from) * i) / 300;
+          const [along, up, deep] = [at(position.x, point.x), at(position.y, y), at(position.z, point.z)];
+          expect(garden.colliders.some((c) => up < c.height && up > (c.base ?? 0) && isOver(c, along, deep, 0)), `${player} ${side} ${right} ${y} bij ${along.toFixed(2)}, ${deep.toFixed(2)}`).toBe(false);
+        }
+      }
     }
   });
 
@@ -154,10 +180,10 @@ describe('de naamborden boven de kooien', () => {
 describe('de open tuin', () => {
   const walks = (from: { x: number; z: number }, to: { x: number; z: number }) => walkTo(garden, { ...spawnPigeon(garden, 0), ...from }, to, (at) => gap(at, to) < 0.12);
 
-  it('heeft een vrij gazon in het midden, op de doelen en het krijtbord na', () => {
-    const football = [...goals, layout.scoreboard];
+  it('heeft een vrij gazon in het midden, op de doelen, het krijtbord en de voerbak Dier na', () => {
+    const things = [...goals, layout.scoreboard, bowls.animal];
     for (let x = -3.8; x <= 1; x += 0.2) for (let z = -2.6; z <= 1.8; z += 0.2) {
-      if (football.some((thing) => gap(thing, { x, z }) < 0.9)) continue;
+      if (things.some((thing) => gap(thing, { x, z }) < 0.9)) continue;
       expect(resolveCollisions(x, z, PIGEON_RADIUS, garden, garden.terrain(x, z)), `${x}, ${z}`).toEqual({ x, z });
     }
   });

@@ -91,12 +91,12 @@ describe('zandbak', () => {
         }
       }
     }
-    // Dier staat er met opzet achter. Daar loop je met een flauwe knik langs, zonder te springen.
+    // Dier staat aan de andere kant van het kleed. Daar loop je zo naartoe, zonder te springen.
     for (let player = 0; player < 8; player++) {
       const start = spawnPigeon(garden, player);
       const { x, z, reach } = bowls.animal;
       const walked = walkTo(garden, start, bowls.animal, (state) => Math.hypot(state.x - x, state.z - z) < reach);
-      expect(walked?.metres, `speler ${player}`).toBeLessThan(1.25 * (Math.hypot(start.x - x, start.z - z) - reach));
+      expect(walked?.metres, `speler ${player}`).toBeLessThan(1.05 * (Math.hypot(start.x - x, start.z - z) - reach));
     }
     // En eromheen is overal ruimte voor een dier, behalve aan de kant waar Start er pal naast staat.
     let taken = 0;

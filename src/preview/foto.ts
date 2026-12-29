@@ -247,6 +247,7 @@ export const SHOTS: Record<string, Shot> = {
   'voetbal-pot-achter': { map: garden, from: [2.9, 0.65, -0.5], to: [1.6, 0.25, -1.15], view: 48, animals: [], happens: ball(layout.pitch.x, layout.pitch.z) },
   'voetbal-bord': { map: garden, from: [-2.6, 0.55, 1.1], to: [-3.75, 0.34, -0.15], view: 42, animals: [], happens: ball(layout.pitch.x, layout.pitch.z) },
   'voetbal-kleed': { map: garden, follow: { pitch: 0.24, side: 1 }, animals: [animal('pigeon', 0, 3.1, 0)], happens: ball(layout.pitch.x, layout.pitch.z) },
+  'tuin-dier': { map: garden, follow: { pitch: 0.2, side: 1 }, animals: [animal('pigeon', -1.6, 1.35, 0.65), animal('chicken-white', -1.5, -0.8, 2.6)], happens: ball(-1.1, -1) },
   'tuin-bak': { map: garden, from: [0.95, 0.5, 1.15], to: [0.45, 0.16, -0.05], view: 50, animals: [animal('chicken-white', -0.25, 0.35, 2.2)] },
   'tuin-bak-gloed': {
     map: garden, follow: { pitch: 0.16, side: 1 }, animals: [animal('pigeon', 0.35, 0.75, 0.05), animal('rabbit-brown', -0.6, 0.5, -1.4)],

@@ -3,6 +3,7 @@ import { layout } from '../maps/layout';
 import type { Collider, GameMap } from '../maps/types';
 import { homeward, isLow } from './footballPath';
 import { nearestInteractable } from './interact';
+import { isGameMode } from './modes';
 import { GRAVITY, PIGEON_HEIGHT, PIGEON_RADIUS, STEP, pushOut, wrapAngle, type PigeonState } from './pigeon';
 import { isOver, toLocal } from './shape';
 
@@ -18,8 +19,8 @@ const SHOT_SPEED = 4.5;
 const SHOT_LIFT = 1.75;
 /** Zoveel van je eigen snelheid gaat er bij een schot mee. */
 const SHOT_CARRY = 0.45;
-/** Zoveel telt een bak of kooi zwaarder dan de bal, in radialen. Wie ze allebei voor zich heeft, gebruikt de bak. */
-const BOWL_FIRST = 0.35;
+/** Zoveel telt een kooi zwaarder dan de bal, in radialen. Wie ze allebei voor zich heeft, gebruikt de kooi. */
+const CAGE_FIRST = 0.35;
 /** Een duw geeft de bal net iets meer vaart dan het dier zelf heeft, zodat hij voor je uit blijft rollen. */
 const NUDGE = 1.18;
 /** Zo sterk volgt de bal de kant die je op loopt in plaats van opzij weg te glippen. */
@@ -98,8 +99,9 @@ const turnTo = (from: Looker, x: number, z: number) => Math.abs(wrapAngle(Math.a
 
 /**
  * Of een pik van dit dier een schot is. De bal gaat voor een ander dier: wie om de bal speelt, stuurt elkaar niet steeds
- * terug naar het kleed. Een voerbak of kooi gaat voor de bal als je daarnaar kijkt, en Start altijd: daar kun je je dus klaar
- * melden waar de bal ook ligt.
+ * terug naar het kleed. Een kooi gaat voor de bal als je daar ongeveer naar kijkt, en Start altijd: een spel kiezen en je klaar
+ * melden kan dus waar de bal ook ligt. Bij de andere bakken wint waar je het rechtst naar kijkt, en anders de bal. Zo gaat er
+ * tijdens het voetballen geen menu open.
  */
 export function canShoot(map: GameMap, from: Looker, ball: Spot): boolean {
   if (ball.mode === 'goal' || isComingOut(ball)) return false;
@@ -109,7 +111,10 @@ export function canShoot(map: GameMap, from: Looker, ball: Spot): boolean {
   const off = away < BALL_RADIUS ? 0 : turnTo(from, ball.x, ball.z);
   if (off > SHOT_ANGLE) return false;
   const near = nearestInteractable(map, from.x, from.z);
-  return !near || (near.id !== 'start' && turnTo(from, near.x, near.z) > off + BOWL_FIRST);
+  if (!near) return true;
+  if (near.id === 'start') return false;
+  const isCage = near.id === 'tournament' || isGameMode(near.id);
+  return turnTo(from, near.x, near.z) >= off + (isCage ? CAGE_FIRST : 0);
 }
 
 /** Schiet de bal weg naar waar het dier kijkt. */

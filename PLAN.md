@@ -181,8 +181,8 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
  H  A                       statafel | HUIS
  U  N                       lantaarns| raam
  T  G   doel    bal    doel          |
- T  M  krijtbord                    o Dier
- I  A               kip              |
+ T  M  krijtbord                     |
+ I  A       o Dier   kip             |
  N  T                                |
  G  BORDJE              o START      |
  |  met code               ZANDBAK   |
@@ -194,7 +194,7 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 
 De kooien, van links naar rechts: 1 Impostor Finder, 2 Petryk, 3 Hide & seek, 4 Free for All, 5 Tikkertje, 6 Red light, green light, 7 RC-race, 8 Parkour en 9 Toernooi. Bij `kip` staat de kip van het gekozen spel. Alle plekken staan in `src/maps/layout.ts`.
 
-Alles staat langs de rand, zodat het midden één open gazon is: je loopt van het kleed zo naar elke kooi, de hangmat en de stoel. Achter de middelste kooi blijft ruim een halve meter vrij, en ook tussen de hangmat en de schutting kun je langs.
+Bijna alles staat langs de rand, zodat het midden open is: je loopt van het kleed zo naar elke kooi, de hangmat en de stoel. Op het gazon staan alleen het voetbalveldje en de voerbak Dier. Achter de middelste kooi blijft ruim een halve meter vrij, en ook tussen de hangmat en de schutting kun je langs.
 
 - Een hoge schutting van houten planken met een snoer lampjes
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
@@ -242,7 +242,7 @@ Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de schuu
 Op het gras voor de kooien ligt een bal, voor zolang nog niet iedereen er is. Er zijn geen teams, geen menu en geen begin: je loopt erheen en weer weg.
 
 - **Duwen en schieten:** loop je tegen de bal, dan rolt hij voor je uit. Een pik is een schot, naar waar je kijkt. De bal duwt nooit terug en laat niemand haperen.
-- **Waar een pik voor is:** bij Start altijd voor Start. Kijk je naar een andere voerbak of een kooi, dan daarvoor. Anders voor de bal, en pas daarna voor een dier dat in de buurt staat.
+- **Waar een pik voor is:** bij Start altijd voor Start, en bij een kooi waar je ongeveer naar kijkt voor die kooi. Bij Dier en Instellingen telt waar je het rechtst naar kijkt, zodat er tijdens het voetballen geen menu opengaat. Anders is een pik voor de bal, en pas daarna voor een dier dat in de buurt staat.
 - **Doelen:** twee omgevallen bloempotten. Op het krijtbord staat hoeveel ballen er in elke pot gingen. Bij een doelpunt klinkt de pot, stuiven er stof en veertjes op en juicht de kip bij Start. Daarna rolt de bal zelf terug naar het midden.
 - **Nooit kwijt:** ligt de bal 5 seconden naast het veldje, dan rolt hij vanzelf terug, om voorwerpen en stilstaande dieren heen en met een wipje over lage randen. Lukt dat niet, dan rolt hij na 12 seconden overal doorheen.
 - **De stand** begint opnieuw na een ronde, en als er nog maar één speler over is. Tijdens een ronde is er geen bal, ook niet bij Hide & seek.
@@ -251,7 +251,7 @@ Op het gras voor de kooien ligt een bal, voor zolang nog niet iedereen er is. Er
 - Het veldje en het krijtbord staan in `src/maps/layout.ts`. De potten volgen uit het veldje (`src/maps/football.ts`).
 
 ### Voerbakken als knoppen
-Je loopt naar een voerbak en pikt erin om hem te gebruiken. Er zijn er drie, met hun bordje naar het kleed gedraaid. Start is het grootst en staat pal naast de zandbak. Dier staat daarachter tegen de muur van het huis, tussen de lantaarn en de bloempot. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Start en Dier lees je zo vanaf het kleed, en voor Instellingen kijk je even opzij.
+Je loopt naar een voerbak en pikt erin om hem te gebruiken. Er zijn er drie, met hun bordje naar het kleed gedraaid. Start is het grootst en staat pal naast de zandbak. Dier staat links voor het voetbalveldje, een paar passen van het kleed; de racekip rijdt er in haar acht omheen. Instellingen staat links langs de schutting, tussen het bord met de kamercode en het bankje; je kunt er aan alle kanten langs. Start en Dier lees je zo vanaf het kleed, en voor Instellingen kijk je even opzij.
 
 Een bord heeft houten palen, een gekleurde rand en een plaat van perkament. Start is een vijfde groter dan de andere twee en heeft een dikkere rode rand. Sta je bij een voerbak, dan licht die op en veert het bordje iets omhoog. Dat zie je alleen zelf. Wie in zijn systeem beweging heeft uitgezet, ziet alleen het licht.
 

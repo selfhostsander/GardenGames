@@ -8,6 +8,7 @@ import { HostRoom } from '../src/net/hostRoom';
 import { parseHostMessage } from '../src/net/protocol';
 import type { Channel } from '../src/net/room';
 import { AWAY_TIME, BALL_RADIUS, Football, GOAL_TIME, canShoot, freshBall, isInPlay, isStill, pushBall, shoot, stepBall, type Ball, type Mover } from '../src/sim/football';
+import { CHOICES } from '../src/sim/modes';
 import { NO_INPUT, PIGEON_RADIUS, STEP, groundHeight, pushOut, spawnPigeon, stepPigeon, type PigeonInput } from '../src/sim/pigeon';
 import { Visitors } from '../src/sim/visitors';
 
@@ -157,6 +158,27 @@ describe('nooit kwijt', () => {
   });
 });
 
+describe('bij de voerbak Dier', () => {
+  const bowl = garden.interactables.find(({ id }) => id === 'animal')!;
+
+  it('blijft de bal nergens liggen: niet ervoor, niet erachter en niet erin', { timeout: 60_000 }, () => {
+    for (let i = 0; i < 24; i++) for (const far of [0.1, 0.3, 0.45, 0.6]) for (const up of [0.01, 1]) {
+      const [x, z] = [bowl.x + Math.sin((i * Math.PI) / 12) * far, bowl.z + Math.cos((i * Math.PI) / 12) * far];
+      const end = roll(at(x, z, { y: garden.terrain(x, z) + up, vy: -0.1 }), 32);
+      expect(isInPlay(end) && isStill(end), `${i} ${far} ${up}: ${end.x.toFixed(2)} ${end.z.toFixed(2)} ${end.mode}`).toBe(true);
+    }
+  });
+
+  it('komt de bal er na een hard schot ertegenaan ook weer vandaan, terwijl er iemand bij staat te kiezen', { timeout: 60_000 }, () => {
+    for (let i = 0; i < 24; i++) {
+      const [sin, cos] = [Math.sin((i * Math.PI) / 12), Math.cos((i * Math.PI) / 12)];
+      const start = at(bowl.x + sin * 0.8, bowl.z + cos * 0.8, { vx: -sin * 6, vz: -cos * 6, vy: 1.6 });
+      const end = roll(start, 36, garden, [animal(bowl.x + 0.3, bowl.z + 0.4, 0.6)]);
+      expect(isInPlay(end), `${i}: ${end.x.toFixed(2)} ${end.z.toFixed(2)} ${end.mode}`).toBe(true);
+    }
+  });
+});
+
 describe('bij de hangmat', () => {
   const { x, z, low } = garden.trampoline!;
 
@@ -219,6 +241,31 @@ describe('waar een pik voor is', () => {
       const from = animal(bowl.x, bowl.z + 0.5, 0);
       if (!isFree(from.x, from.z)) continue;
       expect(canShoot(garden, from, at(from.x + 0.2, from.z - 0.2)), bowl.id).toBe(false);
+    }
+  });
+
+  it('bij Dier voor de bal als je naar de bal kijkt, en voor de bak als je naar de bak kijkt', () => {
+    const { x, z } = garden.interactables.find(({ id }) => id === 'animal')!;
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2;
+      const from = animal(x + Math.sin(angle) * 0.55, z + Math.cos(angle) * 0.55);
+      for (let k = 0; k < 24; k++) {
+        const yaw = ((k + 0.5) / 24) * Math.PI * 2;
+        const ahead = at(from.x - Math.sin(yaw) * 0.34, from.z - Math.cos(yaw) * 0.34);
+        expect(canShoot(garden, { ...from, yaw }, ahead), `bal ${i} ${k}`).toBe(true);
+      }
+      const toBowl = Math.atan2(from.x - x, from.z - z);
+      for (const side of [-0.5, 0.5]) {
+        const beside = at(from.x - Math.sin(toBowl + side) * 0.34, from.z - Math.cos(toBowl + side) * 0.34);
+        expect(canShoot(garden, { ...from, yaw: toBowl }, beside), `bak ${i} ${side}`).toBe(false);
+      }
+    }
+  });
+
+  it('bij een kooi voor de kooi, ook met de bal er recht voor', () => {
+    for (const { id, x, z } of garden.interactables.filter((one) => CHOICES.some((choice) => choice === one.id))) {
+      const from = animal(x, z + 0.45, 0);
+      expect(canShoot(garden, from, at(x, z + 0.11)), id).toBe(false);
     }
   });
 

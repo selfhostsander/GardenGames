@@ -68,8 +68,9 @@ export const layout = {
     settings: { x: -5.15, z: 2.25, turn: 1.3, reach: 0.55 },
     // Pal naast de zandbak en een vijfde groter dan de rest, met ruimte voor iedereen eromheen.
     start: { x: 1.65, z: 0.78, turn: -0.37, size: 1.2, reach: 1 },
-    // Achter de zandbak tegen de muur van het huis, tussen de lantaarn en de bloempot.
-    animal: { x: 5.02, z: -0.68, turn: -0.95, reach: 0.65 },
+    // Links voor het voetbalveldje, een paar passen van het kleed. Verder naar links staat hij voor het krijtbord. De racekip
+    // rijdt er in haar acht precies omheen.
+    animal: { x: -1.95, z: 0.85, turn: 0.62, reach: 0.65 },
   },
   /** Voor de kippen. De open kant wijst naar het kleed; Start staat er pal naast. */
   sandbox: { x: 2.9, z: 1.6, turn: -0.58, width: 1.6, depth: 1.15 },

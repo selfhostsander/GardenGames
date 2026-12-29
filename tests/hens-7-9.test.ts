@@ -58,6 +58,21 @@ describe('de racekip', () => {
     expect(slipped).toBeLessThan(8);
   });
 
+  it('heeft plek voor al haar kunstjes, en rijdt haar acht om de voerbak Dier heen', () => {
+    const test = new HenTest('race', true);
+    const { x, z } = layout.bowls.animal;
+    let [around, last] = [0, NaN];
+    let nearest = Infinity;
+    test.run(70, ({ walker }) => {
+      nearest = Math.min(nearest, Math.hypot(walker.x - x, walker.z - z));
+      const angle = Math.atan2(walker.x - x, walker.z - z);
+      if (!Number.isNaN(last)) around += wrapAngle(angle - last);
+      last = angle;
+    });
+    expect(Math.abs(around)).toBeGreaterThan(Math.PI * 1.9);
+    expect(nearest).toBeGreaterThan(CAR.half + 0.35);
+  });
+
   it('raakt met geen hoek van de auto iets in de tuin, en past door haar deurtje', () => {
     const test = new HenTest('race');
     const hen = test.hen as RaceHen;
