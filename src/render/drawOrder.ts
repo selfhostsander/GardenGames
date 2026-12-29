@@ -4,14 +4,16 @@ import type * as THREE from 'three';
  * In welke volgorde gewone dingen getekend worden. Het beeld wordt er niet anders van: wat vooraan staat, zie je toch wel.
  * Maar een videokaart slaat een beeldpunt over als er al iets dichterbij getekend is. Daarom eerst wat dicht is, van
  * dichtbij naar ver weg, dan het gras, en dan pas blad en haar: daarvan weet de videokaart pas laat waar de gaten zitten.
+ * Huid komt na de vacht die erop ligt, want daar zie je bijna niets van.
  * De grond komt als laatste, want daar staat bijna overal iets voor.
  */
-const [SOLID, GRASS, HOLED, GROUND] = [0, 1, 2, 3];
+const PLACES = { gras: 1, huid: 3, grond: 4 } as const;
+const [SOLID, HOLED] = [0, 2];
 const places = new WeakMap<THREE.Material, number>();
 
 /** Zet een materiaal op een eigen plek in de volgorde. */
-export function drawAs<M extends THREE.Material>(material: M, place: 'gras' | 'grond'): M {
-  places.set(material, place === 'gras' ? GRASS : GROUND);
+export function drawAs<M extends THREE.Material>(material: M, place: keyof typeof PLACES): M {
+  places.set(material, PLACES[place]);
   return material;
 }
 

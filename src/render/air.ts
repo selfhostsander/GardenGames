@@ -12,6 +12,15 @@ uniform vec2 lens;
 uniform vec2 range;
 float metresAt( float d ) { return range.x * range.y / ( range.y - d * ( range.y - range.x ) ); }`;
 
+/** Hoeveel meter weg een plek ongeveer is. Leest de kleine kaart van `METRES_FRAGMENT` als die er is: dat gaat sneller. */
+export const FAR_GLSL = /* glsl */`
+#ifdef NEARBY
+  uniform highp sampler2D metresMap;
+  float farAt( vec2 uv ) { return textureLod( metresMap, uv, 0.0 ).r; }
+#else
+  float farAt( vec2 uv ) { return metresAt( textureLod( depthMap, uv, 0.0 ).r ); }
+#endif`;
+
 /**
  * Vervangt `#include <opaque_fragment>` en vertelt de nabewerking hoeveel omgevingsschaduw hier nog bij mag, van 0 tot 1.
  * Sprieten van een beeldpunt breed zijn te dun om te meten: daar komen streepjes van. Die regelen hun schaduw dus zelf.
@@ -28,6 +37,7 @@ export const shadeShare = (share: string) => /* glsl */`#include <opaque_fragmen
  */
 export const AIR_FRAGMENT = /* glsl */`
 ${DEPTH_GLSL}
+${FAR_GLSL}
 uniform sampler2DShadow sunMap;
 uniform mat4 toSunMap;
 uniform vec3 sunInView;
@@ -36,6 +46,16 @@ uniform float pixels; // hoogte van het hele beeld in beeldpunten
 #define PI 3.14159265
 vec3 placeAt( vec2 uv ) { float z = metresAt( texture( depthMap, uv ).r ); return vec3( ( uv * 2.0 - 1.0 ) * lens * z, - z ); }
 vec3 placeOf( ivec2 p ) { return placeAt( ( vec2( p ) + 0.5 ) / vec2( textureSize( depthMap, 0 ) ) ); }
+#ifdef NEARBY
+/** Zoals \`placeAt\`, maar hooguit een beeldpunt ernaast. */
+vec3 placeNear( vec2 uv ) {
+  ivec2 last = textureSize( metresMap, 0 ) - 1, i = clamp( ivec2( uv * 0.5 * vec2( textureSize( depthMap, 0 ) ) ), ivec2( 0 ), last );
+  float z = texelFetch( metresMap, i, 0 ).r;
+  return vec3( ( ( vec2( i * 2 ) + 0.5 ) / vec2( textureSize( depthMap, 0 ) ) * 2.0 - 1.0 ) * lens * z, - z );
+}
+#else
+#define placeNear placeAt
+#endif
 float dither( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
 float inSun( vec3 p ) {
   vec3 s = ( toSunMap * vec4( p, 1.0 ) ).xyz;
@@ -68,7 +88,7 @@ float skySeen( vec2 from, vec3 p, vec3 n, float turn, float shift ) {
       float t = ( float( i ) + shift ) / float( STEPS );
       // Kwadratisch: veel metingen dichtbij, want daar raken de dingen elkaar.
       vec2 o = dir * vec2( lens.y / lens.x, 1.0 ) * ( t * t * wide + 1.5 / pixels );
-      vec3 d0 = placeAt( from + o ) - p, d1 = placeAt( from - o ) - p;
+      vec3 d0 = placeNear( from + o ) - p, d1 = placeNear( from - o ) - p;
       vec2 far = vec2( length( d0 ), length( d1 ) );
       vec2 height = vec2( dot( d0, v ), dot( d1, v ) ) / max( far, vec2( 1e-4 ) );
       // Wat verder weg is telt steeds minder mee, anders krijgen dieren een donkere rand om zich heen.
@@ -114,6 +134,14 @@ void main() {
   #endif
   gl_FragColor = vec4( seen, far, lit, share );
 }`;
+
+/**
+ * De afstand in meters, op halve grootte. Het zoeken naar schaduw in hoeken leest kriskras in de diepte. In een kleiner beeld
+ * liggen die plekken dichter bij elkaar, en dat scheelt de helft van de tijd.
+ */
+export const METRES_FRAGMENT = /* glsl */`
+${DEPTH_GLSL}
+void main() { gl_FragColor = vec4( metresAt( texelFetch( depthMap, ivec2( gl_FragCoord.xy ) * 2, 0 ).r ) ); }`;
 
 /** Veegt de korrel weg zonder over randen heen te vegen: eerst opzij, dan omhoog. */
 export const CALM_FRAGMENT = /* glsl */`

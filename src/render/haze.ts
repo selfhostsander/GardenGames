@@ -26,6 +26,8 @@ export function useHaze(): void {
   vec3 throughHaze( vec3 color ) {
     float far = length( vHazeRay );
     float thick = far * fogDensity;
+    // Dichtbij is het minder dan één stapje van een kleur.
+    if ( thick < 0.02 ) return color;
     // Blauw licht wordt het meest verstrooid.
     vec3 part = 1.0 - exp( - thick * thick * vec3( 0.8, 1.0, 1.3 ) );
     vec3 dir = vHazeRay / max( far, 0.001 );

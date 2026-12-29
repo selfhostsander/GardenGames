@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL, SUN_TO_SKY } from './air';
+import { AIR_FRAGMENT, CALM_FRAGMENT, DEPTH_GLSL, FAR_GLSL, METRES_FRAGMENT, SUN_TO_SKY } from './air';
 import { EXPOSURE, FILM_GLSL } from './film';
 import { SPREAD_GLSL, squeezedTarget, useSqueezedLight } from './haze';
 import type { Step } from './sharpness';
@@ -26,6 +26,8 @@ export class Post {
   private readonly glow: THREE.WebGLRenderTarget[];
   private readonly air = [buffer(), buffer()] as const;
   private readonly soft = buffer();
+  /** De diepte in meters, op halve grootte. Undefined als de videokaart daar niet op kan tekenen. */
+  private readonly metres?: THREE.WebGLRenderTarget;
   private readonly quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new THREE.Vector2();
@@ -45,9 +47,10 @@ export class Post {
   };
 
   private readonly look = pass(AIR_FRAGMENT, {
-    ...this.view, sunMap: { value: null }, toSunMap: { value: new THREE.Matrix4() }, sunInView: { value: new THREE.Vector3() }, pixels: { value: 1 }, sunToSky: { value: SUN_TO_SKY },
+    ...this.view, metresMap: { value: null }, sunMap: { value: null }, toSunMap: { value: new THREE.Matrix4() }, sunInView: { value: new THREE.Vector3() }, pixels: { value: 1 }, sunToSky: { value: SUN_TO_SKY },
   }, { SLICES, STEPS, OCCLUSION: '', SHAFTS });
 
+  private readonly measure = pass(METRES_FRAGMENT, this.view);
   private readonly calm = pass(CALM_FRAGMENT, { source: { value: null }, way: { value: new THREE.Vector2() } });
 
   /** Net als een echte lens: wat tegen de camera aan hangt en wat heel ver weg staat, is een tikje onscherp. Een muur waar je langs loopt niet. */
@@ -56,6 +59,7 @@ export class Post {
     ${DEPTH_GLSL}
     uniform sampler2D source;
     uniform vec2 texel;
+    ${FAR_GLSL}
     float unsharp( float z ) { return max( smoothstep( 0.24, 0.1, z ), smoothstep( 15.0, 45.0, z ) * 0.3 ); }
     void main() {
       vec4 sum = vec4( 0.0 );
@@ -64,12 +68,12 @@ export class Post {
         float r = sqrt( ( float( i ) + 0.5 ) / 12.0 ), a = float( i ) * 2.3999632 + turn;
         vec2 uv = at + vec2( cos( a ), sin( a ) ) * r * texel * 7.0;
         // Een scherp ding vloeit nooit uit over zijn omgeving.
-        float w = clamp( ( unsharp( metresAt( textureLod( depthMap, uv, 0.0 ).r ) ) - r ) * 6.0 + 1.0, 0.0, 1.0 );
+        float w = clamp( ( unsharp( farAt( uv ) ) - r ) * 6.0 + 1.0, 0.0, 1.0 );
         // Bijna overal is alles scherp. Dan hoeft de kleur er niet bij.
         if ( w > 0.0 ) sum += vec4( textureLod( source, uv, 0.0 ).rgb, 1.0 ) * w;
       }
       gl_FragColor = vec4( sum.rgb / max( sum.a, 0.001 ), sum.a / 12.0 );
-    }`, { ...this.view, source: { value: this.target.texture }, texel: { value: new THREE.Vector2() } });
+    }`, { ...this.view, metresMap: this.look.uniforms.metresMap!, source: { value: this.target.texture }, texel: { value: new THREE.Vector2() } });
 
   /** Verkleint, en houdt bij de eerste stap alleen over wat echt fel is: de zon, glinsteringen en lampen. */
   private readonly down = pass(/* glsl */`
@@ -181,7 +185,13 @@ export class Post {
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly sun: THREE.DirectionalLight) {
     this.quad.frustumCulled = false;
     // Sommige telefoons kunnen wel op halve kommagetallen tekenen, maar niet op dit.
-    this.glow = Array.from({ length: BLOOM_LEVELS }, renderer.extensions.has('EXT_color_buffer_float') ? lightBuffer : buffer);
+    const drawsFloats = renderer.extensions.has('EXT_color_buffer_float');
+    this.glow = Array.from({ length: BLOOM_LEVELS }, drawsFloats ? lightBuffer : buffer);
+    if (drawsFloats) {
+      this.metres = new THREE.WebGLRenderTarget(1, 1, { type: THREE.FloatType, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+      this.look.uniforms.metresMap!.value = this.metres.texture;
+      this.look.defines.NEARBY = this.blur.defines.NEARBY = '';
+    }
     this.develop.uniforms.glow!.value = this.glow[0]!.texture;
     useSqueezedLight();
   }
@@ -198,7 +208,7 @@ export class Post {
     this.hasAir = shafts || occlusion;
     this.hasLens = lens;
     target.resolveDepthBuffer = this.hasAir || lens;
-    look.defines = { SLICES, STEPS, ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS }) };
+    look.defines = { SLICES, STEPS, ...(this.metres && { NEARBY: '' }), ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS }) };
     develop.defines = { ...(this.hasAir && { AIR: '' }), ...(lens && { LENS: '' }) };
     look.needsUpdate = develop.needsUpdate = true;
     if (samples === target.samples) return;
@@ -217,8 +227,8 @@ export class Post {
 
   /** Laat de browser alvast de shaders van de nabewerking zelf vertalen. */
   async prepare(): Promise<void> {
-    const { renderer, quad, flat, look, calm, blur, down, up, develop } = this;
-    const jobs = this.within(() => [look, calm, blur, down, up, develop].map((material) => {
+    const { renderer, quad, flat, measure, look, calm, blur, down, up, develop } = this;
+    const jobs = this.within(() => [measure, look, calm, blur, down, up, develop].map((material) => {
       if (material === develop) renderer.setRenderTarget(null);
       quad.material = material;
       return renderer.compileAsync(quad, flat);
@@ -232,7 +242,7 @@ export class Post {
     if (size.x !== target.width || size.y !== target.height) {
       target.setSize(size.x, size.y);
       glow.forEach((level, i) => level.setSize(Math.max(1, size.x >> (i + 1)), Math.max(1, size.y >> (i + 1))));
-      for (const half of [...air, soft]) half.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+      for (const half of [...air, soft, ...(this.metres ? [this.metres] : [])]) half.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2));
     }
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
@@ -242,6 +252,7 @@ export class Post {
     const tall = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     view.lens.value.set(tall * camera.aspect, tall);
     view.range.value.set(camera.near, camera.far);
+    if (this.metres && (this.hasLens || 'OCCLUSION' in this.look.defines)) this.draw(this.measure, this.metres);
     if (this.hasAir) this.fillAir(camera);
     if (this.hasLens) this.throughLens();
     develop.uniforms.texel!.value.set(1 / size.x, 1 / size.y);

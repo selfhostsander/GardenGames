@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from '../textures';
 import { finish } from '../surface';
+import { drawAs } from '../drawOrder';
 import { blendFor } from './plumage';
 import { Gradual, type Steps } from './steps';
 
@@ -161,7 +162,7 @@ const PELT_VERTEX = /* glsl */`
 
 /** De huid onder de vacht en de kale plekken: neus, oogleden, het binnenste van een oor. */
 export function skinMaterial({ second = '#ffffff', deep = '#8a7f78', soft = 0 }: Coat, veins: THREE.Texture | null = null): THREE.MeshStandardMaterial {
-  return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), {
+  return drawAs(finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 }), {
     patches: 0,
     alive: 'lijf',
     key: `huid ${veins !== null}`,
@@ -217,7 +218,7 @@ export function skinMaterial({ second = '#ffffff', deep = '#8a7f78', soft = 0 }:
             reflectedLight.directSpecular *= 1.0 - shut;
           }`);
     },
-  });
+  }), 'huid');
 }
 
 /** De vacht: laagjes die elk een stukje verder van de huid af liggen, met gaatjes waar geen haar is. */
