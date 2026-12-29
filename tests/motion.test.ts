@@ -221,7 +221,7 @@ describe('in de auto', () => {
     const { did, driven, gas, brake, item, back } = start();
     lean(0);
     down(gas, 1);
-    lean(30);
+    lean(40);
     expect(driven()).toEqual({ right: 1, gas: 1 });
     down(item, 2);
     down(back, 3);
@@ -230,7 +230,7 @@ describe('in de auto', () => {
     expect(driven()).toEqual({ right: 1, gas: -1 });
     up(4);
     up(2);
-    lean(-30);
+    lean(-40);
     expect(driven()).toEqual({ right: -1, gas: 1 });
     up(1);
     expect(driven().gas).toBeCloseTo(0);

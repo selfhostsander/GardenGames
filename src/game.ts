@@ -46,6 +46,7 @@ import { TAG_WAIT, type TagInfo } from './sim/tag';
 import { LAPS, LAST_CALL, type RaceInfo } from './sim/race';
 import { TOP_SPEED, isBoosted, maySet, type CarState } from './sim/raceCar';
 import { isDropped } from './sim/raceItems';
+import { roadSteer } from './input/roadHelp';
 import { roundMaps } from './maps/rounds';
 import type { TournamentInfo } from './sim/tournament';
 import { gardenVictim } from './sim/visitors';
@@ -352,7 +353,7 @@ export class Game {
     if (now - this.simulated > 500) this.simulated = now - 500;
     while (now - this.simulated >= STEP_MS) {
       this.simulated += STEP_MS;
-      const input = { ...(this.room.round?.mode === 'race' ? this.controls.driving() : this.controls.movement()), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
+      const input = { ...(this.room.round?.mode === 'race' ? this.controls.driving(this.roadAhead()) : this.controls.movement()), yaw: this.controls.look.steer(this.room.heading), peck: this.peck, jump: this.jumpMemory > 0, ...(this.emote && { emote: this.emote.emote }) };
       this.peck = false;
       this.jumpMemory = Math.max(0, this.jumpMemory - 1);
       this.room.step(input, this.simulated / 1000);
@@ -693,13 +694,19 @@ export class Game {
     if ((car.hit && !old.hit) || (old.pot > 0.2 && car.pot === 0)) this.sounds.crash();
   }
 
+  /** Hoe je auto de weg zou volgen. Alleen nodig op een telefoon, want daar helpt dat mee met sturen. */
+  private roadAhead(): number {
+    const self = this.controls.usesTouch && this.selfPose();
+    return self ? roadSteer(self, roundMaps.race.track) : 0;
+  }
+
   /** Op een telefoon: de pedalen en het kantelen, alleen zolang je zelf in een auto zit. */
   private steerCar(dt: number): void {
     const { round, selfId } = this.room;
     const { controls } = this;
     const drives = round?.mode === 'race' && isControlling(round, selfId);
     const waits = round?.mode === 'race' && round.phase === 'counting' && ownRacer(round) !== undefined;
-    controls.setCar(drives || waits, this.settings.steerWith);
+    controls.setCar(drives || waits, this.settings.steerWith, this.settings.steerFeel);
     controls.motion.frame(dt);
     const { dashboard } = controls;
     // Met een menu open mag je je telefoon draaien. Daarna staat het beeld weer vast.

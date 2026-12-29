@@ -954,6 +954,21 @@ export class Ui {
     steer.setAttribute('aria-labelledby', 'steer');
     const steerRow = settingRow('wheel', el('p', { id: 'steer', className: 'field' }, 'Sturen in de RC-race'), steer);
     steerRow.classList.add('for-touch');
+    const feel = el('div', { className: 'choices' },
+      ...([['calm', 'Rustig'], ['normal', 'Gewoon'], ['sharp', 'Fel']] as const).map(([steerFeel, text]) =>
+        el('label', {},
+          el('input', {
+            type: 'radio', name: 'feel', value: steerFeel, checked: steerFeel === settings.steerFeel,
+            onchange: () => this.actions.changeSettings({ steerFeel }),
+          }),
+          text,
+        ),
+      ),
+    );
+    feel.setAttribute('role', 'radiogroup');
+    feel.setAttribute('aria-labelledby', 'feel');
+    const feelRow = settingRow('wheel', el('p', { id: 'feel', className: 'field' }, 'Hoe fel je stuurt'), feel);
+    feelRow.classList.add('for-touch');
     const picture = qualityField(this.actions, settings.quality);
     const form = el('form', { onsubmit: (event) => { event.preventDefault(); name.blur(); this.close(); } },
       el('h2', {}, 'Instellingen'),
@@ -967,6 +982,7 @@ export class Ui {
           slider('distance', CAMERA_DISTANCE.min, CAMERA_DISTANCE.max, settings.distance, (distance) => this.actions.changeSettings({ distance }))),
         settingRow('shoulder', el('p', { id: 'shoulder', className: 'field' }, 'Camera over schouder'), shoulder),
         steerRow,
+        feelRow,
         settingRow('picture', picture.title, picture.choices),
         ...picture.notes,
       ),

@@ -2,6 +2,8 @@ import { DRIVE_SHARE } from '../sim/raceCar';
 import { Look } from './look';
 import { Motion, type TiltState } from './motion';
 import { Pedals, type Pedal } from './pedals';
+import { withHelp } from './roadHelp';
+import { FEELS, type SteerFeel } from './tilt';
 import { TouchPad } from './touchPad';
 
 const FORWARD = ['KeyW', 'ArrowUp'];
@@ -72,6 +74,8 @@ export class Controls {
   private active = true;
   /** Je zit in een auto: dan zijn er pedalen in plaats van een joystick. */
   private inCar = false;
+  /** Hoeveel de auto op een telefoon zelf de weg volgt, van 0 tot 1. */
+  private help = FEELS.normal.help;
   private dragging = false;
   private releasing = false;
   /** Wanneer Esc het ronde menu sloot. Het gewone menu blijft dan dicht. */
@@ -172,7 +176,9 @@ export class Controls {
   }
 
   /** Of je nu in een auto zit, en waarmee je die stuurt. De sensor staat alleen aan zolang dat zo is. */
-  setCar(inCar: boolean, steerWith: SteerWith): void {
+  setCar(inCar: boolean, steerWith: SteerWith, feel: SteerFeel = 'normal'): void {
+    this.motion.wheel.fullLock = FEELS[feel].fullLock;
+    this.help = FEELS[feel].help;
     if (inCar !== this.inCar) this.release();
     this.inCar = inCar;
     // Een laptop met een touchscherm kun je niet kantelen, ook al heeft hij soms wel een sensor.
@@ -296,12 +302,15 @@ export class Controls {
     };
   }
 
-  /** Gas en stuur in een race, los van waar de camera heen kijkt: met de toetsen, of met de pedalen en je telefoon. */
-  driving(): { moveX: number; moveZ: number; sprint: boolean } {
+  /**
+   * Gas en stuur in een race, los van waar de camera heen kijkt: met de toetsen, of met de pedalen en je telefoon. `road` is hoe je
+   * de weg zou volgen (`roadSteer`). Alleen op een telefoon helpt dat mee, want daar stuur je minder precies.
+   */
+  driving(road = 0): { moveX: number; moveZ: number; sprint: boolean } {
     if (!this.active) return { moveX: 0, moveZ: 0, sprint: false };
     const pressed = (keys: string[]) => Number(keys.some((k) => this.held.has(k)));
     const gas = this.touching ? this.pedals.gas : pressed(FORWARD) - pressed(BACK);
-    const right = this.touching ? this.steer : pressed(RIGHT) - pressed(LEFT);
+    const right = this.touching ? withHelp(this.steer, road, this.help) : pressed(RIGHT) - pressed(LEFT);
     // Samen nooit meer dan 1, want dat weigert de host. De auto rekent dit weer terug.
     return { moveX: right / DRIVE_SHARE, moveZ: -gas / DRIVE_SHARE, sprint: false };
   }
