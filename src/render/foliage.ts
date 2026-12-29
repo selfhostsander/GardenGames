@@ -86,6 +86,8 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
     outdoors: true,
     key: name === 'bladeren' ? 'blad' : 'blad op een velletje',
     extend: (shader) => {
+      // Een getal en geen eigen tekst: takjes en trossen delen hun shader, en dan geldt de tekst van wie het eerst komt.
+      shader.uniforms.leafShine = { value: name === 'trossen' ? 0.35 : 1 };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_HEAD}\nvarying vec4 vOutward;`)
         .replace('#include <defaultnormal_vertex>', /* glsl */`#include <defaultnormal_vertex>
@@ -103,7 +105,7 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
             worldPosition = vec4( vPlace, 1.0 );
           #endif`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec4 vOutward;')
+        .replace('#include <common>', '#include <common>\nvarying vec4 vOutward;\nuniform float leafShine;')
         // Een velletje met een heel takje erop zie je niet op zijn kant: dan is het geen takje meer, maar een streep.
         .replace('#include <map_fragment>', name === 'bladeren' ? SAMPLE : /* glsl */`${SAMPLE}
           diffuseColor.a *= smoothstep( 0.05, 0.3, abs( dot( normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) ), normalize( vViewPosition ) ) ) );`)
@@ -130,7 +132,7 @@ function growing(name: 'bladeren' | 'twijgen' | 'trossen'): THREE.MeshStandardMa
           reflectedLight.indirectDiffuse *= 0.7 + 0.7 * open;
           // Een kruin glimt niet als geheel: dan zou hij blauw worden van de lucht.
           reflectedLight.indirectSpecular *= open * open * max( 0.15, 1.0 - 1.7 * vOutward.w );
-          reflectedLight.directSpecular *= open * ${name === 'trossen' ? '0.35' : '1.0'};`);
+          reflectedLight.directSpecular *= open * leafShine;`);
     },
   });
 }
