@@ -425,6 +425,8 @@ html:not(.touch) :is(.crowd, .phone-top) { display: none !important; }
   .touch .phone-top:has(.phone-call:not([hidden])) ~ :is(.toasts, .tag-shout) { top: calc(var(--edge) + 102px); }
 }
 @media (orientation: landscape) and (max-height: 500px) {
+  /* Op een klein scherm iets naar links, zodat de knop Spring vrij blijft. */
+  .touch .prompt { left: min(50%, 100% - var(--edge) - 312px); }
   /* In een ronde is het onderaan leeg. Daar valt een melding over niemand heen. */
   .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts { top: auto; bottom: var(--edge); }
   .touch .phone-top:has(.phone-bar:not([hidden])) ~ .toasts .toast { max-width: calc(100% - 420px); }

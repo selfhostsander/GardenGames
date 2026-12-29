@@ -177,7 +177,7 @@ export class Game {
     this.view = new SceneView(canvas, garden);
     this.podium = new PodiumShow(this.view, this.sounds);
     this.controls = new Controls(canvas);
-    this.faceBowls(garden);
+    this.faceGarden(garden);
     this.room = new HostRoom(garden, settings.name, settings.animal);
     this.lastLobby = this.room.lobby;
 
@@ -775,12 +775,12 @@ export class Game {
     this.isWaitShown = false;
     if (this.arriving) this.loading.travel(map);
     if (this.room.round) this.controls.look.face(map.spawn.yaw);
-    else this.faceBowls(map);
+    else this.faceGarden(map);
   }
 
-  /** Op een telefoon die je rechtop houdt, past de rij voerbakken er anders niet op. Dan kijk je eerst iets naar links. */
-  private faceBowls({ spawn }: GameMap): void {
-    this.controls.look.face(spawn.yaw + (this.controls.usesTouch && innerHeight > innerWidth ? 0.2 : 0));
+  /** Op een telefoon die je rechtop houdt, past niet alles in beeld. Dan kijk je eerst iets naar rechts: zo zie je Start, de losse kip en de meeste kooien. */
+  private faceGarden({ spawn }: GameMap): void {
+    this.controls.look.face(spawn.yaw + (this.controls.usesTouch && innerHeight > innerWidth ? -0.1 : 0));
   }
 
   private selfPose(): Pose | undefined {
