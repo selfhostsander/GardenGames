@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { rainLands } from '../maps/shelter';
 import type { GameMap } from '../maps/types';
-import { allOf, Slowly, type Work } from './slowly';
+import { allOf, halves, Slowly, type Work } from './slowly';
 import { WEATHER } from './weatherShade';
 
 /** Zoveel meter buiten de tuin weten we ook nog hoe hoog alles is. */
@@ -45,7 +45,7 @@ const known = new Slowly<{ texture: THREE.DataTexture; place: THREE.Vector4 }>()
 
 function* draw(map: GameMap): Work<{ texture: THREE.DataTexture; place: THREE.Vector4 }> {
   const { heights, columns, rows, minX, minZ, width, depth } = yield* measure(map);
-  const texture = new THREE.DataTexture(Uint16Array.from(heights, (height) => THREE.DataUtils.toHalfFloat(height)), columns, rows, THREE.RedFormat, THREE.HalfFloatType);
+  const texture = new THREE.DataTexture(yield* halves(heights), columns, rows, THREE.RedFormat, THREE.HalfFloatType);
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return { texture, place: new THREE.Vector4(-minX, -minZ, 1 / width, 1 / depth) };

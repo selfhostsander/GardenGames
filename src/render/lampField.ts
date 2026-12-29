@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { toLocal } from '../sim/shape';
 import type { Collider, GameMap } from '../maps/types';
 import { quality } from './quality';
-import { allOf, Slowly, type Work } from './slowly';
+import { allOf, halves, Slowly, type Work } from './slowly';
 import { WEATHER } from './weatherShade';
 
 /**
@@ -90,7 +90,7 @@ const known = new Slowly<Shine>();
 
 function* light(map: GameMap, lamps: readonly Glow[]): Work<Shine> {
   const { data, cells: [x, y, z], from, size } = yield* measure(map, lamps, quality().tier === 'laag' ? 0.32 : 0.24);
-  const texture = new THREE.Data3DTexture(Uint16Array.from(data, (value) => THREE.DataUtils.toHalfFloat(value)) as unknown as Uint8Array, x, y, z);
+  const texture = new THREE.Data3DTexture((yield* halves(data)) as unknown as Uint8Array, x, y, z);
   texture.format = THREE.RGBAFormat;
   texture.type = THREE.HalfFloatType;
   texture.minFilter = texture.magFilter = THREE.LinearFilter;

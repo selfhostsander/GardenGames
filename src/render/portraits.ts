@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ANIMALS, type AnimalKind } from '../sim/animals';
 import { createAnimal } from './animals';
 import type { AnimalModel } from './animals/animal';
-import { whenBaked } from './baker';
+import { isBaking, whenBaked } from './baker';
 import { EXPOSURE } from './film';
 import { isGroundShadow } from './groundShadow';
 import { PortraitActor, type PortraitMode } from './portraitActor';
@@ -16,8 +16,9 @@ const HEIGHT = 250;
 /** De dieren staan hoog in de lucht, ver van het licht in de kamers en het vuil bij de grond. */
 const STUDIO = 60;
 
+const nextFrame = (): Promise<unknown> => new Promise(requestAnimationFrame);
+
 interface Portrait {
-  canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   model: AnimalModel;
   actor: PortraitActor;
@@ -35,8 +36,13 @@ export class AnimalPortraits {
   private readonly studio = new THREE.Group();
   private readonly camera = new THREE.PerspectiveCamera(24, WIDTH / HEIGHT, 0.1, 10);
   private readonly direction = new THREE.Vector3(-1, 0.4, -1).normalize();
+  private readonly canvases = new Map(ANIMALS.map(({ kind }) => [kind, Object.assign(document.createElement('canvas'), { width: WIDTH, height: HEIGHT })]));
   private readonly portraits = new Map<AnimalKind, Portrait>();
+  /** De dieren waarvan de shaders klaar zijn. De rest tekenen zou het hele menu stilzetten. */
+  private readonly drawable = new Set<Portrait>();
   private frame = 0;
+  /** Als elk dier op zijn plaatje staat. */
+  ready: Promise<unknown>;
 
   constructor() {
     // Twee keer zo groot tekenen en daarna verkleinen. Anders spikkelt een vacht.
@@ -58,11 +64,8 @@ export class AnimalPortraits {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.environmentIntensity = 1.15;
-    for (const { kind } of ANIMALS) this.portraits.set(kind, this.create(kind));
-    this.relight();
-    // Dieren die nog niet in de tuin liepen, hebben hun vacht of veren nog niet.
-    void whenBaked().then(() => this.relight());
-    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.relight());
+    this.ready = this.fill();
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => { this.ready = this.fill(); });
   }
 
   private light(color: string, strength: number, from: THREE.Vector3): THREE.DirectionalLight {
@@ -72,19 +75,39 @@ export class AnimalPortraits {
     return lamp;
   }
 
-  /** De hemel bestaat alleen op de videokaart, dus na een storing moet hij opnieuw. */
-  private relight(): void {
+  /**
+   * Zet elk dier op zijn plaatje, het ene na het andere. De eerste keer moeten hun shaders vertaald worden, en dat duurt
+   * seconden. De browser doet dat ernaast, dus het menu werkt intussen gewoon. Na een storing van de videokaart moet het opnieuw.
+   */
+  private async fill(): Promise<void> {
+    this.drawable.clear();
     lightFromSky(this.renderer, this.scene);
-    for (const portrait of this.portraits.values()) this.draw(portrait, 0);
+    const translated = new Map<Portrait, Promise<unknown>>();
+    for (const { kind } of ANIMALS) {
+      await nextFrame();
+      const portrait = this.portraits.get(kind) ?? this.create(kind);
+      this.portraits.set(kind, portrait);
+      translated.set(portrait, this.renderer.compileAsync(portrait.model.root, this.camera, this.scene));
+    }
+    for (const [portrait, done] of translated) {
+      await done;
+      await nextFrame();
+      this.drawable.add(portrait);
+      this.draw(portrait, 0);
+    }
+    if (!isBaking()) return;
+    // Dieren die nog niet in de tuin liepen, hebben hun vacht of veren nog niet.
+    await whenBaked();
+    for (const portrait of this.drawable) this.draw(portrait, 0);
   }
 
   canvas(kind: AnimalKind): HTMLCanvasElement {
-    return this.portraits.get(kind)!.canvas;
+    return this.canvases.get(kind)!;
   }
 
   /** Laat het dier een sprongetje maken. */
   hop(kind: AnimalKind): void {
-    this.portraits.get(kind)!.actor.hop();
+    this.portraits.get(kind)?.actor.hop();
   }
 
   /** Laat de dieren bewegen tot `stop`. `mode` wordt voor elk beeldje opnieuw gevraagd. */
@@ -98,7 +121,7 @@ export class AnimalPortraits {
       last = now;
       for (const [kind, portrait] of this.portraits) {
         portrait.actor.update(mode(kind), dt);
-        if (portrait.actor.isMoving) this.draw(portrait, dt);
+        if (portrait.actor.isMoving && this.drawable.has(portrait)) this.draw(portrait, dt);
       }
       this.frame = requestAnimationFrame(step);
     };
@@ -110,9 +133,6 @@ export class AnimalPortraits {
   }
 
   private create(kind: AnimalKind): Portrait {
-    const canvas = document.createElement('canvas');
-    canvas.width = WIDTH;
-    canvas.height = HEIGHT;
     const model = createAnimal(kind);
     // Genoeg tijd om te landen, zodat het dier gewoon staat.
     model.update({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, pecks: 0 }, 0, 5);
@@ -128,8 +148,7 @@ export class AnimalPortraits {
     center.y += radius * 0.08;
     center.y += STUDIO;
     return {
-      canvas,
-      context: canvas.getContext('2d')!,
+      context: this.canvas(kind).getContext('2d')!,
       model,
       actor: new PortraitActor(radius * 0.22),
       center,

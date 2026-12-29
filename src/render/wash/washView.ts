@@ -10,16 +10,19 @@ import type { BowlGlow } from '../bowlGlow';
 import { craft, stand } from '../joinery';
 import { markLoose } from '../loose';
 import { drum, inMetres, slab } from '../metric';
+import { showOnce } from '../showOnce';
 import { surface } from '../surface';
 import { BREEZE, hangingFabric, wornFabric, type Fabric } from './fabric';
 import { cut, HANGING } from './patterns';
-import { dress } from './tailor';
+import { dress, sewAhead } from './tailor';
 
 /** Zo heet een kledingstuk voor `BowlGlow`: daar licht het op als je ernaar kijkt. */
 export const glowOf = (weather: Weather): string => `was ${weather}`;
 
 /** Zoveel seconden vliegt een kledingstuk van de lijn naar een dier, of terug. */
 const FLIGHT = 0.42;
+/** Zoveel milliseconden per beeld naaien we alvast, terwijl het onderweg is. */
+const SEWING = 5;
 /** Zoveel groter dan op maat voor een dier hangt alles aan de lijn. Anders zie je vanaf het kleed niet wat het is. */
 const LARGE = 1.3;
 /** Een slinger aan de lijn: hoe snel hij heen en weer gaat, en hoe snel hij uitdempt. */
@@ -136,7 +139,7 @@ export class WashView {
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.bind(skeleton);
-      mesh.onAfterRender = () => { mesh.visible = false; };
+      showOnce(mesh);
       group.add(mesh);
     }
     return group;
@@ -169,7 +172,9 @@ export class WashView {
     if (was && (was !== gone || state.wearer !== before.wearer)) this.fly(was, true, before.wearer === null ? null : wearerOf(before.wearer)?.model ?? null, calm);
     if (gone && (was !== gone || state.wearer !== before.wearer)) this.fly(gone, false, null, calm);
     const flying = gone ? this.pieces[gone].flight : null;
-    this.wear(wearer && gone && !(flying && !flying.home) ? { ...wearer, weather: gone } : null);
+    const isComing = flying !== null && !flying.home;
+    if (wearer && gone && isComing) sewAhead(wearer.model, wearer.kind, gone, SEWING);
+    this.wear(wearer && gone && !isComing ? { ...wearer, weather: gone } : null);
 
     const home: Weather[] = [];
     // In een andere tuin zwaait en vliegt er niets.

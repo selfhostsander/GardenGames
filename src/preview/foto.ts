@@ -656,6 +656,7 @@ const api = {
     grid = name === PORTRAITS ? showPortraits() : null;
     if (grid) {
       bakeAll();
+      await animalPortraits().ready;
       return;
     }
     const shot = SHOTS[name];

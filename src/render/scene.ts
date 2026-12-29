@@ -39,7 +39,7 @@ import { Motes } from './motes';
 import { PetrykChild, type ChildNews } from './petrykChild';
 import { PodiumView } from './podium';
 import { Post } from './post';
-import { Puff } from './puff';
+import { Puff, warmFeather } from './puff';
 import { quality } from './quality';
 import { buildRace } from './race';
 import { RaceStage } from './raceStage';
@@ -233,7 +233,7 @@ export class SceneView {
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
     this.adrift.add(this.motes.root, this.weather.root);
-    this.scene.add(this.spray.root, this.adrift, this.stage.root, this.football.root);
+    this.scene.add(this.spray.root, this.adrift, this.stage.root, this.football.root, warmFeather());
     this.garden = buildGarden();
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
@@ -816,7 +816,7 @@ export class SceneView {
     bakeSome(this.veil > 0 ? 14 : 2, this.veil > 0);
     shapeAnimals(this.veil > 0 ? 10 : 2);
     this.updateWeather(dt);
-    lightRooms(this.renderer, hurry);
+    lightRooms(this.renderer, hurry, this.veil > 0);
     fadeRooms(this.renderer, dt);
     if (hurry) this.unveil(true);
     /** Wat er voor het eerst getekend wordt terwijl het buiten beeld staat. */

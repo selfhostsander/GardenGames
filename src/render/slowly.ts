@@ -1,3 +1,5 @@
+import { DataUtils } from 'three';
+
 /** Rekenwerk dat je in stukjes kunt doen: bij elke `yield` mag het even wachten. */
 export type Work<T> = Generator<void, T, void>;
 
@@ -7,6 +9,16 @@ export function allOf<T>(work: Work<T>): T {
     const { done, value } = work.next();
     if (done) return value as T;
   }
+}
+
+/** Maakt van gewone getallen de halve die de videokaart in een plaatje wil. Bij een heel lichtraster zijn dat er bijna een miljoen. */
+export function* halves(values: Float32Array): Work<Uint16Array> {
+  const out = new Uint16Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    if (i % 8192 === 0) yield;
+    out[i] = DataUtils.toHalfFloat(values[i]!);
+  }
+  return out;
 }
 
 /** Werk per tuin dat één keer moet gebeuren, elk beeld een klein stukje. Zo hapert er niets als het weer verandert. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { AnimalKind } from '../../sim/animals';
 import { smooth, type V3 } from '../animals/flesh';
+import type { Steps } from '../animals/steps';
 import { holdAt } from './sewing';
 
 /** Waar een gewricht bij hoort. Poten, oren en staarten blijven buiten de kleren. */
@@ -101,7 +102,7 @@ export class Figure {
    * Zet een genaaid stuk vast: hard aan de kop of het lijf, of soepel aan de huid die er het dichtst bij ligt. Met `flaps` waait
    * de zijkant op met de vleugels eronder, hoe lager hoe meer.
    */
-  pin(shape: THREE.BufferGeometry, flaps = false): void {
+  *pin(shape: THREE.BufferGeometry, flaps = false): Steps<void> {
     const head = ROLES[this.kind].indexOf('head');
     const at = shape.attributes.position!;
     const [joints, shares] = [new Uint8Array(at.count * 4), new Float32Array(at.count * 4)];
@@ -111,6 +112,7 @@ export class Figure {
     const spots = Float64Array.from(skin.flatMap(({ x, y, z }) => [x, y, z]));
     const [far, who] = [new Float64Array(NEAR), new Uint16Array(NEAR)];
     for (let i = 0; i < at.count; i++) {
+      if (i % 200 === 199) yield;
       const hold = holdAt(shape, i);
       if (hold !== 'near') {
         joints[i * 4] = hold === 'head' ? head : 0;

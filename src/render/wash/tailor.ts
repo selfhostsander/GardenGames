@@ -3,6 +3,7 @@ import type { AnimalKind } from '../../sim/animals';
 import type { Weather } from '../../sim/weather';
 import { lerp, smooth, unit, type V3 } from '../animals/flesh';
 import type { AnimalModel } from '../animals/animal';
+import { Gradual, type Steps } from '../animals/steps';
 import { ABOVE_SHADOW } from '../groundShadow';
 import { drum } from '../metric';
 import { wornFabric, type Fabric } from './fabric';
@@ -125,7 +126,7 @@ function nightcap(sew: Sewing, { cap: { at, wide, deep, tilt, long } }: Fit): vo
   pompom(sew, [0.068, -long * 0.06 - 0.016, 0.105], 0.0205, 0.55);
 }
 
-function scarf(sew: Sewing, { neck: { at, way: along, thick, tight = 0.84 } }: Fit, figure: Figure): void {
+function* scarf(sew: Sewing, { neck: { at, way: along, thick, tight = 0.84 } }: Fit, figure: Figure): Steps<void> {
   const way = unit(along);
   const right: V3 = [1, 0, 0];
   // Dwars op de hals, naar de rug toe.
@@ -148,6 +149,7 @@ function scarf(sew: Sewing, { neck: { at, way: along, thick, tight = 0.84 } }: F
       const [a, b] = [cos(v * TURN), sin(v * TURN)];
       return ring(u * TURN, out + flat * 0.55 + a * flat + 0.0015 * sin(u * TURN * 5 + turned), slide + b * thick * 0.72 + 0.003 * sin(u * TURN * 3 + turned));
     }, (u) => ({ color: stripes(u * round + turned * 0.02, width), rough: 1 }), true);
+    yield;
   }
   // De knoop zit linksachter, met twee slippen die over de rug wapperen.
   const knot = PI * 0.7;
@@ -172,18 +174,23 @@ function scarf(sew: Sewing, { neck: { at, way: along, thick, tight = 0.84 } }: F
       const a = Math.sign(cos(angle)) * abs(cos(angle)) ** 0.6 * half * (0.7 + 0.3 * v);
       return [cx + a, cy + sin(angle) * 0.0055 + 0.004 * sin(v * 7 + aside * 9), cz + a * aside * -0.5];
     }, (_, v) => ({ color: stripes(v * long + 0.02), rough: 1, loose: 1.2 * v * v }), true);
+    yield;
     const [ex, ey, ez] = end(1);
     fringe(sew, (t) => [ex + (t - 0.5) * half * 1.8, ey + 0.004 * sin(7 + aside * 9), ez + (t - 0.5) * half * aside * -0.9], [aside * 0.006, -0.005, 0.026], (i) => (i % 2 ? COLORS.red : COLORS.cream));
   }
 }
 
-function raincoat(sew: Sewing, { cape: { front, back, middle, hem, off, tail = false }, hood }: Fit, figure: Figure): void {
+function* raincoat(sew: Sewing, { cape: { front, back, middle, hem, off, tail = false }, hood }: Fit, figure: Figure): Steps<void> {
   const { rubber, seam, band, button } = COLORS;
   const slices = 26;
   const angles = 24;
   const rough = 0.32;
   // Per plak van voor naar achter hoe ver de stof van het midden af ligt.
-  const taut = Array.from({ length: slices + 1 }, (_, i) => figure.around([0, middle, lerp(front, back, i / slices)], [1, 0, 0], [0, 1, 0], 0.014, angles, PI, (role, { y, z }) => isTorso(role) || (tail && role === 'rest' && z > 0.12 && y > 0.12)));
+  const taut: Float32Array[] = [];
+  for (let i = 0; i <= slices; i++) {
+    taut.push(figure.around([0, middle, lerp(front, back, i / slices)], [1, 0, 0], [0, 1, 0], 0.014, angles, PI, (role, { y, z }) => isTorso(role) || (tail && role === 'rest' && z > 0.12 && y > 0.12)));
+    if (i % 8 === 7) yield;
+  }
   // Eerst alles wat dichtbij uitsteekt, en dan de overgangen zacht: zo komt er nergens iets door de stof.
   const smoothed = (rows: number[][]): number[][] => rows.map((_, i) => rows[i]!.map((own, j) => {
     let [sum, weight] = [0, 0];
@@ -198,6 +205,7 @@ function raincoat(sew: Sewing, { cape: { front, back, middle, hem, off, tail = f
   const folds = smoothed(taut.map((row) => hullOf(row, PI, false)));
   // Opzij telt ook wat lager uitsteekt, zoals een dij: daar valt de stof overheen.
   const sides = smoothed(taut.map((row) => [max(0, row[angles]!), max(0, row[0]!)]));
+  yield;
   const between = (rows: readonly number[][], v: number, at: number): number => {
     const low = min(slices - 1, Math.floor(v * slices));
     return lerp(read(rows[low]!, at), read(rows[low + 1]!, at), v * slices - low);
@@ -240,6 +248,7 @@ function raincoat(sew: Sewing, { cape: { front, back, middle, hem, off, tail = f
     return { color: isEnd(u, v) ? seam : isBand ? band : rubber, rough: isBand ? 0.5 : rough, loose: 0.75 * t * t };
   };
   sew.sheet(cut(48), cut(44), (u, v) => cloth(u, v * last), (u, v) => dye(u, v * last));
+  yield;
   // Een omgezette rand geeft de jas dikte.
   sew.sheet(cut(48), 2, (u, v) => cloth(u, v * 0.03, 0.0025 * sin(v * PI)), (u, v) => ({ ...dye(u, v * 0.03), color: seam }));
 
@@ -260,11 +269,15 @@ function raincoat(sew: Sewing, { cape: { front, back, middle, hem, off, tail = f
     const size = r + hood.off + tip + rim + out;
     return [cx + way[0] * size, cy + way[1] * size, cz + way[2] * size];
   };
-  const radii = Array.from({ length: 13 }, (_, row) => Array.from({ length: 25 }, (_, column) => {
-    const [around, polar] = [(column / 24) * TURN, lerp(start, PI, row / 12)];
-    const [a, b, c] = [sin(around) * sin(polar), cos(around) * sin(polar), cos(polar)];
-    return figure.toward([cx, cy, cz], [a, crown[1] * b + face[1] * c, crown[2] * b + face[2] * c], (role, point) => role === 'head' || (role === 'neck' && hypot(point.x - cx, point.y - cy, point.z - cz) < 0.075));
-  }));
+  const radii: number[][] = [];
+  for (let row = 0; row <= 12; row++) {
+    radii.push(Array.from({ length: 25 }, (_, column) => {
+      const [around, polar] = [(column / 24) * TURN, lerp(start, PI, row / 12)];
+      const [a, b, c] = [sin(around) * sin(polar), cos(around) * sin(polar), cos(polar)];
+      return figure.toward([cx, cy, cz], [a, crown[1] * b + face[1] * c, crown[2] * b + face[2] * c], (role, point) => role === 'head' || (role === 'neck' && hypot(point.x - cx, point.y - cy, point.z - cz) < 0.075));
+    }));
+    yield;
+  }
   for (let pass = 0; pass < 4; pass++) {
     const before = radii.map((row) => [...row]);
     // Aan de achterkant komt alles in één punt bij elkaar.
@@ -322,25 +335,36 @@ function umbrella(sew: Sewing, { grip }: Fit): void {
 }
 
 const FABRICS: Record<Weather, Fabric> = { sun: 'glad', rain: 'glad', mist: 'wol', storm: 'glad', night: 'wol' };
-const MAKE: Record<Weather, (sew: Sewing, fit: Fit, figure: Figure) => void> = { sun: glasses, rain: raincoat, mist: scarf, storm: umbrella, night: nightcap };
+const MAKE: Record<Weather, (sew: Sewing, fit: Fit, figure: Figure) => Steps<void> | void> = { sun: glasses, rain: raincoat, mist: scarf, storm: umbrella, night: nightcap };
 
 const figures = new Map<AnimalKind, Figure>();
-const made = new Map<string, THREE.BufferGeometry>();
+const made = new Map<string, Gradual<THREE.BufferGeometry>>();
 
 /** Een kledingstuk op maat voor dit dier. `root` is er een van die soort, om de maat van te nemen. */
-function tailor(kind: AnimalKind, weather: Weather, root: THREE.Object3D): THREE.BufferGeometry {
+function tailor(kind: AnimalKind, weather: Weather, root: THREE.Object3D): Gradual<THREE.BufferGeometry> {
   const key = `${kind} ${weather}`;
-  let shape = made.get(key);
-  if (!shape) {
-    const figure = figures.get(kind) ?? new Figure(kind, root);
-    figures.set(kind, figure);
+  const known = made.get(key);
+  if (known) return known;
+  const figure = figures.get(kind) ?? new Figure(kind, root);
+  figures.set(kind, figure);
+  const clothes = new Gradual(function* () {
     const sew = new Sewing();
-    MAKE[weather](sew, FITS[kind], figure);
-    shape = sew.build();
-    figure.pin(shape, weather === 'rain');
-    made.set(key, shape);
-  }
-  return shape;
+    const steps = MAKE[weather](sew, FITS[kind], figure);
+    if (steps) yield* steps;
+    yield;
+    const shape = sew.build();
+    yield* figure.pin(shape, weather === 'rain');
+    return shape;
+  });
+  made.set(key, clothes);
+  return clothes;
+}
+
+/** Naait alvast een stukje, terwijl het van de lijn naar dit dier vliegt. Een regenjas in één keer is een beeld lang hapering. */
+export function sewAhead({ root }: AnimalModel, kind: AnimalKind, weather: Weather, milliseconds: number): void {
+  const end = performance.now() + milliseconds;
+  const clothes = tailor(kind, weather, root);
+  while (performance.now() < end && !clothes.advance());
 }
 
 /** Trekt een dier iets aan. Het kledingstuk krijgt hetzelfde skelet als het dier, dus het doet elke beweging mee. Weghalen doet het uit. */
@@ -350,7 +374,7 @@ export function dress(model: AnimalModel, kind: AnimalKind, weather: Weather): T
   const skins: THREE.SkinnedMesh[] = [];
   root.traverse((part) => { if (part instanceof THREE.SkinnedMesh) skins.push(part); });
   const [{ skeleton, bindMatrix }] = skins as [THREE.SkinnedMesh];
-  const mesh = new THREE.SkinnedMesh(tailor(kind, weather, root), wornFabric(FABRICS[weather]));
+  const mesh = new THREE.SkinnedMesh(tailor(kind, weather, root).get(), wornFabric(FABRICS[weather]));
   mesh.name = `kleren ${weather}`;
   mesh.bind(skeleton, bindMatrix);
   mesh.castShadow = mesh.receiveShadow = true;

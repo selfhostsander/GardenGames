@@ -578,7 +578,7 @@ export function setRooms(indoors: Indoors | null): void {
   });
 }
 
-/** Zoveel lagen van het raster per beeld. Een heel huis in één keer zou het beeld bijna een seconde laten stilstaan. */
+/** Zoveel lagen van het raster per beeld achter de sluier. Een heel huis in één keer zou het beeld bijna een seconde laten stilstaan. */
 const LAYERS_AT_ONCE = 4;
 /** Een stap krijgt mee of er haast is. */
 type Steps = Generator<void, void, boolean>;
@@ -587,8 +587,11 @@ let job: { indoors: Indoors; outside: Outside; steps: Steps } | null = null;
 /** Is het licht van deze kamers nog niet klaar? */
 export const isLighting = (): boolean => current !== null && !litBy(current, outside);
 
-/** Rekent elk beeld een stukje van het licht in de kamers uit, tot het klaar is. Met `hurry` alles meteen. */
-export function lightRooms(renderer: THREE.WebGLRenderer, hurry = false): void {
+/**
+ * Rekent elk beeld een stukje van het licht in de kamers uit, tot het klaar is. Met `hurry` alles meteen. Zonder sluier gaat
+ * het per laag: vier lagen kosten de videokaart een paar keer zo veel tijd als de rest van het beeld.
+ */
+export function lightRooms(renderer: THREE.WebGLRenderer, hurry: boolean, isVeiled: boolean): void {
   if (!current || litBy(current, outside)) return;
   if (job?.indoors !== current || job.outside.name !== outside.name) {
     job?.steps.return();
@@ -596,7 +599,7 @@ export function lightRooms(renderer: THREE.WebGLRenderer, hurry = false): void {
   }
   const was = { target: renderer.getRenderTarget(), autoClear: renderer.autoClear };
   renderer.autoClear = false;
-  for (let i = 0; (hurry || i < LAYERS_AT_ONCE) && job; i++) if (job.steps.next(hurry).done) job = null;
+  for (let i = 0; (hurry || i < (isVeiled ? LAYERS_AT_ONCE : 1)) && job; i++) if (job.steps.next(hurry).done) job = null;
   renderer.autoClear = was.autoClear;
   renderer.setRenderTarget(was.target);
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { looseFeather } from './animals/looseFeather';
 import { plumageMaterial } from './animals/plumage';
+import { showOnce } from './showOnce';
 import { Smoke, type Speck } from './smoke';
 
 const DUST_COUNT = 46;
@@ -36,6 +37,22 @@ let plume: THREE.BufferGeometry | null = null;
 const DUST_COLORS = ['#cdbd9c', '#b9a883', '#ddd0b4'].map((color) => new THREE.Color(color));
 const FEATHER_COLORS = ['#c9c4b8', '#7d8898', '#5b6473', '#8f6f50'].map((color) => new THREE.Color(color));
 
+function feathers(count: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh((plume ??= looseFeather({ cell: 'plain', base: '#ffffff', length: 0.085, width: 0.034 })), plumageMaterial(), count);
+  mesh.castShadow = mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** Eén onzichtbaar veertje, zodat de shader van losse veren al klaar is voor het eerste dier verandert. */
+export function warmFeather(): THREE.InstancedMesh {
+  const mesh = feathers(1);
+  mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0));
+  mesh.setColorAt(0, FEATHER_COLORS[0]!);
+  showOnce(mesh);
+  return mesh;
+}
+
 /** Een wolk van stof en veren waarin een dier in een ander dier verandert. */
 export class Puff {
   readonly root = new THREE.Group();
@@ -49,9 +66,7 @@ export class Puff {
   /** `ground` geeft de hoogte van waar een veer op neerkomt. */
   constructor(x: number, y: number, z: number, private readonly ground: (x: number, z: number) => number) {
     this.root.position.set(x, y, z);
-    this.feathers = new THREE.InstancedMesh((plume ??= looseFeather({ cell: 'plain', base: '#ffffff', length: 0.085, width: 0.034 })), plumageMaterial(), FEATHER_COUNT);
-    this.feathers.castShadow = this.feathers.receiveShadow = true;
-
+    this.feathers = feathers(FEATHER_COUNT);
     const floor = ground(x, z);
     for (let i = 0; i < DUST_COUNT; i++) {
       const angle = between(0, Math.PI * 2);
@@ -78,7 +93,6 @@ export class Puff {
       });
       this.feathers.setColorAt(i, FEATHER_COLORS[i % FEATHER_COLORS.length]!);
     }
-    this.feathers.frustumCulled = false;
     this.root.add(this.dust.mesh, this.feathers);
     this.update(0);
   }

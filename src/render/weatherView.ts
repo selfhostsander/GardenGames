@@ -79,8 +79,8 @@ export class WeatherView {
     const { flash } = lightning;
     const rises = (at: number, isDone: boolean) => (!isDone ? 0 : isVeiled ? 1 : Math.min(1, at + dt / 0.8));
     if (look.wet > 0) ready.rain = rises(ready.rain, useRainMap(map, isVeiled));
-    this.lights.show(map, look.lamps, scene);
-    if (look.lamps > 0) ready.lamps = rises(ready.lamps, useLamps(map, () => [...lightsIn(scene), ...this.lights.glows], isVeiled));
+    const hasLights = this.lights.show(map, look.lamps, scene, isVeiled);
+    if (look.lamps > 0) ready.lamps = rises(ready.lamps, hasLights && useLamps(map, () => [...lightsIn(scene), ...this.lights.glows], isVeiled));
     const [wet, rain, lamps] = [look.wet * ready.rain, look.rain * ready.rain, look.lamps * ready.lamps];
     WEATHER.worldWet.value = wet;
     WEATHER.worldRain.value = calm ? rain * 0.4 : rain;
