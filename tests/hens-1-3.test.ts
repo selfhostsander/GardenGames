@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Vector3 } from 'three';
+import { Mesh, SkinnedMesh, Vector3 } from 'three';
 import { layout } from '../src/maps/garden';
+import { garden } from '../src/maps/garden';
+import { CAGE } from '../src/maps/layout';
+import { DOOR } from '../src/render/cages';
 import { gapTo, headingTo } from '../src/render/hens/mover';
+import { isFree } from '../src/render/hens/route';
 import type { HenGuest } from '../src/render/hens/world';
 import { wrapAngle } from '../src/sim/pigeon';
 import { HenTest } from './henWorld';
@@ -122,5 +126,110 @@ describe('Petryk', () => {
     expect(bites).toBeGreaterThan(5);
     expect(bites).toBeLessThan(90);
     expect(test.sounds.some(({ sound }) => sound === 'knuffel')).toBe(true);
+  });
+});
+
+describe('de kip van verstoppertje', () => {
+  const at = ({ hen: { walker } }: HenTest) => ({ x: walker.x, z: walker.z, yaw: walker.yaw });
+
+  it('staat doodstil zolang je kijkt', () => {
+    const test = new HenTest('hide', true).run(1);
+    const before = at(test);
+    test.run(60);
+    expect(at(test)).toEqual(before);
+  });
+
+  it('is ergens anders als je even wegkijkt, maar nooit ver en nooit ergens doorheen', () => {
+    let isWatched = false;
+    const test = new HenTest('hide', true, { sees: () => isWatched });
+    const places = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      isWatched = false;
+      test.run(5, ({ walker }) => {
+        expect(gapTo(walker, henSpot)).toBeLessThan(1);
+        expect(isFree(walker, garden, 0.2)).toBe(true);
+      });
+      isWatched = true;
+      test.run(1 / 60);
+      const caught = at(test);
+      places.add(`${caught.x.toFixed(1)} ${caught.z.toFixed(1)}`);
+      test.run(2);
+      // Vanaf het eerste beeld dat je weer kijkt.
+      expect(at(test)).toEqual(caught);
+    }
+    expect(places.size).toBeGreaterThan(6);
+  });
+
+  it('heeft haar voeten onder de doos zodra je kijkt', () => {
+    let isWatched = false;
+    const test = new HenTest('hide', true, { sees: () => isWatched });
+    until(test, () => test.hen.walker.speed > 0.6);
+    expect(test.hen.rig.now.lift).toBeGreaterThan(-0.05);
+    isWatched = true;
+    test.run(1 / 60);
+    expect(test.hen.rig.now.lift).toBeLessThan(-0.09);
+    expect(test.hen.walker.speed).toBe(0);
+  });
+
+  it('loopt gewoon naar Start en terug als je kijkt', () => {
+    const test = new HenTest('hide').run(1);
+    test.chosen = true;
+    test.run(8);
+    expect(gapTo(test.hen.walker, henSpot)).toBeLessThan(0.1);
+    test.chosen = false;
+    test.run(8);
+    expect(test.hen.where).toBe('kooi');
+  });
+
+  it('laat van schrik de doos vallen en blijft waar ze is', () => {
+    const test = new HenTest('hide', true).run(1);
+    const before = at(test);
+    test.hen.startle({ ...test.world, dt: 0 }, guest(1, 0, 0.4));
+    test.run(4);
+    expect(at(test)).toEqual(before);
+    expect(test.sounds.filter(({ sound }) => sound === 'doos-plof')).toHaveLength(1);
+  });
+});
+
+describe.each(['impostor', 'petryk', 'hide'] as const)('de spullen van %s', (id) => {
+  it('blijven binnen de tralies en passen door het deurtje', () => {
+    const cage = layout.cages[id];
+    const spot = new Vector3();
+    /** Hoe ver alles wat ze draagt opzij en naar voren steekt, vanuit het midden van haar kooi, en hoe hoog en breed het is waar het deurtje zit. */
+    const reach = ({ hen }: HenTest) => {
+      hen.rig.stand.updateWorldMatrix(true, true);
+      const most = { side: 0, front: 0, doorSide: 0, doorTop: 0 };
+      hen.rig.stand.traverseVisible((part) => {
+        // De veren en de kleren zelf rekt de videokaart uit, dus alleen de losse stukken.
+        if (!(part instanceof Mesh) || part instanceof SkinnedMesh || part.geometry.type === 'PlaneGeometry') return;
+        const { position } = part.geometry.attributes;
+        for (let i = 0; i < position!.count; i += 3) {
+          spot.fromBufferAttribute(position!, i).applyMatrix4(part.matrixWorld);
+          const [dx, dz] = [spot.x - cage.x, spot.z - cage.z];
+          const [side, front] = [Math.abs(dx * Math.cos(cage.turn) - dz * Math.sin(cage.turn)), dx * Math.sin(cage.turn) + dz * Math.cos(cage.turn)];
+          most.side = Math.max(most.side, side);
+          most.front = Math.max(most.front, Math.abs(front));
+          if (Math.abs(front - CAGE.depth / 2 + 0.01) > 0.02) continue;
+          most.doorSide = Math.max(most.doorSide, side);
+          most.doorTop = Math.max(most.doorTop, spot.y - garden.terrain(cage.x, cage.z));
+        }
+      });
+      return most;
+    };
+    const test = new HenTest(id, false, { guests: [{ ...guest(1, 0, 0), x: cage.x + 0.1, z: cage.z + 0.9 }] });
+    for (let i = 0; i < 160; i++) {
+      test.run(0.2);
+      const { side, front } = reach(test);
+      expect(side, `opzij na ${test.time.toFixed(1)} s`).toBeLessThan(CAGE.width / 2 - 0.02);
+      expect(front, `naar voren na ${test.time.toFixed(1)} s`).toBeLessThan(CAGE.depth / 2 - 0.02);
+    }
+    for (const chosen of [true, false]) {
+      test.chosen = chosen;
+      test.run(9, () => {
+        const { doorSide, doorTop } = reach(test);
+        expect(doorSide).toBeLessThan(DOOR.width / 2);
+        expect(doorTop).toBeLessThan(CAGE.tray + DOOR.height);
+      });
+    }
   });
 });
