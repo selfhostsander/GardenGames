@@ -1,5 +1,6 @@
 import { loadSettings, type QualityChoice } from '../settings';
-import { COMPUTER_SLOW, COMPUTER_STEPS, PHONE_SLOW, PHONE_STEPS, type Step } from './sharpness';
+import { COMPUTER_SLOW, COMPUTER_STEPS, MODEST_FINEST, USUAL_FINEST, PHONE_SLOW, PHONE_STEPS, SHARPEST, type Finest, type Memory, type Step } from './sharpness';
+import { browserStore, type Store } from '../storage';
 
 /** Hoe rijk het beeld is. Een telefoon krijgt `laag`, een computer met een eenvoudige videokaart `middel`, en de rest `hoog`. Zie `tierFor`. */
 export type Tier = 'laag' | 'middel' | 'hoog';
@@ -17,14 +18,16 @@ export interface Quality {
   readonly detail: number;
   /** Van mooi naar snel, voor als het beeld hapert. Zie `Sharpness`. */
   readonly steps: readonly Step[];
+  /** Zo scherp begint het beeld, op een scherm dat dat kan. */
+  readonly finest: Finest;
   /** Zoveel seconden mag een beeld hoogstens duren voordat we het haperen noemen. */
   readonly slowFrame: number;
 }
 
 const TIERS: Record<Tier, Quality> = {
-  laag: { tier: 'laag', texture: 512, shadow: 1536, shadowTaps: 5, post: false, detail: 0.35, steps: PHONE_STEPS, slowFrame: PHONE_SLOW },
-  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 10, post: true, detail: 0.65, steps: COMPUTER_STEPS.slice(1), slowFrame: COMPUTER_SLOW },
-  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 16, post: true, detail: 1, steps: COMPUTER_STEPS, slowFrame: COMPUTER_SLOW },
+  laag: { tier: 'laag', texture: 512, shadow: 1536, shadowTaps: 5, post: false, detail: 0.35, steps: PHONE_STEPS, finest: USUAL_FINEST, slowFrame: PHONE_SLOW },
+  middel: { tier: 'middel', texture: 1024, shadow: 2048, shadowTaps: 10, post: true, detail: 0.65, steps: COMPUTER_STEPS, finest: MODEST_FINEST, slowFrame: COMPUTER_SLOW },
+  hoog: { tier: 'hoog', texture: 1024, shadow: 4096, shadowTaps: 16, post: true, detail: 1, steps: COMPUTER_STEPS, finest: USUAL_FINEST, slowFrame: COMPUTER_SLOW },
 };
 
 interface Card {
@@ -59,6 +62,14 @@ const MODEST = [
   /Adreno\D*(X\d|6[89]0)/i,
 ];
 
+/** Een videokaart die een scherm van 4K vol kan tekenen. Bij de rest zou elk bezoek met haperen beginnen. */
+const STRONG = [
+  /Apple M\d+ (Pro|Max|Ultra)/i,
+  /GeForce RTX \d0[6-9]0/i,
+  /Radeon( Pro)? RX (6[6-9]|7[6-9]|90)\d0/i,
+];
+export const isStrong = (name: string): boolean => STRONG.some((cards) => cards.test(name));
+
 /** Wat past bij de videokaart met deze naam. Een kaart die we niet kennen, krijgt het rijkste beeld. */
 export function tierFor(name: string): Tier {
   if (MODEST.some((cards) => cards.test(name))) return 'middel';
@@ -92,4 +103,23 @@ let chosen: Quality | null = null;
  * Staat vast zolang de pagina open is, want de tuinen worden er één keer voor gebouwd. Wat in het adres staat, gaat voor
  * de instelling: uitproberen kan met `?beeld=laag`, `middel` of `hoog`.
  */
-export const quality = (): Quality => (chosen ??= TIERS[choose()]);
+export function quality(): Quality {
+  if (chosen) return chosen;
+  const best = TIERS[choose()];
+  return (chosen = best.tier === 'hoog' && typeof document !== 'undefined' && isStrong(videoCard().name) ? { ...best, finest: SHARPEST } : best);
+}
+
+const STEP_KEY = 'garden-games-tempo';
+/** Waar de ladder op dit apparaat goed ging. Per stand, want elke stand is even zwaar als hij mooi is. */
+export function stepMemory(store: Store = browserStore('localStorage')): Memory {
+  const { tier } = quality();
+  return {
+    read() {
+      const saved = store.read(STEP_KEY);
+      if (typeof saved !== 'object' || saved === null) return null;
+      const { tier: savedTier, step, saves } = saved as Record<string, unknown>;
+      return savedTier === tier && Number.isInteger(step) && (step as number) >= 0 ? { step: step as number, saves: saves === true } : null;
+    },
+    write: (known) => store.write(STEP_KEY, { tier, ...known }),
+  };
+}

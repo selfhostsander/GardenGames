@@ -37,7 +37,8 @@ export class Post {
    */
   share = 1;
   private hasAir = true;
-  private hasLens = true;
+  private hasBlur = true;
+  private hasGlow = true;
 
   /** Wat de stappen over de camera moeten weten. */
   private readonly view = {
@@ -151,7 +152,7 @@ export class Post {
       vec3 room = sqrt( clamp( min( low, 1.0 - high ) / max( high, vec3( 0.001 ) ), 0.0, 1.0 ) );
       float w = - 0.13 * min( room.r, min( room.g, room.b ) );
       vec3 color = max( ( here + ( a + b + c + d ) * w ) / ( 1.0 + 4.0 * w ), vec3( 0.0 ) );
-      #ifdef LENS
+      #ifdef BLUR
         vec4 blurred = texture2D( soft, at );
         color = mix( color, blurred.rgb, smoothstep( 0.0, 0.6, blurred.a ) );
       #endif
@@ -169,7 +170,7 @@ export class Post {
         float toSun = 1.0 + 0.49 - 1.4 * dot( ray, sunInView );
         color += sunColor * around.b * 0.00036 / ( toSun * sqrt( toSun ) );
       #endif
-      #ifdef LENS
+      #ifdef GLOW
         color += texture2D( glow, at ).rgb * 0.1;
       #endif
       vec2 off = at - 0.5;
@@ -180,7 +181,7 @@ export class Post {
     }`, {
     ...this.view, source: { value: this.target.texture }, glow: { value: null }, air: { value: this.air[0].texture }, soft: { value: this.soft.texture },
     texel: { value: new THREE.Vector2() }, sunInView: this.look.uniforms.sunInView!, sunColor: WORLD.sunColor, exposure: { value: EXPOSURE }, seed: { value: 0 },
-  }, { AIR: '', LENS: '' });
+  }, { AIR: '', BLUR: '', GLOW: '' });
 
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly sun: THREE.DirectionalLight) {
     this.quad.frustumCulled = false;
@@ -202,14 +203,15 @@ export class Post {
   }
 
   /** Zet dure onderdelen aan of uit. */
-  use({ shafts = true, occlusion = true, samples = 4, lens = true }: Step): void {
+  use({ shafts = false, occlusion = false, samples = 4, blur = false, glow = false }: Step): void {
     const { look, develop, target } = this;
-    if (this.hasAir === (shafts || occlusion) && this.hasLens === lens && 'SHAFTS' in look.defines === shafts && 'OCCLUSION' in look.defines === occlusion && samples === target.samples) return;
+    if (this.hasAir === (shafts || occlusion) && this.hasBlur === blur && this.hasGlow === glow && 'SHAFTS' in look.defines === shafts && 'OCCLUSION' in look.defines === occlusion && samples === target.samples) return;
     this.hasAir = shafts || occlusion;
-    this.hasLens = lens;
-    target.resolveDepthBuffer = this.hasAir || lens;
+    this.hasBlur = blur;
+    this.hasGlow = glow;
+    target.resolveDepthBuffer = this.hasAir || blur;
     look.defines = { SLICES, STEPS, ...(this.metres && { NEARBY: '' }), ...(occlusion && { OCCLUSION: '' }), ...(shafts && { SHAFTS }) };
-    develop.defines = { ...(this.hasAir && { AIR: '' }), ...(lens && { LENS: '' }) };
+    develop.defines = { ...(this.hasAir && { AIR: '' }), ...(blur && { BLUR: '' }), ...(glow && { GLOW: '' }) };
     look.needsUpdate = develop.needsUpdate = true;
     if (samples === target.samples) return;
     target.samples = samples;
@@ -252,9 +254,10 @@ export class Post {
     const tall = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     view.lens.value.set(tall * camera.aspect, tall);
     view.range.value.set(camera.near, camera.far);
-    if (this.metres && (this.hasLens || 'OCCLUSION' in this.look.defines)) this.draw(this.measure, this.metres);
+    if (this.metres && (this.hasBlur || 'OCCLUSION' in this.look.defines)) this.draw(this.measure, this.metres);
     if (this.hasAir) this.fillAir(camera);
-    if (this.hasLens) this.throughLens();
+    if (this.hasBlur) this.blurAway();
+    if (this.hasGlow) this.spreadGlow();
     develop.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
     develop.uniforms.seed!.value = (develop.uniforms.seed!.value + 5.588238) % 64;
     this.draw(develop, null);
@@ -276,12 +279,15 @@ export class Post {
     });
   }
 
-  /** Onscherpte van dichtbij en ver weg, en de gloed om felle dingen. */
-  private throughLens(): void {
-    const { blur, soft, down, up, glow, target, size } = this;
-    blur.uniforms.texel!.value.set(1 / size.x, 1 / size.y);
-    this.draw(blur, soft);
+  /** Een onscherpe kopie, voor wat ver weg of vlak voor de camera is. */
+  private blurAway(): void {
+    this.blur.uniforms.texel!.value.set(1 / this.size.x, 1 / this.size.y);
+    this.draw(this.blur, this.soft);
+  }
 
+  /** De gloed om felle dingen: steeds kleiner en waziger, en dan weer bij elkaar opgeteld. */
+  private spreadGlow(): void {
+    const { down, up, glow, target } = this;
     let source: THREE.WebGLRenderTarget = target;
     glow.forEach((level, i) => {
       down.uniforms.source!.value = source.texture;

@@ -42,7 +42,7 @@ import { PetrykChild, type ChildNews } from './petrykChild';
 import { PodiumView } from './podium';
 import { Post } from './post';
 import { Puff, warmFeather } from './puff';
-import { quality, videoCard } from './quality';
+import { quality, stepMemory, videoCard } from './quality';
 import { buildRace } from './race';
 import { RaceStage } from './raceStage';
 import { fadeRooms, isLighting, lightRooms, relightRooms, setOutside, setRooms, shinePanes } from './rooms';
@@ -65,12 +65,6 @@ const RUN_VIEW = 5;
 const MIN_WIDE_VIEW = 46;
 /** Onder deze verhouding van breedte en hoogte is een scherm smal. */
 const NARROW = 0.7;
-/**
- * Met zoveel beeldpunten begint een groot of heel fijn scherm, en het rekt dat een beetje op. Is dat minder dan één
- * beeldpunt per pixel van de pagina, dan mag het tot de tweede grens, want daaronder wordt het echt vaag.
- */
-const [MANY_PIXELS, MOST_PIXELS] = [3_000_000, 4_000_000];
-
 /** Zo lang duurt het voor het stof dicht genoeg is om het nieuwe dier neer te zetten. */
 const SWAP_TIME = 0.16;
 const GROW_TIME = 0.28;
@@ -215,7 +209,7 @@ export class SceneView {
   private view = FIELD_OF_VIEW;
   private width = 0;
   private height = 0;
-  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame, quality().post);
+  private readonly sharpness = new Sharpness(window.devicePixelRatio, quality().steps, quality().slowFrame, quality().post, quality().finest, stepMemory());
   /** Telt beelden, want niet alles hoeft elk beeld opnieuw. */
   private frames = 0;
   /** Wanneer het vorige beeld begon, in milliseconden. */
@@ -284,6 +278,7 @@ export class SceneView {
     });
     this.unveil(false);
     this.sharpness.rest();
+    this.post?.use(this.sharpness.step);
     this.resize();
   }
 
@@ -367,7 +362,8 @@ export class SceneView {
     this.reflections.cover(map);
     this.motes.cover(map);
     this.unveil(false);
-    this.sharpness.rest();
+    this.sharpness.enter();
+    this.post?.use(this.sharpness.step);
     this.clearAnimals();
   }
 
@@ -505,10 +501,9 @@ export class SceneView {
    */
   private resize(): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    const page = Math.max(1, width * height);
+    this.sharpness.page = Math.max(1, width * height);
     this.sharpness.deviceRatio = window.devicePixelRatio;
-    this.sharpness.most = Math.max(Math.sqrt(MANY_PIXELS / page), Math.min(1, Math.sqrt(MOST_PIXELS / page)));
-    const finest = Math.min(this.sharpness.deviceRatio, this.sharpness.most);
+    const { finest } = this.sharpness;
     if (this.post) this.post.share = this.reflections.share = this.sharpness.ratio / finest;
     const ratio = this.post ? finest : this.sharpness.ratio;
     if (width === this.width && height === this.height && ratio === this.renderer.getPixelRatio()) return;

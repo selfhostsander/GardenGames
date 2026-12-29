@@ -269,19 +269,26 @@ describe('besturing', () => {
 });
 
 describe('scherpte op een telefoon', () => {
-  const play = (sharpness: Sharpness, dt: number, frames = 600) => {
-    for (let i = 0; i < frames; i++) sharpness.frame(dt);
+  const make = (deviceRatio: number) => Object.assign(new Sharpness(deviceRatio), { page: 390 * 844 });
+  const play = (sharpness: Sharpness, dt: (ratio: number) => number, frames = 600) => {
+    for (let i = 0; i < frames; i++) sharpness.frame(dt(sharpness.ratio));
     return sharpness.ratio;
   };
+  /** Een trage telefoon: minder beeldpunten scheelt tijd, maar nooit alles. */
+  const slow = (ratio: number) => 0.02 + 0.01 * ratio ** 2;
 
   it('blijft scherp zolang het vloeiend gaat, ook in de spaarstand', () => {
-    expect(play(new Sharpness(3), 1 / 60)).toBe(2);
-    expect(play(new Sharpness(3), 1 / 30)).toBe(2);
+    expect(play(make(3), () => 1 / 60)).toBe(2);
+    expect(play(make(3), () => 1 / 30)).toBe(2);
   });
 
   it('tekent grover als het hapert, tot een ondergrens', () => {
-    expect(play(new Sharpness(3), 0.06, 90)).toBe(1.5);
-    expect(play(new Sharpness(3), 0.06)).toBe(1.15);
-    expect(play(new Sharpness(1), 0.06)).toBe(1);
+    expect(play(make(3), slow, 90)).toBeLessThan(2);
+    expect(play(make(3), slow)).toBeCloseTo(1.15);
+    expect(play(make(1), slow)).toBe(1);
+  });
+
+  it('blijft scherp als grover tekenen niets helpt', () => {
+    expect(play(make(3), () => 0.06)).toBe(2);
   });
 });

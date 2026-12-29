@@ -582,7 +582,7 @@ const query = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const view = new SceneView(canvas, garden);
 // Met `&vol` in het adres telt elk beeldpunt van het scherm mee. Anders tekent een groot scherm vanzelf grover en lijkt alles snel.
-if (query.has('vol')) Object.defineProperty(view['sharpness'], 'most', { get: () => Infinity, set: () => {} });
+if (query.has('vol')) Object.defineProperty(view['sharpness'], 'finest', { get: () => window.devicePixelRatio });
 if (query.has('vol')) view['sharpness'].frame = () => false;
 const camera = view['camera'] as THREE.PerspectiveCamera;
 const scene = view['scene'] as THREE.Scene;

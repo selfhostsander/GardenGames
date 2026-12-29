@@ -57,6 +57,15 @@ describe('hoe rijk het beeld is', () => {
     for (const [tier, names] of Object.entries(cards)) for (const name of names) expect([name, tierFor(name)]).toEqual([name, tier]);
   });
 
+  it('begint alleen op een snelle videokaart met elk beeldpunt van een groot scherm', async () => {
+    const { isStrong } = await visit({});
+    for (const name of ['ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Max, Unspecified Version)', 'Apple M4 Pro', 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 (0x00002504) Direct3D11 vs_5_0 ps_5_0, D3D11)', 'AMD Radeon RX 7900 XTX (radeonsi, navi31, LLVM 17.0.6)']) expect([name, isStrong(name)]).toEqual([name, true]);
+    for (const name of ['', 'Apple GPU', 'ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)', 'NVIDIA GeForce GTX 1050 Ti', 'NVIDIA GeForce RTX 3050 Laptop GPU', 'Een kaart van volgend jaar']) expect([name, isStrong(name)]).toEqual([name, false]);
+    const most = async (device: Parameters<typeof visit>[0]) => (await visit(device)).quality().finest.pixels[0];
+    expect(await most({})).toBeGreaterThan(8_000_000);
+    for (const device of [{ card: 'Een kaart van volgend jaar' }, { card: 'Intel(R) UHD Graphics 620' }, { touch: true }, { touch: true, saved: { quality: 'hoog' }, card: 'Apple GPU' }, { saved: { quality: 'middel' } }]) expect(await most(device)).toBe(3_000_000);
+  });
+
   it('volgt je eigen keuze, ook als het spel iets anders zou kiezen', async () => {
     expect((await visit({ saved: { quality: 'laag' } })).quality().tier).toBe('laag');
     expect((await visit({ touch: true, saved: { quality: 'hoog' } })).quality().tier).toBe('hoog');
