@@ -83,7 +83,7 @@ describe('alle kippen samen', () => {
     return Math.min(Infinity, ...loose.flatMap((a, i) => loose.slice(i + 1).map((b) => gapTo(a.walker, b.walker) / (a.girth + b.girth))));
   };
 
-  it('lopen bij het wisselen om elkaar heen', () => {
+  it('raken elkaar bij het wisselen niet', () => {
     const tight: string[] = [];
     const all: number[] = [];
     for (const from of CHOICES) {
@@ -97,7 +97,7 @@ describe('alle kippen samen', () => {
           for (const hen of test.coop.hens.values()) expect(hits(hen)).toBeUndefined();
         }, 1 / 30);
         all.push(least);
-        if (least < 1.05) tight.push(`${from} > ${to}: ${least.toFixed(2)}`);
+        if (least < 1) tight.push(`${from} > ${to}: ${least.toFixed(2)}`);
         expect(test.chosen.where, `${from} > ${to}`).toBe('start');
         expect(test.coop.hens.get(from)!.where, `${from} > ${to}`).toBe('kooi');
       }

@@ -7,7 +7,7 @@ import { FreeForAllRound } from '../src/sim/freeForAll';
 import { HideRound } from '../src/sim/hide';
 import { ImpostorRound } from '../src/sim/impostor';
 import { LightRound } from '../src/sim/light';
-import { CHOICES, type GameMode, type RoundGame } from '../src/sim/modes';
+import type { GameMode, RoundGame } from '../src/sim/modes';
 import { ParkourRound } from '../src/sim/parkour';
 import { PetrykRound } from '../src/sim/petryk';
 import { STEP } from '../src/sim/pigeon';
@@ -97,19 +97,17 @@ describe.each(modes)('het begin van %s', (mode) => {
   });
 });
 
-it('kan iedere kip vooruit rennen, ook die van een ander spel of Toernooi', () => {
-  for (const choice of CHOICES) {
-    for (const mode of ['impostor', 'parkour'] as const) {
-      const test = new RoundTest(mode, choice);
-      let seen = 0;
-      test.run(16, () => {
-        if (!test.isSeen) return;
-        seen++;
-        expect(test.hit, `${choice} bij ${mode}`).toBeUndefined();
-      });
-      expect(seen / 60, `${choice} bij ${mode}`).toBeGreaterThan(3);
-      expect(test.isSeen).toBe(false);
-    }
+it('laat bij Toernooi de kip van Toernooi vooruit rennen, wat het eerste spel ook is', () => {
+  for (const mode of modes) {
+    const test = new RoundTest(mode, 'tournament');
+    let seen = 0;
+    test.run(16, () => {
+      if (!test.isSeen) return;
+      seen++;
+      expect(test.hit, mode).toBeUndefined();
+    });
+    expect(seen / 60, mode).toBeGreaterThan(3);
+    expect(test.isSeen, mode).toBe(false);
   }
 });
 
