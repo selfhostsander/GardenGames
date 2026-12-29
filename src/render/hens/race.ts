@@ -4,7 +4,7 @@ import { wrapAngle } from '../../sim/pigeon';
 import { clamp } from '../animals/flesh';
 import { GameHen } from './hen';
 import { gapTo, headingTo, type Spot } from './mover';
-import { CAR, Drive, Planner, Ride, along, type Block, type Track } from './raceDrive';
+import { CAR, Drive, Planner, Ride, along, atOnce, behind, hasCage, type Block, type Search, type Stance, type Track } from './raceDrive';
 import { Kart, Plank, helmet } from './raceGear';
 import { MIDDLE } from './rig';
 import { Flakes } from './tournamentGear';
@@ -21,6 +21,11 @@ const GRIP = { open: 0.72, flap: -0.26, reach: 1.75 } as const;
 
 /** Wat ze bij Start aan het doen is. */
 type Trick = 'rust' | 'rondje' | 'acht' | 'slip' | 'heen-en-weer' | 'vlucht' | 'naar-plek';
+/** Zoveel plekken rekent ze per beeld na als ze een weg zoekt. Eén zoektocht duurt dan een paar beelden, en geen beeld hapert. */
+const CHECKS = 60;
+/** Na zoveel mislukte zoektochten is ze echt klem, en zo lang staat ze dan nog te kijken als er iemand toekijkt. */
+const TRIES = 4;
+const PATIENCE = 8;
 const ORDER: readonly Trick[] = ['rondje', 'heen-en-weer', 'acht', 'slip'];
 
 /**
@@ -70,29 +75,81 @@ export class RaceHen extends GameHen {
   private take(track: Track | null, goal: typeof this.goal): void {
     this.drive.take(track);
     this.goal = track ? goal : null;
+    this.search = null;
   }
 
-  /** Ze staat nog te rollen de verkeerde kant op: eerst stilstaan, dan pas een spoor uitzetten. */
-  private get rollsBack(): boolean {
-    return this.drive.speed < -0.05;
+  /** De zoektocht naar een weg die nu loopt. */
+  private search: Search | null = null;
+  /** Zoveel keer achter elkaar vond ze niets, zoveel seconden wacht ze tot de volgende keer, en zo lang zit ze al klem. */
+  private lost = 0;
+  private sulks = 0;
+  private trapped = 0;
+
+  /**
+   * Zoekt elk beeld een stukje verder. Geeft de rit zodra die er is, `null` als er geen is en `undefined` zolang ze nog zoekt. Ze
+   * begint pas als ze stilstaat, want anders klopt het begin van de rit niet meer als hij klaar is.
+   */
+  private seek(w: HenWorld, make: () => Search): Track | null | undefined {
+    this.wish = 0;
+    if (Math.abs(this.drive.speed) > 0.01) return undefined;
+    this.sulks -= w.dt;
+    if (!this.search) {
+      if (this.sulks > 0) return undefined;
+      this.search = make();
+    }
+    for (let i = w.simple ? CHECKS / 2 : CHECKS; i > 0; i--) {
+      const { done, value } = this.search.next();
+      if (!done) continue;
+      this.search = null;
+      this.lost = value ? 0 : this.lost + 1;
+      if (!value) this.sulks = 0.8;
+      else this.trapped = 0;
+      return value;
+    }
+    return undefined;
+  }
+
+  /** Eerst een weg om iedereen heen. Is die er niet snel, dan een weg waar ze op iemand moet wachten: meestal is die al door als zij er is. */
+  private *around(w: HenWorld, goal: 'start' | 'kooi'): Search {
+    const blocks = this.blocks(w);
+    return (blocks.length > 0 ? yield* this.way(w, goal, blocks, false) : null) ?? (yield* this.way(w, goal, [], true));
+  }
+
+  private way(w: HenWorld, goal: 'start' | 'kooi', blocks: readonly Block[], isKeen: boolean): Search {
+    const { drive, planner } = this;
+    const how = { came: drive.came, isKeen };
+    return goal === 'kooi' ? planner.back(drive, w.map, blocks, how) : planner.to(drive, planner.start, w.map, blocks, how);
+  }
+
+  /** Echt klem, en dat hoort nooit te gebeuren. Kijkt er niemand, of duurt het te lang, dan staat ze op haar plek alsof ze er gewoon naartoe reed. */
+  private isRescued(w: HenWorld, to: Stance): boolean {
+    if (this.lost === 0) return false;
+    this.trapped += w.dt;
+    const seen = [this.drive, to].some(({ x, z }) => w.sees(x, 0.3, z));
+    if (this.lost < TRIES || (seen && this.trapped < PATIENCE)) return false;
+    this.park(w, to);
+    [this.lost, this.trapped, this.sulks] = [0, 0, 0];
+    this.take(null, null);
+    return true;
   }
 
   protected override travel(w: HenWorld, path: Spot[], pace: number): boolean {
     const { drive, planner, where } = this;
     const goal = where === 'heen' ? 'start' : where === 'terug' ? 'kooi' : 'weg';
-    this.wish = pace;
     if (this.goal !== goal) {
-      if (this.rollsBack && goal !== 'kooi') {
-        this.wish = 0;
-        return false;
+      const track = this.seek(w, () => (goal === 'weg' ? planner.past(drive, path, w.map) : this.around(w, goal)));
+      if (!track) {
+        // Kan ze niet verder als het spel begint, dan blijft ze gewoon staan.
+        if (goal === 'weg') return track === null && (path.length = 0) === 0;
+        return this.isRescued(w, goal === 'start' ? planner.start : planner.home);
       }
-      const blocks = this.blocks(w);
-      const plan = (around: Block[]) => (goal === 'start' ? planner.to(drive, planner.start, w.map, around) : goal === 'kooi' ? planner.back(drive, w.map, around) : planner.past(drive, path, w.map));
-      this.take(plan(blocks) ?? plan([]), goal);
-      if (!this.goal) return false;
+      this.take(track, goal);
     }
+    this.wish = pace;
     if (drive.left > 0.02 || Math.abs(drive.speed) > 0.06) return false;
     this.take(null, null);
+    // Net naast haar plek in de kooi: dan steekt ze nog een keer.
+    if (goal === 'kooi' && !planner.isHome(drive)) return false;
     if (goal === 'weg') path.length = 0;
     this.rest = 2.5 + this.random() * 2;
     this.trick = 'rust';
@@ -101,13 +158,25 @@ export class RaceHen extends GameHen {
 
   protected override become(where: typeof this.where): void {
     super.become(where);
-    this.goal = null;
+    // Haar oude spoor houdt ze tot ze stilstaat: zo remt ze op de weg die vrij was.
+    Object.assign(this, { goal: null, search: null, flees: null, lost: 0, sulks: 0, trapped: 0 });
   }
 
   // --- Bij Start ---
 
   protected override atStart(w: HenWorld): void {
     const { drive, planner } = this;
+    if (this.flees) {
+      // Eerst op de rem, en dan vol gas de andere kant op dan waar de pik vandaan kwam.
+      this.wish = 0;
+      if (Math.abs(drive.speed) > 0.01) return;
+      const ahead = Math.cos(wrapAngle(headingTo(drive, this.flees) - drive.yaw)) > 0;
+      this.flees = null;
+      this.trick = 'vlucht';
+      this.rest = 0.6;
+      this.take(atOnce(planner.nudge(drive, ahead ? -0.6 : 0.7, w.map)) ?? atOnce(planner.nudge(drive, ahead ? 0.7 : -0.6, w.map)), 'spelen');
+      return;
+    }
     if (this.goal === 'spelen') {
       this.wish = this.trick === 'slip' ? 1.95 : this.trick === 'vlucht' ? 1.7 : this.trick === 'heen-en-weer' ? 0.9 : w.calm ? 0.8 : 1.4;
       this.lookAhead();
@@ -120,10 +189,11 @@ export class RaceHen extends GameHen {
     // Na een schrik eerst weer terug naar haar plek.
     if (gapTo(drive, planner.start) > 0.12) {
       this.rest -= w.dt;
-      if (this.rest > 0 || this.rollsBack) return;
+      if (this.rest > 0) return;
+      const track = this.seek(w, () => this.around(w, 'start'));
+      if (!track) return void this.isRescued(w, planner.start);
       this.trick = 'naar-plek';
-      this.take(planner.to(drive, planner.start, w.map, this.blocks(w)), 'spelen');
-      if (!this.goal) this.rest = 0.6;
+      this.take(track, 'spelen');
       return;
     }
     // Bij het aftellen zit ze diep over haar stuur, klaar om weg te schieten.
@@ -146,14 +216,17 @@ export class RaceHen extends GameHen {
     const { drive, planner } = this;
     const { start } = planner;
     const next = ORDER[this.tricks % (w.calm ? 2 : ORDER.length)]!;
-    this.tricks++;
     // Naast haar plek ligt een baan van twee cirkels, naar rechts toe. Iets ruimer dan haar krapste bocht.
     const side = (lanes: number, turned: boolean) => {
       const far = lanes * 2 * 0.875;
       return { x: start.x + Math.cos(start.yaw) * far, z: start.z - Math.sin(start.yaw) * far, yaw: wrapAngle(start.yaw + (turned ? Math.PI : 0)) };
     };
     const laps = { rondje: [side(1, true), start], slip: [side(1, true), start], acht: [side(1, true), side(2, false), side(1, true), start] } as const;
-    const track = next === 'heen-en-weer' ? planner.nudge(drive, -0.45, w.map) : planner.through(drive, laps[next as keyof typeof laps] ?? laps.rondje, w.map, this.blocks(w));
+    const blocks = this.blocks(w);
+    const track = this.seek(w, () => (next === 'heen-en-weer' ? planner.nudge(drive, -0.45, w.map) : planner.through(drive, laps[next as keyof typeof laps] ?? laps.rondje, w.map, blocks)));
+    if (track === undefined) return;
+    this.tricks++;
+    this.lost = 0;
     if (!track) {
       this.rest = 1.5;
       return;
@@ -255,14 +328,9 @@ export class RaceHen extends GameHen {
     this.ride.heave.speed += 0.4;
     this.honk(w, 1);
     if (this.where !== 'start') return;
-    const { drive, planner } = this;
-    // Vol gas de andere kant op dan waar de pik vandaan kwam.
-    const ahead = Math.cos(wrapAngle(headingTo(drive, from) - drive.yaw)) > 0;
-    const track = planner.nudge(drive, ahead ? -0.6 : 0.7, w.map) ?? planner.nudge(drive, ahead ? 0.7 : -0.6, w.map);
-    this.trick = 'vlucht';
-    this.rest = 0.6;
-    this.take(track, 'spelen');
+    [this.flees, this.goal, this.search] = [{ x: from.x, z: from.z }, null, null];
   }
+  private flees: Spot | null = null;
 
   protected override scared(_w: HenWorld, left: number): void {
     const { pose } = this.rig;
@@ -273,17 +341,27 @@ export class RaceHen extends GameHen {
   // --- Elk beeld ---
 
   override settle(w: HenWorld, chosen: boolean): void {
-    this.drive.put(chosen ? this.planner.start : this.planner.home);
-    Object.assign(this, { goal: null, trick: 'rust', rest: 2 + this.random() * 2, stuck: 0, revs: 0, wish: 0, honks: 0 });
+    Object.assign(this, { goal: null, trick: 'rust', rest: 2 + this.random() * 2, stuck: 0, search: null, flees: null, lost: 0, sulks: 0, trapped: 0, revs: 0, wish: 0, honks: 0 });
     this.plank.update(chosen ? 1 : 0, w.map.terrain(this.cage.x, this.cage.z));
+    this.park(w, chosen ? this.planner.start : this.planner.home);
+    super.settle(w, chosen);
+  }
+
+  protected override putAt(w: HenWorld, at: Spot & { yaw: number }): void {
+    this.park(w, behind(at));
+  }
+
+  /** Zet de auto stil neer, met zijn achteras op deze plek en alle wielen op de grond. */
+  private park(w: HenWorld, axle: Stance): void {
+    this.drive.put(axle);
     this.ride.settle(this.ground(w, 0));
     this.ride.front = this.ground(w, 0.36);
-    super.settle(w, chosen);
   }
 
   /** Hoogte van wat er onder de auto ligt, zo ver voor de achteras. */
   private ground(w: HenWorld, far: number): number {
     const at = along(this.drive, 0, far);
+    if (!hasCage(w.map)) return w.floor(at.x, at.z);
     const { right, front } = this.planner.seen(at);
     if (Math.abs(right) < CAGE.width / 2 && Math.abs(front) < CAGE.depth / 2) return w.map.terrain(this.cage.x, this.cage.z) + CAGE.tray;
     const plank = Math.abs(right - LANE) < 0.2 ? this.plank.top(front) : null;
@@ -297,12 +375,13 @@ export class RaceHen extends GameHen {
     this.plank.update(this.door.open, w.map.terrain(this.cage.x, this.cage.z));
     const blocks = inside ? [] : this.blocks(w);
     const room = drive.room(blocks);
-    if (this.goal) {
+    if (drive.track) {
       drive.step(dt, this.wish, room);
       // Er staat iemand in de weg: toeteren, en na een tijdje een andere weg zoeken.
-      this.stuck = room < 0.12 && this.wish > 0 ? this.stuck + dt : Math.max(0, this.stuck - dt * 3);
+      this.stuck = room < 0.12 && this.goal && this.wish > 0 ? this.stuck + dt : Math.max(0, this.stuck - dt * 3);
       if (this.stuck > 0.35 && this.once('weg-daar', 2.4)) this.honk(w, 2);
-      if (this.stuck > 2 && Math.abs(drive.speed) < 0.02 && this.once('omweg', 1)) this.detour(w, blocks);
+      if (this.stuck > 2 && Math.abs(drive.speed) < 0.02) this.detour(w, blocks);
+      else if (this.stuck === 0) this.bypass = null;
     } else {
       drive.aim = this.aim;
       drive.coast(dt);
@@ -332,12 +411,29 @@ export class RaceHen extends GameHen {
     if (drive.speed < -0.12 && this.once('piept', 0.8)) this.say(w, 'achteruit', 0.6);
   }
 
-  /** Zoekt een weg om wie er stilstaat heen. */
+  /** Zoekt een weg om wie er stilstaat heen, terwijl ze blijft staan. Lukt het niet, dan probeert ze het over een tijdje weer. */
   private detour(w: HenWorld, blocks: readonly Block[]): void {
-    const { drive, planner } = this;
     const { goal } = this;
-    const track = goal === 'kooi' ? planner.back(drive, w.map, blocks) : goal === 'weg' ? null : planner.to(drive, planner.start, w.map, blocks);
-    if (track) this.take(track, goal);
+    if (goal === 'weg' || !goal) return;
+    if (!this.bypass) {
+      if (!this.once('omweg', 1.5)) return;
+      this.bypass = this.way(w, goal === 'kooi' ? 'kooi' : 'start', blocks, true);
+    }
+    for (let i = w.simple ? CHECKS / 2 : CHECKS; i > 0; i--) {
+      const { done, value } = this.bypass.next();
+      if (!done) continue;
+      this.bypass = null;
+      if (value) this.take(value, goal);
+      return;
+    }
+  }
+  private bypass: Search | null = null;
+
+  /** Wacht tot de schuurdeur opengaat of het spel begint: gas geven, en omkijken waar de rest blijft. */
+  protected override atDoor(w: HenWorld): void {
+    this.wish = 0;
+    this.idle(w);
+    if (!w.calm && this.once('kom', 1.6)) this.revs = 1;
   }
 
   protected override always(w: HenWorld): void {

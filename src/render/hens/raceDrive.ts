@@ -3,7 +3,7 @@ import type { GameMap } from '../../maps/types';
 import { GRAVITY, resolveCollisions, wrapAngle } from '../../sim/pigeon';
 import { clamp } from '../animals/flesh';
 import { DISH } from './hen';
-import type { Spot } from './mover';
+import { gapTo, type Spot } from './mover';
 
 /**
  * Hoe het autootje van de racekip rijdt. Een auto draait om zijn achterwielen: hij kan nooit opzij of op de plek draaien, dus
@@ -30,6 +30,8 @@ const BEND = TIGHTEST * 1.07;
 export interface Stance extends Spot { yaw: number }
 /** Een recht stuk of een bocht: 1 is naar links, -1 naar rechts. */
 interface Leg { turn: -1 | 0 | 1; far: number; back?: boolean }
+/** Een rit van niets. */
+const STILL: Leg = { turn: 0, far: 0 };
 interface Mark extends Stance { bend: number; back: boolean }
 
 /** Verder langs een cirkel (of recht vooruit). Achteruit is `far` onder nul. */
@@ -69,45 +71,73 @@ function ways(from: Stance, to: Stance, back: boolean): Leg[][] {
 }
 
 const lengthOf = (legs: readonly Leg[]) => legs.reduce((sum, { far, back }) => sum + far * (back ? 1.9 : 1), 0);
+/** Wat een rit kost: achteruit is langzamer, en schakelen kost tijd. */
+const priceOf = (legs: readonly Leg[]) => lengthOf(legs) + legs.filter(({ back }, i) => i > 0 && back !== legs[i - 1]!.back).length * 0.7;
+/** De kortste van deze ritten, zonder te kijken of er iets in de weg staat. */
+const nearest = (options: readonly Leg[][]) => options.reduce((least, legs) => Math.min(least, lengthOf(legs)), Infinity);
+/** Stapjes met dezelfde bocht achter elkaar worden één stuk. */
+const joined = (legs: readonly Leg[]) => legs.reduce<Leg[]>((all, leg) => {
+  const last = all.at(-1);
+  if (last && last.turn === leg.turn && (last.back ?? false) === (leg.back ?? false)) all[all.length - 1] = { ...last, far: last.far + leg.far };
+  else all.push(leg);
+  return all;
+}, []);
+/** Dezelfde weg terug, zo ver: van achteren naar voren, en vooruit wordt achteruit. */
+function undone(came: readonly Leg[], far: number): Leg[] {
+  const legs: Leg[] = [];
+  for (let i = came.length - 1; i >= 0 && far > 1e-6; i--) {
+    const leg = came[i]!;
+    legs.push({ turn: leg.turn, far: Math.min(leg.far, far), back: !leg.back });
+    far -= leg.far;
+  }
+  return legs;
+}
 const endOf = (from: Stance, legs: readonly Leg[]) => legs.reduce((at, { turn, far, back }) => along(at, turn / BEND, back ? -far : far), from);
 
-/** Eén rit: om de twee centimeter een plek, met de bocht die daar hoort. */
+/** Een deel van een rit in één richting. Aan het eind staat ze stil om te schakelen. */
+interface Section { from: number; to: number; back: boolean }
+
+/** Eén rit: een rij stukken achter elkaar, en een plek voor elke afstand. */
 export class Track {
-  static readonly STEP = 0.02;
-  readonly marks: Mark[] = [];
   readonly length: number;
+  readonly sections: Section[] = [];
   /** Tussen deze twee afstanden breekt de achterkant uit, met zoveel radialen. */
   slide: { from: number; to: number; angle: number } | null = null;
-  private readonly turns: number[] = [];
+  /** Waar elk stuk begint. */
+  private readonly starts: { from: number; at: Stance; leg: Leg }[] = [];
 
-  constructor(from: Stance, legs: readonly Leg[]) {
-    let at = from;
+  constructor(from: Stance, readonly legs: readonly Leg[]) {
+    let at: Stance = { x: from.x, z: from.z, yaw: from.yaw };
     let done = 0;
-    let kept = 0;
-    const back = legs[0]?.back ?? false;
-    this.marks.push({ ...from, bend: (legs[0]?.turn ?? 0) / BEND, back });
-    legs.forEach(({ turn, far, back = false }, i) => {
-      if (i > 0 && back !== (legs[i - 1]!.back ?? false)) this.turns.push(done);
-      while (kept + Track.STEP <= done + far) {
-        kept += Track.STEP;
-        this.marks.push({ ...along(at, turn / BEND, (kept - done) * (back ? -1 : 1)), bend: turn / BEND, back });
-      }
-      at = along(at, turn / BEND, back ? -far : far);
-      done += far;
-    });
+    for (const leg of legs.length ? legs : [STILL]) {
+      const back = leg.back ?? false;
+      this.starts.push({ from: done, at, leg });
+      const last = this.sections.at(-1);
+      if (last && last.back === back) last.to += leg.far;
+      else this.sections.push({ from: done, to: done + leg.far, back });
+      at = along(at, leg.turn / BEND, back ? -leg.far : leg.far);
+      done += leg.far;
+    }
     this.length = done;
-    this.turns.push(done);
   }
 
-  at(far: number): Mark {
-    const i = clamp(far / Track.STEP, 0, this.marks.length - 1);
-    const mark = this.marks[Math.floor(i)]!;
-    return { ...along(mark, mark.bend, (far - Math.floor(i) * Track.STEP) * (mark.back ? -1 : 1)), bend: mark.bend, back: mark.back };
+  /** De plek na zoveel meter. Precies op een keerpunt hangt het van `section` af of ze nog aankomt of al terugrijdt. */
+  at(far: number, section?: Section): Mark {
+    const goal = clamp(far, section?.from ?? 0, section?.to ?? this.length);
+    let i = this.starts.length - 1;
+    while (i > 0 && (this.starts[i]!.from > goal || (section && (this.starts[i]!.leg.back ?? false) !== section.back))) i--;
+    const { from, at, leg: { turn, back = false } } = this.starts[i]!;
+    return { ...along(at, turn / BEND, (goal - from) * (back ? -1 : 1)), bend: turn / BEND, back };
   }
 
-  /** Tot hier rijdt ze dezelfde kant op. Daarna moet ze stilstaan om te schakelen. */
-  until(far: number): number {
-    return this.turns.find((turn) => turn > far + 1e-3) ?? this.length;
+  /** Wat ze ervan gereden heeft, als stukken. */
+  driven(far: number): Leg[] {
+    const legs: Leg[] = [];
+    for (const leg of this.legs) {
+      if (far > 1e-3) legs.push({ ...leg, far: Math.min(leg.far, far) });
+      far -= leg.far;
+    }
+    return legs;
   }
 }
 
@@ -117,10 +147,70 @@ export interface Block extends Spot { r: number }
 /** De plek van de auto in haar kooi, links van het voerbakje, met de neus naar buiten. */
 const LANE = -0.08;
 
+/** Staat haar kooi in deze tuin? In de tuin van een ronde ligt daar iets anders. */
+export const hasCage = (map: GameMap): boolean => !('start' in map);
+
+/** Zoekt een weg in kleine hapjes: na elke plek die nagerekend is een pauze, zodat een telefoon het over beelden kan verdelen. */
+export type Search<T = Track | null> = Generator<void, T>;
+
+/** Rekent een zoektocht in één keer uit. Alleen voor korte ritjes. */
+export function atOnce<T>(search: Search<T>): T {
+  for (;;) {
+    const { done, value } = search.next();
+    if (done) return value;
+  }
+}
+
+/** Zoveel ruimte houdt de auto opzij over. */
+const MARGIN = 0.03;
+/** Het speuren naar een weg: zo lang is een stapje, zo fijn het rooster, en na zoveel plekken houdt ze op. */
+const HUNT = { step: 0.14, cell: 0.1, turns: 36, most: 2600 } as const;
+
+/** Een plek waar het speuren langs kwam. `short` is hoeveel ruimte ze daar tekortkomt. */
+interface Node { at: Stance; from: Node | null; leg: Leg | null; cost: number; guess: number; short: number }
+
+/** Een stapel waar altijd de beste bovenop ligt. */
+class Heap {
+  private readonly all: Node[] = [];
+  get size(): number { return this.all.length; }
+  push(node: Node): void {
+    const { all } = this;
+    let i = all.push(node) - 1;
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (all[up]!.guess <= node.guess) break;
+      all[i] = all[up]!;
+      i = up;
+    }
+    all[i] = node;
+  }
+  pop(): Node {
+    const { all } = this;
+    const best = all[0]!;
+    const last = all.pop()!;
+    if (all.length === 0) return best;
+    let i = 0;
+    for (;;) {
+      let down = i * 2 + 1;
+      if (down >= all.length) break;
+      if (down + 1 < all.length && all[down + 1]!.guess < all[down]!.guess) down++;
+      if (all[down]!.guess >= last.guess) break;
+      all[i] = all[down]!;
+      i = down;
+    }
+    all[i] = last;
+    return best;
+  }
+}
+
+/** `came` is de weg waarlangs ze gekomen is. `isKeen` is of ze net zo lang blijft zoeken tot er echt geen weg is. */
+interface Way { came?: readonly Leg[]; isKeen?: boolean }
+
 /** Kent de weg: zet een rit uit waar de hele auto past. */
 export class Planner {
   private readonly cage: CageSpot = layout.cages.race;
-  private readonly others = new WeakMap<GameMap, GameMap>();
+  /** Per tuin: de voorwerpen zonder haar eigen kooi, en per vierkante centimeter hoeveel ruimte de auto daar tekortkomt. */
+  private readonly known = new WeakMap<GameMap, { rest: GameMap; short: Map<number, number> }>();
   /** Zo staat de achteras in de kooi, en bij Start. */
   readonly home: Stance;
   readonly start: Stance;
@@ -147,104 +237,206 @@ export class Planner {
   /** Staat de auto recht in de baan van haar kooi, en nog niet voorbij het plankje? */
   inLane(at: Stance): boolean {
     const { right, front } = this.seen(at);
-    return front < 0.62 && Math.abs(right - LANE) < 0.05 && Math.abs(wrapAngle(at.yaw - this.home.yaw)) < 0.12;
+    return front < 0.62 && front > -0.6 && Math.abs(right - LANE) < 0.05 && Math.abs(wrapAngle(at.yaw - this.home.yaw)) < 0.12;
   }
 
-  /** Past de hele auto hier? */
-  fits(at: Stance, map: GameMap, blocks: readonly Block[] = []): boolean {
-    let rest = this.others.get(map);
-    if (!rest) {
-      const { x, z } = this.cage;
-      rest = { ...map, colliders: map.colliders.filter((c) => Math.hypot(c.x - x, c.z - z) > 0.05) };
-      this.others.set(map, rest);
+  /** Staat ze netjes op haar plek in de kooi? */
+  isHome(at: Stance): boolean {
+    return Math.hypot(at.x - this.home.x, at.z - this.home.z) < 0.04 && Math.abs(wrapAngle(at.yaw - this.home.yaw)) < 0.06;
+  }
+
+  /** Hoeveel meter een rond stuk van de auto hier in een voorwerp zou steken. Eén keer rekenen per centimeter, want ze komt er vaak langs. */
+  private tight(x: number, z: number, map: GameMap): number {
+    let known = this.known.get(map);
+    if (!known) {
+      const { cage } = this;
+      const rest = hasCage(map) ? { ...map, colliders: map.colliders.filter((c) => Math.hypot(c.x - cage.x, c.z - cage.z) > 0.05) } : map;
+      this.known.set(map, (known = { rest, short: new Map() }));
     }
+    const [i, j] = [Math.round(x * 100), Math.round(z * 100)];
+    const key = i * 100003 + j;
+    const before = known.short.get(key);
+    if (before !== undefined) return before;
+    const [cx, cz] = [i / 100, j / 100];
+    const free = resolveCollisions(cx, cz, CAR.half + MARGIN, known.rest, map.terrain(cx, cz));
+    const short = Math.hypot(free.x - cx, free.z - cz);
+    if (known.short.size > 40000) known.short.clear();
+    known.short.set(key, short < 1e-6 ? 0 : short);
+    return short < 1e-6 ? 0 : short;
+  }
+
+  /** Hoeveel meter ruimte de auto hier tekortkomt. Nul is: ze past. */
+  short(at: Stance, map: GameMap, blocks: readonly Block[] = []): number {
     const [fx, fz] = [-Math.sin(at.yaw), -Math.cos(at.yaw)];
-    for (const far of [CAR.back - 0.17, CAR.back, CAR.back + 0.17]) {
+    let worst = 0;
+    for (let k = -1; k <= 1; k++) {
+      const far = CAR.back + k * 0.17;
       const [x, z] = [at.x + fx * far, at.z + fz * far];
-      const free = resolveCollisions(x, z, CAR.half + 0.025, rest, map.terrain(x, z));
-      if (Math.hypot(free.x - x, free.z - z) > 1e-6) return false;
-      if (blocks.some((block) => Math.hypot(block.x - x, block.z - z) < block.r + CAR.half)) return false;
+      worst = Math.max(worst, this.tight(x, z, map));
+      for (const block of blocks) worst = Math.max(worst, block.r + CAR.half - Math.hypot(block.x - x, block.z - z));
     }
+    const { right, front } = this.seen(at);
+    if (!hasCage(map) || Math.abs(right) > 1 || Math.abs(front) > 1) return worst;
     // Van haar eigen kooi tellen de stijlen, het deurtje en het voerbakje.
     for (const far of [CAR.back - CAR.long, CAR.back - 0.1, CAR.back + 0.1, CAR.back + CAR.long]) for (const side of [-1, 1]) {
-      const { right, front } = this.seen({ x: at.x + fx * far - fz * side * CAR.half, z: at.z + fz * far + fx * side * CAR.half });
-      if (Math.abs(right) > CAGE.width / 2 + 0.02 || Math.abs(front) > CAGE.depth / 2 + 0.02) continue;
-      if (Math.abs(right) > 0.275 || front < 0.02 - CAGE.depth / 2) return false;
-      if (Math.hypot(right - DISH.right, front - DISH.front) < DISH.radius) return false;
+      const corner = this.seen({ x: at.x + fx * far - fz * side * CAR.half, z: at.z + fz * far + fx * side * CAR.half });
+      if (Math.abs(corner.right) > CAGE.width / 2 + 0.02 || Math.abs(corner.front) > CAGE.depth / 2 + 0.02) continue;
+      worst = Math.max(worst, Math.abs(corner.right) - 0.275, 0.02 - CAGE.depth / 2 - corner.front, DISH.radius - Math.hypot(corner.right - DISH.right, corner.front - DISH.front));
     }
-    return true;
+    return worst;
   }
 
-  private clear(track: Track, map: GameMap, blocks: readonly Block[]): boolean {
-    // Waar ze al staat, daar staat ze: alleen de rest van de weg moet vrij zijn.
-    for (let i = 4; i < track.marks.length; i += 3) if (!this.fits(track.marks[i]!, map, blocks)) return false;
-    return this.fits(track.at(track.length), map, blocks);
+  fits(at: Stance, map: GameMap, blocks: readonly Block[] = []): boolean {
+    return this.short(at, map, blocks) <= 0;
+  }
+
+  /**
+   * Is deze rit helemaal vrij? Staat ze nu al te krap, omdat er een speler tegen haar aan kwam staan, dan mag ze weg zolang het
+   * onderweg niet krapper wordt.
+   */
+  private *clear(track: Track, map: GameMap, blocks: readonly Block[]): Search<boolean> {
+    let before = this.short(track.at(0), map, blocks);
+    // Om de zes centimeter.
+    for (let far = 0.06; ; far += 0.06) {
+      const isLast = far >= track.length;
+      const short = this.short(track.at(far), map, blocks);
+      if (short > 0 && short > before + 0.002) return false;
+      if (isLast) return true;
+      before = Math.min(before, short);
+      yield;
+    }
   }
 
   /** De beste rit die past. Past er geen, dan null. */
-  private best(from: Stance, options: Leg[][], map: GameMap, blocks: readonly Block[]): Track | null {
-    const priced = options.map((legs) => ({ legs, cost: lengthOf(legs) + legs.filter(({ back }, i) => i > 0 && back !== legs[i - 1]!.back).length * 0.7 })).sort((a, b) => a.cost - b.cost);
-    for (const { legs } of priced) {
+  private *best(from: Stance, options: Leg[][], map: GameMap, blocks: readonly Block[]): Search {
+    for (const { legs } of options.map((legs) => ({ legs, cost: priceOf(legs) })).sort((a, b) => a.cost - b.cost)) {
       const track = new Track(from, legs);
-      if (this.clear(track, map, blocks)) return track;
+      if (yield* this.clear(track, map, blocks)) return track;
+      yield;
     }
     return null;
   }
 
-  /** Een eerste stukje de andere kant op, voor als het niet in één keer lukt. */
-  private starts(back: boolean): Leg[][] {
-    return ([0, 1, -1] as const).flatMap((turn) => [0.25, 0.5, 0.8, 1.15].map((far): Leg[] => [{ turn, far, back }]));
+  /** Een stuk terug zoals ze gekomen is, en vandaar verder. Waar ze langs kwam past ze, dus klem zitten kan ze zo nooit. */
+  private *retrace(from: Stance, came: readonly Leg[], ends: (at: Stance) => Leg[][], map: GameMap, blocks: readonly Block[]): Search {
+    for (let far = 0.3; far < lengthOf(came) + 0.3; far += far < 2 ? 0.3 : 0.6) {
+      const legs = undone(came, far);
+      const at = endOf(from, legs);
+      const track = yield* this.best(from, ends(at).sort((a, b) => priceOf(a) - priceOf(b)).slice(0, 5).map((end) => joined([...legs, ...end])), map, blocks);
+      if (track) return track;
+    }
+    return null;
+  }
+
+  /**
+   * Speurt naar een weg met steken, als het niet in één keer gaat. Probeert vanaf elke plek een stukje vooruit en achteruit, recht en
+   * met het stuur om, de kansrijkste eerst, tot er een van `ends` recht op het doel af kan. `far` schat hoe ver het nog is.
+   */
+  private *hunt(from: Stance, far: (at: Stance) => number, ends: (at: Stance) => Leg[][], map: GameMap, blocks: readonly Block[]): Search {
+    const { step, cell, turns, most } = HUNT;
+    const keyOf = ({ x, z, yaw }: Stance) => ((Math.round(x / cell) + 500) * 1000 + Math.round(z / cell) + 500) * turns + (Math.round((circle(yaw) / (Math.PI * 2)) * turns) % turns);
+    const open = new Heap();
+    const cheapest = new Map<number, number>();
+    open.push({ at: from, from: null, leg: null, cost: 0, guess: far(from), short: this.short(from, map, blocks) });
+    for (let count = 0; open.size > 0 && count < most; count++) {
+      const node = open.pop();
+      if (node.cost > (cheapest.get(keyOf(node.at)) ?? Infinity)) continue;
+      // Het laatste stuk narekenen kost het meest, dus dat doet ze steeds minder vaak.
+      if (count % (count < 40 ? 4 : 12) === 0) {
+        const legs: Leg[] = [];
+        for (let back: Node | null = node; back?.leg; back = back.from) legs.unshift(back.leg);
+        for (const end of ends(node.at).sort((a, b) => priceOf(a) - priceOf(b)).slice(0, 2)) {
+          if (yield* this.clear(new Track(node.at, end), map, blocks)) return new Track(from, joined([...legs, ...end]));
+          yield;
+        }
+      }
+      for (const back of [false, true]) for (const turn of [0, 1, -1] as const) {
+        const leg: Leg = { turn, far: step, back };
+        const way = back ? -1 : 1;
+        const at = along(node.at, turn / BEND, way * step);
+        const turned = node.leg && (node.leg.back ?? false) !== back ? 0.7 : 0;
+        const cost = node.cost + step * (back ? 1.5 : 1) + turned + (turn ? 0.01 : 0);
+        const key = keyOf(at);
+        if (cost >= (cheapest.get(key) ?? Infinity)) continue;
+        const short = Math.max(this.short(along(node.at, turn / BEND, (way * step) / 2), map, blocks), this.short(at, map, blocks));
+        yield;
+        if (short > 0 && short > node.short + 0.002) continue;
+        cheapest.set(key, cost);
+        open.push({ at, from: node, leg, cost, guess: cost + far(at) * 1.6, short });
+      }
+    }
+    return null;
   }
 
   /** Vooruit naar een plek. Staat ze nog in haar kooi, dan rijdt ze eerst recht naar buiten. */
-  to(from: Stance, goal: Stance, map: GameMap, blocks: readonly Block[] = []): Track | null {
+  *to(from: Stance, goal: Stance, map: GameMap, blocks: readonly Block[] = [], { came = [], isKeen = true }: Way = {}): Search {
     const { front } = this.seen(from);
     const first: Leg[][] = this.inLane(from) ? [0.5, 0.6, 0.72, 0.9].filter((out) => out > front).map((out) => [{ turn: 0, far: out - front, back: false }]) : [[]];
-    const go = (starts: Leg[][]) => this.best(from, starts.flatMap((start) => ways(endOf(from, start), goal, false).map((legs) => [...start, ...legs])), map, blocks);
-    return go(first) ?? go(this.starts(true));
+    const options = first.flatMap((start) => ways(endOf(from, start), goal, false).map((legs) => [...start, ...legs]));
+    // Staat er iemand op haar plek, dan helpt zoeken niet.
+    if (blocks.length > 0 && this.short(goal, map, blocks) > this.short(goal, map)) return null;
+    const ends = (at: Stance) => ways(at, goal, false);
+    return (yield* this.best(from, options, map, blocks)) ?? (yield* this.retrace(from, came, ends, map, blocks)) ?? (isKeen ? yield* this.hunt(from, (at) => nearest(ends(at)), ends, map, blocks) : null);
   }
 
   /** Terug naar haar kooi: het laatste stuk altijd achteruit, recht het plankje op. */
-  back(from: Stance, map: GameMap, blocks: readonly Block[] = []): Track | null {
+  *back(from: Stance, map: GameMap, blocks: readonly Block[] = [], { came = [], isKeen = true }: Way = {}): Search {
     const { home } = this;
-    if (this.inLane(from)) return new Track(from, ways(from, home, true).sort((a, b) => lengthOf(a) - lengthOf(b))[0]!);
+    const isIn = this.inLane(from);
     const ends: { from: Stance; legs: Leg[] }[] = [];
     for (const out of [0.52, 0.68, 0.9]) {
       const gate = this.lane(out);
-      const straight: Leg = { turn: 0, far: Math.hypot(gate.x - home.x, gate.z - home.z), back: true };
+      const straight: Leg = { turn: 0, far: gapTo(gate, home), back: true };
       ends.push({ from: gate, legs: [straight] });
       for (const turn of [1, -1] as const) for (const angle of [0.35, 0.7, 1.05, 1.4, 1.75]) {
         // Wie hier vooruit vandaan zou rijden, komt er achteruit weer langs.
         ends.push({ from: along(gate, turn / BEND, angle * BEND), legs: [{ turn, far: angle * BEND, back: true }, straight] });
       }
     }
-    const turned = (start: Leg[]) => ends.flatMap((end) => ways(endOf(from, start), end.from, false).map((legs) => [...start, ...legs, ...end.legs]));
-    const direct = (start: Leg[]) => ends.slice(0, 1).flatMap((end) => ways(endOf(from, start), end.from, true).map((legs) => [...start, ...legs, ...end.legs]));
-    return this.best(from, [...turned([]), ...direct([]), ...this.starts(false).flatMap(direct)], map, blocks) ?? this.best(from, this.starts(true).flatMap(turned), map, blocks);
+    const reach = (at: Stance, some: typeof ends, back: boolean) => some.flatMap((end) => ways(at, end.from, back).map((legs) => [...legs, ...end.legs]));
+    // In het laantje gaat ze recht achteruit. Staat ze te scheef, dan rijdt ze eerst een stukje naar buiten om recht te komen.
+    if (isIn) {
+      const straight: Leg = { turn: 0, far: Math.max(0.01, this.seen(from).front - this.seen(home).front), back: true };
+      const track = yield* this.best(from, this.isHome(endOf(from, [straight])) ? [[straight]] : ways(from, home, true).filter((legs) => lengthOf(legs) < 4), map, blocks);
+      if (track) return track;
+    }
+    const track = isIn ? null : yield* this.best(from, [...reach(from, ends, false), ...reach(from, ends.slice(0, 1), true)], map, blocks);
+    const gates = ends.filter(({ legs }) => legs.length === 1);
+    const gate = gates[1]!.from;
+    const goOn = (at: Stance) => [...reach(at, gates, false), ...reach(at, gates, true), ...(this.inLane(at) ? ways(at, home, true) : [])];
+    return track ?? (yield* this.retrace(from, came, goOn, map, blocks)) ?? (isKeen ? yield* this.hunt(from, (at) => Math.min(nearest(ways(at, gate, false)), nearest(ways(at, gate, true))), goOn, map, blocks) : null);
   }
 
-  /** Langs een paar punten, zonder dat het uitmaakt met welke kant ze daar aankomt. */
-  past(from: Stance, spots: readonly Spot[], map: GameMap): Track | null {
+  /** Langs een paar punten, zonder dat het uitmaakt met welke kant ze daar aankomt. Kan ze ergens niet verder, dan houdt de rit daar op. */
+  *past(from: Stance, spots: readonly Spot[], map: GameMap): Search {
     let at = from;
     const legs: Leg[] = [];
-    const { front } = this.seen(from);
-    if (this.inLane(from)) legs.push({ turn: 0, far: 0.55 - Math.min(0.5, front), back: false });
+    if (hasCage(map) && this.inLane(from)) legs.push({ turn: 0, far: 0.55 - Math.min(0.5, this.seen(from).front), back: false });
     at = endOf(at, legs);
-    spots.forEach((spot, i) => {
+    for (const [i, spot] of spots.entries()) {
       const next = spots[i + 1];
-      const options = Array.from({ length: 16 }, (_, k) => (k * Math.PI) / 8).flatMap((yaw) => ways(at, { ...spot, yaw }, false).map((way) => {
+      const reach = (from: Stance, sides: number) => Array.from({ length: sides }, (_, k) => (k * Math.PI * 2) / sides).flatMap((yaw) => {
         const off = next ? Math.abs(wrapAngle(Math.atan2(spot.x - next.x, spot.z - next.z) - yaw)) : 0;
-        return { way, cost: lengthOf(way) + off * 0.35 + (this.clear(new Track(at, way), map, []) ? 0 : 20) };
-      }));
-      const { way } = options.reduce((a, b) => (a.cost <= b.cost ? a : b));
-      legs.push(...way);
-      at = endOf(at, way);
-    });
+        return ways(from, { ...spot, yaw }, false).map((way) => ({ way, cost: lengthOf(way) + off * 0.35 }));
+      }).sort((a, b) => a.cost - b.cost).map(({ way }) => way);
+      let found: Track | null = null;
+      for (const way of reach(at, 16).slice(0, 24)) {
+        const track = new Track(at, way);
+        if (yield* this.clear(track, map, [])) {
+          found = track;
+          break;
+        }
+      }
+      found ??= yield* this.hunt(at, (from) => gapTo(from, spot), (from) => reach(from, 8), map, []);
+      if (!found) break;
+      legs.push(...found.legs);
+      at = endOf(at, found.legs);
+    }
     return legs.length ? new Track(from, legs) : null;
   }
 
   /** Een rondje langs vaste plekken, dat eindigt waar het laatste punt ligt. */
-  through(from: Stance, stops: readonly Stance[], map: GameMap, blocks: readonly Block[]): Track | null {
+  *through(from: Stance, stops: readonly Stance[], map: GameMap, blocks: readonly Block[]): Search {
     let at = from;
     const legs: Leg[] = [];
     for (const stop of stops) {
@@ -253,12 +445,12 @@ export class Planner {
       at = endOf(at, way);
     }
     const track = new Track(from, legs);
-    return this.clear(track, map, blocks) ? track : null;
+    return (yield* this.clear(track, map, blocks)) ? track : null;
   }
 
   /** Een stukje recht vooruit of achteruit, met een flauwe bocht als dat beter past. */
-  nudge(from: Stance, far: number, map: GameMap): Track | null {
-    return this.best(from, ([0, 1, -1] as const).map((turn): Leg[] => [{ turn, far: Math.abs(far), back: far < 0 }]), map, []);
+  *nudge(from: Stance, far: number, map: GameMap): Search {
+    return yield* this.best(from, ([0, 1, -1] as const).map((turn): Leg[] => [{ turn, far: Math.abs(far), back: far < 0 }]), map, []);
   }
 }
 
@@ -270,6 +462,8 @@ const GAIN = 2.1;
 const BRAKE = 3.4;
 /** Zo hard mag ze door een bocht getrokken worden. */
 const GRIP = 2.6;
+/** Zoveel meter onthoudt ze van waar ze langs kwam. */
+const TRAIL = 16;
 /** Zo lang duurt schakelen tussen vooruit en achteruit. */
 const SHIFT = 0.22;
 
@@ -290,17 +484,24 @@ export class Drive {
   slip = 0;
   track: Track | null = null;
   done = 0;
+  private section = 0;
   /** Waar het stuur heen draait als ze nergens heen rijdt. */
   aim = 0;
   private pause = 0;
 
   put({ x, z, yaw }: Stance): void {
-    Object.assign(this, { x, z, yaw, speed: 0, steer: 0, thrust: 0, slip: 0, track: null, done: 0, pause: 0 });
+    this.came.length = 0;
+    Object.assign(this, { x, z, yaw, speed: 0, steer: 0, thrust: 0, slip: 0, track: null, done: 0, section: 0, pause: 0 });
   }
 
+  /** De laatste meters die ze reed. Langs die weg kan ze altijd terug. */
+  readonly came: Leg[] = [];
+
   take(track: Track | null): void {
+    if (this.track) this.came.push(...this.track.driven(this.done));
+    for (let far = lengthOf(this.came); far > TRAIL && this.came.length > 1; far = lengthOf(this.came)) this.came.shift();
     this.track = track;
-    this.done = 0;
+    this.done = this.section = 0;
   }
 
   /** Waar het midden van de auto is, met een uitgebroken achterkant erbij. Dan draait ze om haar voorwielen. */
@@ -317,7 +518,7 @@ export class Drive {
   }
 
   get back(): boolean {
-    return this.track?.at(this.done).back ?? false;
+    return this.track?.sections[this.section]!.back ?? false;
   }
 
   /** Zoveel meter is het nog tot ze stil moet staan. */
@@ -331,22 +532,21 @@ export class Drive {
     const { track } = this;
     let [wanted, bend] = [0, this.speed ? Math.tan(this.steer) / CAR.base : Math.tan(this.aim) / CAR.base];
     if (track) {
-      let end = track.until(this.done);
-      if (end - this.done < 0.012 && Math.abs(this.speed) < 0.12 && end < track.length) {
-        this.done = end + 2e-3;
+      if (track.sections[this.section]!.to - this.done < 0.012 && Math.abs(this.speed) < 0.12 && this.section < track.sections.length - 1) {
+        this.done = track.sections[++this.section]!.from;
         this.pause = SHIFT;
-        end = track.until(this.done);
       }
-      const back = track.at(this.done + 1e-3).back;
+      const section = track.sections[this.section]!;
+      const { to: end, back } = section;
       const way = back ? -1 : 1;
       this.pause = Math.max(0, this.pause - dt);
       const left = Math.min(end - this.done, room);
-      const ahead = track.at(Math.min(end - 1e-3, this.done + Math.abs(this.speed) * 0.09 + 0.012));
+      const ahead = track.at(this.done + Math.abs(this.speed) * 0.09 + 0.012, section);
       const most = Math.min(back ? pace * 0.62 : pace, Math.sqrt(GRIP / Math.max(0.01, Math.abs(ahead.bend))), Math.sqrt(2 * BRAKE * 0.62 * Math.max(0, left)));
       // Rijdt ze nog de verkeerde kant op, dan moet ze eerst stilstaan.
       const stops = this.speed * way < -0.02 || this.pause > 0 || left < 0.006;
       wanted = stops ? 0 : way * Math.max(left < 0.05 && room > left ? 0.05 : 0, most);
-      const mark = track.at(this.done);
+      const mark = track.at(this.done, track.sections[this.section]);
       const [dx, dz] = [this.x - mark.x, this.z - mark.z];
       const side = -Math.cos(mark.yaw) * dx + Math.sin(mark.yaw) * dz;
       const off = wrapAngle(this.yaw - mark.yaw);
@@ -354,6 +554,8 @@ export class Drive {
       bend = ahead.bend + (back ? off * 7 - side * 13 : -off * 7 - side * 13);
     }
     const aim = clamp(Math.atan(bend * CAR.base), -CAR.steer, CAR.steer);
+    // Vanuit stilstand draait ze eerst haar wielen goed, anders begint ze meteen naast haar spoor.
+    if (track && Math.abs(this.speed) < 0.04 && Math.abs(aim - this.steer) > 0.1) wanted = 0;
     this.steer += clamp((aim - this.steer) * (1 - Math.exp(-dt * 20)), -5 * dt, 5 * dt);
     const before = this.speed;
     const slows = Math.abs(wanted) < Math.abs(before) || wanted * before < 0;
@@ -364,11 +566,11 @@ export class Drive {
     this.rolled += far;
     let slide = 0;
     if (track) {
-      const mark = track.at(this.done);
+      const mark = track.at(this.done, track.sections[this.section]);
       const way = mark.back ? -1 : 1;
       const gone = way * (-Math.sin(mark.yaw) * (this.x - mark.x) - Math.cos(mark.yaw) * (this.z - mark.z));
       // In een bocht telt de weg langs de bocht, niet de rechte lijn. Over één beeld is dat hetzelfde.
-      this.done = clamp(this.done + gone, 0, Math.min(track.length, track.until(this.done)));
+      this.done = clamp(this.done + gone, track.sections[this.section]!.from, track.sections[this.section]!.to);
       if (track.slide && this.done > track.slide.from && this.done < track.slide.to) slide = track.slide.angle * clamp(Math.abs(this.speed) / 0.9);
     }
     this.slip += (slide - this.slip) * (1 - Math.exp(-dt * (slide ? 5.5 : 4)));
@@ -378,7 +580,7 @@ export class Drive {
 
   /** Uitrijden zonder spoor. */
   coast(dt: number): void {
-    this.track = null;
+    if (this.track) this.take(null);
     this.step(dt, 0);
   }
 
@@ -386,12 +588,13 @@ export class Drive {
   room(blocks: readonly Block[]): number {
     const { track } = this;
     if (!track || blocks.length === 0) return Infinity;
-    const end = Math.min(track.length, this.done + 1.5);
-    const back = track.at(this.done + 1e-3).back;
+    // Voorbij een keerpunt kijkt ze pas als ze daar staat.
+    const { to, back } = track.sections[this.section]!;
+    const end = Math.min(to, this.done + 1.5);
     // De neus steekt verder voor de achteras uit dan de kont.
     const reach = back ? CAR.long - CAR.back : CAR.long + CAR.back;
     for (let far = this.done; far <= end; far += 0.05) {
-      const { x, z, yaw } = track.at(far);
+      const { x, z, yaw } = track.at(far, track.sections[this.section]);
       const way = back ? -1 : 1;
       const [nx, nz] = [x - Math.sin(yaw) * way * reach, z - Math.cos(yaw) * way * reach];
       if (blocks.some((block) => Math.hypot(block.x - nx, block.z - nz) < block.r + CAR.half)) return Math.max(0, far - this.done - 0.06);
