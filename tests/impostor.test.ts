@@ -112,7 +112,8 @@ describe('AI-dieren', () => {
         const angry = time < ANGRY_TIME && Math.hypot(state.x - goal.x, state.z - goal.z) > 0.5;
         state = stepPigeon(state, angry ? bot.chase(state, goal) : bot.wander(state, orchard), orchard);
         still = Math.hypot(state.vx, state.vz) < 0.05 && state.peckLeft === 0 ? still + STEP : 0;
-        expect(still, `op ${state.x.toFixed(2)}, ${state.z.toFixed(2)}`).toBeLessThan(3);
+        // Bij zoveel stappen duurt `expect` langer dan het lopen zelf, dus alleen als het misgaat.
+        if (!(still < 3)) expect(still, `op ${state.x.toFixed(2)}, ${state.z.toFixed(2)}`).toBeLessThan(3);
       }
     }
   });

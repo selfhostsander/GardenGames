@@ -127,7 +127,7 @@ describe('plekken van de voerbakken', () => {
             const at = (from: number, to: number) => from + ((to - from) * i) / steps;
             const [x, y, z] = [at(position.x, point.x), at(position.y, point.y), at(position.z, point.z)];
             const blocker = garden.colliders.find((c) => y < c.height && y > (c.base ?? 0) && isOver(c, x, z, 0));
-            expect(blocker, `${name} vanaf startplek ${player}`).toBeUndefined();
+            if (blocker) expect(blocker, `${name} vanaf startplek ${player}`).toBeUndefined();
           }
           // Binnen beeld op een breed scherm: ruim 46 graden naar elke kant.
           // Instellingen staat bewust langs de schutting, naast het bord met de kamercode. Daarvoor kijk je even opzij.
@@ -164,7 +164,7 @@ describe('de naamborden boven de kooien', () => {
             const at = (from: number, to: number) => from + ((to - from) * i) / 400;
             const [x, y, z] = [at(position.x, point.x), at(position.y, point.y), at(position.z, point.z)];
             const blocker = garden.colliders.find((c) => y < c.height && y > (c.base ?? 0) && isOver(c, x, z, 0));
-            expect(blocker, `${id} vanaf startplek ${player}`).toBeUndefined();
+            if (blocker) expect(blocker, `${id} vanaf startplek ${player}`).toBeUndefined();
           }
           const angle = Math.atan2(point.x - position.x, position.z - point.z) + yaw;
           angles.push(angle);

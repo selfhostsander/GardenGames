@@ -2,97 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isRattle } from '../src/audio/rattleSounds';
 import { PEAK } from '../src/audio/henSynth';
 import { RATTLE_RECIPES } from '../src/audio/rattleTakes';
-import type { HenSound } from '../src/audio/henSounds';
 import { CAGE, beforeCage, layout } from '../src/maps/layout';
 import { garden } from '../src/maps/garden';
-import { roundMaps } from '../src/maps/rounds';
 import { createAnimal } from '../src/render/animals';
-import type { HenGuest } from '../src/render/hens/world';
 import { REACH, REST, SILENCE } from '../src/render/hens/uproar';
-import { CHOICES, type GameChoice, type RoundInfo } from '../src/sim/modes';
+import { CHOICES, type GameChoice } from '../src/sim/modes';
 import { NO_INPUT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
 import { gapTo, type Spot } from '../src/sim/walker';
 import { WET_TIME, soak } from '../src/sim/wet';
-import { CoopTest } from './henWorld';
 import { seeded } from './seeded';
-import { skinnedPoints } from './skinned';
+import { along, back, burst, homeIn, Row } from './uproarRow';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-interface Said { time: number; sound: HenSound; x: number; strength: number; later: number }
-
-/** De rij kooien met spelers erlangs, en alles wat er te horen is. */
-class Row extends CoopTest {
-  readonly said: Said[] = [];
-  readonly motors: (number | null)[] = [];
-  calm = false;
-  /** Hoe nat iedereen is. */
-  wet = 0;
-  readonly people = new Map<number, HenGuest>();
-
-  constructor(choice: GameChoice = 'tournament') {
-    super(choice);
-    this.run(1.5);
-    this.said.length = 0;
-  }
-
-  override step(dt = 1 / 60): void {
-    this.time += dt;
-    for (const door of Object.values(this.doors)) door.update(dt);
-    this.coop.update({ ...this.state, guests: [...this.people.values()] }, { map: this.map, dt, calm: this.calm, camera: { x: 0.4, y: 0.8, z: 4.9 }, sees: () => true }, {
-      play: (sound, { x }, strength = 1, later = 0) => this.said.push({ time: this.time, sound, x, strength, later }), motor: (speed) => this.motors.push(speed),
-    });
-  }
-
-  put(id: number, { x, z }: Spot, speed = 0, y = garden.terrain(x, z)): void {
-    this.people.set(id, { id, x, z, y, yaw: 0, pecks: 0, ready: false, speed, wet: this.wet });
-  }
-
-  get cries(): GameChoice[] {
-    return this.said.filter(({ sound }) => sound.startsWith('gil-')).map(({ sound }) => sound.slice(4) as GameChoice);
-  }
-
-  times(sound: HenSound): number {
-    return this.said.filter((one) => one.sound === sound).length;
-  }
-
-  get mood() {
-    return this.coop.uproar.mood;
-  }
-
-  /** Loopt langs deze punten, en geeft terug hoe lang dat duurde. `sees` zegt in welke beelden de nieuwe plek al binnen is. */
-  go(id: number, path: readonly Spot[], speed: number, { dt = 1 / 60, sees = () => true }: { dt?: number; sees?: () => boolean } = {}): void {
-    const at = { ...path[0]! };
-    this.put(id, at, speed);
-    this.step(dt);
-    for (const goal of path.slice(1)) {
-      for (let left = gapTo(at, goal); left > 0.001; left = gapTo(at, goal)) {
-        const share = Math.min(1, (speed * dt) / left);
-        at.x += (goal.x - at.x) * share;
-        at.z += (goal.z - at.z) * share;
-        if (sees()) this.put(id, at, speed);
-        this.step(dt);
-      }
-    }
-    this.put(id, at, speed);
-    this.step(dt);
-    this.put(id, at);
-  }
-}
-
-/** Langs alle kooien, van links naar rechts, op deze afstand van de tralies. Negatief is achterlangs. */
-const along = (gap = 0.25): Spot[] => {
-  const away = Math.sign(gap) * (CAGE.depth / 2 + Math.abs(gap));
-  const spots = CHOICES.map((id) => beforeCage(layout.cages[id], away));
-  const [first, second, last, before] = [spots[0]!, spots[1]!, spots.at(-1)!, spots.at(-2)!];
-  return [{ x: 2 * first.x - second.x, z: 2 * first.z - second.z }, ...spots, { x: 2 * last.x - before.x, z: 2 * last.z - before.z }];
-};
-const back = (gap?: number) => along(gap).reverse();
-/** Alle kippen die thuis zijn als dit spel gekozen is. */
-const homeIn = (choice: GameChoice) => CHOICES.filter((id) => id !== choice);
 
 describe('langs de tralies rennen', () => {
   it.each([['voor', 0.25], ['achter', -0.25]] as const)('laat elke kip één keer gillen, op volgorde en als je er bent (%s)', (_, gap) => {
@@ -297,12 +221,6 @@ describe('langs de tralies rennen', () => {
     expect(reachAt(-0.25, -Math.PI / 2)).toBeGreaterThan(0.3);
   });
 });
-
-/** Heen en weer tot het losbarst. */
-function burst(row: Row): void {
-  for (let i = 0; i < 6 && row.mood === 'rustig'; i++) row.go(1, i % 2 ? back() : along(), RUN_SPEED);
-}
-
 describe('het kabaal', () => {
   it('één keer langs is een golf, en heen en weer zet iedereen tegelijk aan', () => {
     const row = new Row();
@@ -436,115 +354,6 @@ describe('het kabaal', () => {
     row.coop.uproar.wave('impostor');
     row.run(0.1);
     expect(row.mood).toBe('kabaal');
-  });
-});
-
-describe('het rammelen stoort niets', () => {
-  it('bij het aftellen gilt er niemand, en telt de losse kip gewoon door', () => {
-    const row = new Row();
-    burst(row);
-    row.said.length = 0;
-    for (let count = 5; count > 0; count--) {
-      row.state = { ...row.state, count };
-      row.run(1);
-    }
-    expect(row.said[0]!.sound).toBe('stilte');
-    row.go(1, along(), RUN_SPEED);
-    expect(row.cries).toEqual([]);
-    expect(row.times('tel')).toBe(5);
-    expect(row.times('spijl')).toBeGreaterThan(0);
-  });
-
-  it.each(CHOICES)('een ander spel kiezen midden in het kabaal werkt gewoon (%s)', (to) => {
-    const from = to === 'tag' ? 'ffa' : 'tag';
-    const row = new Row(from);
-    burst(row);
-    row.run(0.4);
-    row.state = { ...row.state, choice: to };
-    row.run(10);
-    expect(row.chosen.where).toBe('start');
-    expect(row.coop.hens.get(from)!.where).toBe('kooi');
-    row.run(20);
-    for (const hen of row.coop.hens.values()) expect(hen.heeds).toBeNull();
-  });
-
-  it('gebeurt nooit in een ronde, en niet in een andere tuin', () => {
-    const row = new Row();
-    burst(row);
-    row.said.length = 0;
-    row.state = { ...row.state, round: { mode: 'hide', phase: 'playing' } as unknown as RoundInfo };
-    row.go(1, along(), RUN_SPEED);
-    row.go(1, back(), RUN_SPEED);
-    row.go(1, along(), RUN_SPEED);
-    row.map = roundMaps.tag;
-    row.go(1, back(), RUN_SPEED);
-    expect(row.said.filter(({ sound }) => isRattle(sound))).toEqual([]);
-    expect(row.mood).toBe('rustig');
-    expect(row.coop.uproar.straw.mesh.visible).toBe(false);
-    // Terug in de lobby is alles vergeten.
-    row.map = garden;
-    row.state = { ...row.state, round: null };
-    row.run(0.5);
-    row.said.length = 0;
-    row.go(1, along(), RUN_SPEED);
-    expect(row.cries).toEqual(homeIn('tournament'));
-  });
-
-  it.each([1, 2, 3])('iedereen past daarbij nog in haar kooi, en staat er daarna gewoon weer bij (%i)', (seed) => {
-    vi.spyOn(Math, 'random').mockImplementation(seeded(seed));
-    const row = new Row();
-    const most: Record<string, string> = {};
-    const measure = () => {
-      for (const id of homeIn('tournament')) {
-        const hen = row.coop.hens.get(id)!;
-        const { x, z, turn } = layout.cages[id];
-        for (const point of skinnedPoints(hen.rig.stand)) {
-          const [dx, dz] = [point.x - x, point.z - z];
-          const side = Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn));
-          const front = Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn));
-          const high = point.y - garden.terrain(x, z);
-          // Haar schaduw op de bodem telt niet, en op haar kop komt de parkourkip altijd al een stukje naar voren.
-          if (high < 0.1) continue;
-          if (side > CAGE.width / 2 + 0.02 || (id !== 'parkour' && front > CAGE.depth / 2 + 0.05) || high > CAGE.height) most[id] = `${side.toFixed(3)} ${front.toFixed(3)} ${high.toFixed(3)}`;
-        }
-      }
-    };
-    burst(row);
-    while (row.mood === 'kabaal') {
-      row.run(0.05);
-      measure();
-    }
-    expect(most).toEqual({});
-    row.run(15);
-    // Sommige kippen staan uit zichzelf al eens bol. Bolder dan in een rij waar niemand langskwam is het daarna niet meer.
-    const puffs = (one: Row) => {
-      const top = new Map<GameChoice, number>();
-      for (let i = 0; i < 300; i++) {
-        one.run(0.1);
-        for (const id of homeIn('tournament')) top.set(id, Math.max(top.get(id) ?? 0, one.coop.hens.get(id)!.rig.now.puff));
-      }
-      return top;
-    };
-    const [after, usual] = [puffs(row), puffs(new Row())];
-    for (const id of homeIn('tournament')) {
-      expect(row.coop.hens.get(id)!.heeds).toBeNull();
-      expect(after.get(id)!, id).toBeLessThan(usual.get(id)! + 0.1);
-    }
-  }, 60_000);
-
-  it('wie weinig beweging wil, hoort hetzelfde en ziet geen gespring of stro', () => {
-    const row = new Row();
-    row.calm = true;
-    const jumps = new Set<GameChoice>();
-    row.go(1, along(), RUN_SPEED);
-    for (let i = 0; i < 40; i++) {
-      row.step();
-      // De parkourkip staat vanzelf al vaak op haar kop.
-      for (const id of homeIn('tournament')) if (id !== 'parkour' && row.coop.hens.get(id)!.rig.air > 0.02) jumps.add(id);
-    }
-    expect(row.cries).toEqual(homeIn('tournament'));
-    expect([...jumps]).toEqual([]);
-    expect(row.coop.uproar.straw.mesh.visible).toBe(false);
   });
 });
 

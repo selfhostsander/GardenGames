@@ -101,7 +101,12 @@ describe('rijden', () => {
     for (let i = 0; i < 6000; i++) {
       if (i % 150 === 0) state = { ...car(random() * track.length), yaw: random() * 6, car: { ...freshCar(), accu: 5 } };
       state = stepCar(state, { ...GAS, moveX: (random() - 0.5) / DRIVE_SHARE }, map);
-      for (const c of map.colliders) if (c.kind === 'circle' && (c.base ?? 0) < 0.1 && c.height > 0.3) expect(Math.hypot(state.x - c.x, state.z - c.z)).toBeGreaterThan(c.r);
+      for (const c of map.colliders) {
+        if (c.kind !== 'circle' || (c.base ?? 0) >= 0.1 || c.height <= 0.3) continue;
+        const away = Math.hypot(state.x - c.x, state.z - c.z);
+        // Honderdduizenden keren `expect` duurt langer dan het rijden zelf, dus alleen als het misgaat.
+        if (!(away > c.r)) expect(away).toBeGreaterThan(c.r);
+      }
       expect(state.x).toBeGreaterThan(map.bounds.minX);
       expect(state.z).toBeGreaterThan(map.bounds.minZ);
     }

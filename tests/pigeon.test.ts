@@ -6,8 +6,12 @@ import { CHOICES } from '../src/sim/modes';
 import { nearestInteractable } from '../src/sim/interact';
 import {
   JUMP_HEIGHT, NO_INPUT, PIGEON_HEIGHT, PIGEON_RADIUS, RUN_SPEED, STEP, WALK_SPEED,
-  groundHeight, lookOf, resolveCollisions, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState,
+  groundHeight, lookOf, pushOut, resolveCollisions, spawnPigeon, stepPigeon, wrapAngle, type PigeonInput, type PigeonState,
 } from '../src/sim/pigeon';
+import { isOver } from '../src/sim/shape';
+import { hideHouse } from '../src/maps/hideHouse';
+import { orchard } from '../src/maps/orchard';
+import { seeded } from './seeded';
 
 const go = (moveX: number, moveZ: number): PigeonInput => ({ moveX, moveZ, yaw: 0, peck: false, jump: false, sprint: false });
 const run = (moveX: number, moveZ: number): PigeonInput => ({ ...go(moveX, moveZ), sprint: true });
@@ -317,6 +321,34 @@ describe('botsen', () => {
       const { x, z } = spawnPigeon(garden, i);
       expect(resolveCollisions(x, z, PIGEON_RADIUS, garden)).toEqual({ x, z });
     }
+  });
+});
+
+describe('zoeken wat er in de buurt staat', () => {
+  // Het spel kijkt per vakje van de map alleen naar wat daar dichtbij staat. Hier gaan we gewoon alles langs.
+  it.each([garden, hideHouse, orchard].map((map) => [map.id, map] as const))('geeft in %s hetzelfde als alles langsgaan', (_, map) => {
+    const { minX, maxX, minZ, maxZ } = map.bounds;
+    // Bij doek hangt het ook af van waar je vandaan komt. Dat zit in de tests van de hangmat.
+    const plain = { ...map, colliders: map.colliders.filter((c) => !c.cloth) };
+    const random = seeded(8);
+    let pushed = 0;
+    for (let i = 0; i < 6000; i++) {
+      const spot = { x: minX + random() * (maxX - minX), z: minZ + random() * (maxZ - minZ) };
+      const y = map.terrain(spot.x, spot.z) + (i % 2 ? 0 : random() * 2);
+      const radius = [PIGEON_RADIUS, 0.05, 0.275, 0.5, 0.8][i % 5]!;
+      let ground = map.terrain(spot.x, spot.z);
+      for (const c of plain.colliders) if (c.height <= y + 0.02 && isOver(c, spot.x, spot.z, PIGEON_RADIUS * 0.6)) ground = Math.max(ground, c.height);
+      if (groundHeight(spot.x, spot.z, y, plain) !== ground) expect.fail(`grond op ${spot.x}, ${spot.z}, ${y}`);
+      let { x, z } = spot;
+      for (let round = 0; round < 2; round++) {
+        for (const c of plain.colliders) if (y + 0.02 < c.height && y + PIGEON_HEIGHT > (c.base ?? 0) + 0.02) ({ x, z } = pushOut(x, z, radius, c));
+        x = Math.min(maxX - radius, Math.max(minX + radius, x));
+        z = Math.min(maxZ - radius, Math.max(minZ + radius, z));
+      }
+      if (x !== spot.x || z !== spot.z) pushed++;
+      expect(resolveCollisions(spot.x, spot.z, radius, plain, y)).toEqual({ x, z });
+    }
+    expect(pushed).toBeGreaterThan(500);
   });
 });
 

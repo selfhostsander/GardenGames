@@ -84,7 +84,7 @@ describe('de racekip', () => {
       for (const far of [-CAR.long, 0, CAR.long]) for (const side of [-CAR.half, CAR.half]) {
         const at = { x: x - Math.sin(yaw) * far + Math.cos(yaw) * side, z: z - Math.cos(yaw) * far - Math.sin(yaw) * side };
         const hit = rest.find((c) => c.height > 0.1 && (c.base ?? 0) < 0.4 && isOver(c, at.x, at.z, 0));
-        expect(hit && `${hen.where} op ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`).toBeUndefined();
+        if (hit) expect.fail(`${hen.where} op ${at.x.toFixed(2)}, ${at.z.toFixed(2)}`);
         const [dx, dz] = [at.x - own.x, at.z - own.z];
         const [right, front] = [dx * Math.cos(own.turn) - dz * Math.sin(own.turn), dx * Math.sin(own.turn) + dz * Math.cos(own.turn)];
         if (Math.abs(front) < 0.4 && Math.abs(right) < 0.34) expect(Math.abs(right), 'in het deurtje').toBeLessThan(0.28);
@@ -301,10 +301,14 @@ describe('de toernooikip', () => {
       const back = { x: Math.sin(hen.walker.yaw), z: Math.cos(hen.walker.yaw) };
       for (let i = 0; i < spots.count; i++) {
         const [x, y, z] = [spots.getX(i), spots.getY(i), spots.getZ(i)];
-        expect(Math.hypot(x - hen.walker.x, z - hen.walker.z)).toBeLessThan(0.62);
-        expect(y).toBeGreaterThan(hen.rig.floor);
+        const away = Math.hypot(x - hen.walker.x, z - hen.walker.z);
         // Hij komt nooit voor haar borst te hangen.
-        expect((x - hen.walker.x) * back.x + (z - hen.walker.z) * back.z).toBeGreaterThan(-0.32);
+        const behind = (x - hen.walker.x) * back.x + (z - hen.walker.z) * back.z;
+        // Voor elk punt in elk beeld `expect` aanroepen duurt langer dan de hele kip, dus alleen als het misgaat.
+        if (away < 0.62 && y > hen.rig.floor && behind > -0.32) continue;
+        expect(away).toBeLessThan(0.62);
+        expect(y).toBeGreaterThan(hen.rig.floor);
+        expect(behind).toBeGreaterThan(-0.32);
       }
     };
     test.run(25, check);
@@ -321,8 +325,10 @@ describe('de toernooikip', () => {
       const spots = cape(hen);
       for (let i = 0; i < spots.count; i++) {
         const [dx, dz] = [spots.getX(i) - x, spots.getZ(i) - z];
-        expect(Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn))).toBeLessThan(CAGE.width / 2);
-        expect(Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn))).toBeLessThan(CAGE.depth / 2);
+        const [aside, deep] = [Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)), Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn))];
+        if (aside < CAGE.width / 2 && deep < CAGE.depth / 2) continue;
+        expect(aside).toBeLessThan(CAGE.width / 2);
+        expect(deep).toBeLessThan(CAGE.depth / 2);
       }
     });
   });

@@ -29,22 +29,63 @@ const FALCON_REACH = falconLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
 const RACE_REACH = raceLayout.highest + JUMP_HEIGHT + PIGEON_HEIGHT;
 const reachOf = (map: GameMap) => (map.id === orchard.id ? ORCHARD_REACH : map.id === yard.id ? YARD_REACH : map.id === falcon.id ? FALCON_REACH : map.id === race.id ? RACE_REACH : REACH);
 
+/** Buigt deze vorm met botten of vormen mee, dan rekent Three.js uit waar elk hoekpunt staat. */
+const bends = (mesh: THREE.Mesh) => mesh instanceof THREE.SkinnedMesh || mesh.geometry.morphAttributes.position !== undefined;
+
 /** Waar elk hoekpunt van een vorm staat: x, y, z achter elkaar. Bij een dier of het kindje buigt het mee met de botten. */
 function cornersOf(mesh: THREE.Mesh, place: THREE.Matrix4): Float32Array {
-  const { count } = mesh.geometry.attributes.position!;
+  const position = mesh.geometry.attributes.position!;
+  const { count } = position;
   const corners = new Float32Array(count * 3);
   const corner = new THREE.Vector3();
-  for (let i = 0; i < count; i++) mesh.getVertexPosition(i, corner).applyMatrix4(place).toArray(corners, i * 3);
+  const isBent = bends(mesh);
+  for (let i = 0; i < count; i++) {
+    (isBent ? mesh.getVertexPosition(i, corner) : corner.set(position.getX(i), position.getY(i), position.getZ(i))).applyMatrix4(place);
+    corners[i * 3] = corner.x;
+    corners[i * 3 + 1] = corner.y;
+    corners[i * 3 + 2] = corner.z;
+  }
   return corners;
+}
+
+/** Staat deze hele vorm hoger dan je kunt komen, plat op de grond of buiten de map? Dan is er zeker geen gat. Een millimeter ruim, voor het afronden. */
+function isOutOfReach(box: THREE.Box3, place: THREE.Matrix4, map: GameMap): boolean {
+  const { bounds } = map;
+  const { min, max } = box.clone().applyMatrix4(place);
+  // De grond ligt nergens lager dan nul.
+  return min.y > reachOf(map) + 0.001 || max.y < FLAT - 0.001 || max.x < bounds.minX || min.x > bounds.maxX || max.z < bounds.minZ || min.z > bounds.maxZ;
+}
+
+/** Zijde in meters van de vakjes waarin de botsvormen liggen. */
+const CELL = 0.5;
+const nearby = new WeakMap<readonly Collider[], Map<string, Collider[]>>();
+
+/** De botsvormen die een punt op deze plek kunnen bevatten. Ruim gekozen: wat er niet bij zit, is zeker te ver weg. */
+function near({ colliders }: GameMap, x: number, z: number): Collider[] {
+  let cells = nearby.get(colliders);
+  if (!cells) nearby.set(colliders, cells = new Map());
+  const [column, row] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+  const key = `${column},${row}`;
+  let found = cells.get(key);
+  if (!found) {
+    const far = CELL * Math.SQRT1_2 + Math.max(SLACK.side, CLOTH_SLACK.side) + 0.01;
+    found = colliders.filter((c) => isOver(c, (column + 0.5) * CELL, (row + 0.5) * CELL, far));
+    cells.set(key, found);
+  }
+  return found;
 }
 
 /** Zoekt een punt van dit beeld waar een speler doorheen kan. Kijkt op elk vlak om de tien centimeter. */
 function gapIn(mesh: THREE.Mesh, map: GameMap): THREE.Vector3 | null {
-  if (!(mesh instanceof THREE.InstancedMesh)) return gapAt(mesh, mesh.matrixWorld, map);
+  // Elke keer opnieuw gemeten, want sommige vormen bewegen.
+  const box = bends(mesh) ? null : new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position as THREE.BufferAttribute);
+  if (!(mesh instanceof THREE.InstancedMesh)) return box && isOutOfReach(box, mesh.matrixWorld, map) ? null : gapAt(mesh, mesh.matrixWorld, map);
   const place = new THREE.Matrix4();
   for (let i = 0; i < mesh.count; i++) {
     mesh.getMatrixAt(i, place);
-    const gap = gapAt(mesh, place.premultiply(mesh.matrixWorld), map);
+    place.premultiply(mesh.matrixWorld);
+    if (box && isOutOfReach(box, place, map)) continue;
+    const gap = gapAt(mesh, place, map);
     if (gap) return gap;
   }
   return null;
@@ -52,7 +93,6 @@ function gapIn(mesh: THREE.Mesh, map: GameMap): THREE.Vector3 | null {
 
 function gapAt(mesh: THREE.Mesh, place: THREE.Matrix4, map: GameMap): THREE.Vector3 | null {
   const { minX, maxX, minZ, maxZ } = map.bounds;
-  const { colliders } = map;
   const reach = reachOf(map);
   const holds = (c: Collider, x: number, y: number, z: number) => {
     const slack = c.cloth ? CLOTH_SLACK : SLACK;
@@ -65,7 +105,7 @@ function gapAt(mesh: THREE.Mesh, place: THREE.Matrix4, map: GameMap): THREE.Vect
     if (x < minX + SLACK.side || x > maxX - SLACK.side || z < minZ + SLACK.side || z > maxZ - SLACK.side) return false;
     if (y > reach || y < map.terrain(x, z) + FLAT) return false;
     if (last && holds(last, x, y, z)) return false;
-    last = colliders.find((c) => holds(c, x, y, z));
+    last = near(map, x, z).find((c) => holds(c, x, y, z));
     return last === undefined;
   };
 
@@ -87,7 +127,7 @@ function gapAt(mesh: THREE.Mesh, place: THREE.Matrix4, map: GameMap): THREE.Vect
     bounds.setFromPoints(all);
     if (bounds.min.y > reach || bounds.max.x < minX || bounds.min.x > maxX || bounds.max.z < minZ || bounds.min.z > maxZ) continue;
     // Botsvormen hebben geen deuken: liggen alle hoeken in dezelfde vorm, dan ligt het hele vlak erin.
-    if (colliders.some((shape) => all.every(({ x, y, z }) => holds(shape, x, y, z)))) continue;
+    if (near(map, a.x, a.z).some((shape) => all.every(({ x, y, z }) => holds(shape, x, y, z)))) continue;
     for (let u = 0; u <= steps; u++) {
       for (let v = 0; v <= steps - u; v++) {
         const [pa, pb, pc] = [1 - (u + v) / steps, u / steps, v / steps];

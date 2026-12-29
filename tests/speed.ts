@@ -13,14 +13,17 @@ function timeOf(run: () => unknown): number {
 
 /**
  * Hoeveel keer zo lang iets duurt als het vaste rekenwerkje. Zo telt niet hoe snel deze computer is.
- * De snelste van een paar keer telt, want de computer kan net met iets anders bezig zijn.
+ * De snelste van een paar keer telt, want de computer kan net met iets anders bezig zijn. Blijft het boven `limit`, dan meten
+ * we nog een paar rondes. Wat echt te traag is, is dat elke ronde.
  */
-export function effort(render: (seed: number) => unknown, seeds: readonly number[]): number {
+export function effort(render: (seed: number) => unknown, seeds: readonly number[], limit: number): number {
   let fastest = Infinity;
   let reference = Infinity;
-  for (const seed of seeds) {
-    fastest = Math.min(fastest, timeOf(() => render(seed)));
-    reference = Math.min(reference, timeOf(yardstick));
+  for (let round = 0; round < 5 && !(fastest / reference < limit); round++) {
+    for (const seed of seeds) {
+      fastest = Math.min(fastest, timeOf(() => render(seed)));
+      reference = Math.min(reference, timeOf(yardstick));
+    }
   }
   return fastest / reference;
 }

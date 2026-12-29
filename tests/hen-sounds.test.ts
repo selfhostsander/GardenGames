@@ -41,7 +41,7 @@ describe.each(HEN_SOUNDS)('de opnames van %s', (name) => {
     // De piepjes van het achteruitrijden komen uit een kastje, en dat piept altijd hetzelfde.
     if (name !== 'achteruit') expect(second).not.toEqual(first);
     expect(HEN_RECIPES[name].length).toBeGreaterThan(name.startsWith('klik') ? 0 : 1);
-    expect(effort((seed) => renders[0]!(RATE, seeded(seed)), [1, 2, 3, 4, 5])).toBeLessThan(20);
+    expect(effort((seed) => renders[0]!(RATE, seeded(seed)), [1, 2, 3, 4, 5], 20)).toBeLessThan(20);
   });
 });
 

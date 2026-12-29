@@ -6,21 +6,11 @@ import { GuestRoom } from '../src/net/guestRoom';
 import { HostRoom } from '../src/net/hostRoom';
 import { CHOICES, choiceOf } from '../src/sim/modes';
 import { NO_INPUT, STEP, resolveCollisions, spawnPigeon } from '../src/sim/pigeon';
-import { isOver } from '../src/sim/shape';
-import { CoopTest, HenTest } from './henWorld';
+import { CoopTest, HenTest, hits } from './henWorld';
 import { line } from './line';
 import { walkTo } from './walk';
 
 afterEach(() => vi.unstubAllGlobals());
-
-/** Waar ze doorheen gaat, of undefined als dat nergens is. Over een lage rand springen mag, haar eigen kooi in en uit ook. */
-function hits(hen: GameHen): string | undefined {
-  const own = layout.cages[hen.id];
-  const { x, z } = hen.walker;
-  const height = hen.rig.floor + hen.rig.air;
-  const hit = garden.colliders.find((c) => !(Math.hypot(c.x - own.x, c.z - own.z) < 0.05) && height < c.height - 0.02 && (c.base ?? 0) < height + 0.35 && isOver(c, x, z, 0.06));
-  return hit && `${hen.where} op ${x.toFixed(2)}, ${z.toFixed(2)} in ${hit.x.toFixed(2)}, ${hit.z.toFixed(2)}`;
-}
 
 describe.each(CHOICES)('de kip van %s', (id) => {
   it('loopt naar Start en weer naar huis, zonder ergens doorheen te gaan', () => {
@@ -77,36 +67,6 @@ describe.each(CHOICES)('de kip van %s', (id) => {
 });
 
 describe('alle kippen samen', () => {
-  /** Hoe dicht twee losse kippen bij elkaar zijn, vergeleken met hoe breed ze samen zijn. Een kip in haar kooi telt niet mee. */
-  const tightest = ({ coop }: CoopTest): number => {
-    const loose = [...coop.hens.values()].filter((hen) => hen.isLoose);
-    return Math.min(Infinity, ...loose.flatMap((a, i) => loose.slice(i + 1).map((b) => gapTo(a.walker, b.walker) / (a.girth + b.girth))));
-  };
-
-  it('raken elkaar bij het wisselen niet', () => {
-    const tight: string[] = [];
-    const all: number[] = [];
-    for (const from of CHOICES) {
-      for (const to of CHOICES) {
-        if (from === to) continue;
-        const test = new CoopTest(from).run(1.5);
-        test.state = { ...test.state, choice: to };
-        let least = Infinity;
-        test.run(9, () => {
-          least = Math.min(least, tightest(test));
-          for (const hen of test.coop.hens.values()) expect(hits(hen)).toBeUndefined();
-        }, 1 / 30);
-        all.push(least);
-        if (least < 1) tight.push(`${from} > ${to}: ${least.toFixed(2)}`);
-        expect(test.chosen.where, `${from} > ${to}`).toBe('start');
-        expect(test.coop.hens.get(from)!.where, `${from} > ${to}`).toBe('kooi');
-      }
-    }
-    // Meestal lopen er echt twee tegelijk los.
-    expect(all.filter(Number.isFinite).length).toBeGreaterThan(50);
-    expect(tight).toEqual([]);
-  }, 60_000);
-
   it('laten er na heel snel kiezen precies één los', () => {
     const test = new CoopTest('impostor').run(1.5);
     for (let i = 0; i < 45; i++) {

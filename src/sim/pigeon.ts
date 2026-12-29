@@ -216,16 +216,54 @@ export function spawnPigeon(map: GameMap, index: number): PigeonState {
 }
 
 /** Een voorwerp met hoe ver het hooguit uitsteekt vanaf zijn midden. Allemaal met dezelfde velden, want dat leest een browser een stuk sneller. */
-interface Thing { x: number; z: number; size: number; c: Collider }
-const known = new WeakMap<readonly Collider[], Thing[]>();
+interface Thing { x: number; z: number; size: number; c: Collider; /** De hoeveelste in de lijst van de map. */ i: number }
 
-function thingsOf({ colliders }: GameMap): Thing[] {
+/** Alles waar je in een map tegenaan kunt botsen, met per vakje van de map wat daar dichtbij genoeg voor staat. */
+interface Things {
+  all: Thing[];
+  cloths: Collider[];
+  /** Wordt gevuld zodra er iemand in een vakje komt. */
+  cells: Map<number, Thing[]>;
+}
+
+/** Zijde van een vakje in meters. */
+const CELL = 0.5;
+/** Tot zoveel meter om een plek heen klopt de lijst van zijn vakje. Wie meer ruimte nodig heeft, gaat de hele map langs. */
+const CELL_ROOM = 0.5;
+/** Zover van het midden van een map liggen nog vakjes, in aantal vakjes. */
+const CELLS = 1000;
+const known = new WeakMap<readonly Collider[], Things>();
+
+function thingsOf({ colliders }: GameMap): Things {
   let things = known.get(colliders);
   if (!things) {
-    things = colliders.map((c) => ({ x: c.x, z: c.z, size: c.kind === 'circle' ? c.r : Math.hypot(c.halfW, c.halfD), c }));
+    things = {
+      all: colliders.map((c, i) => ({ x: c.x, z: c.z, size: c.kind === 'circle' ? c.r : Math.hypot(c.halfW, c.halfD), c, i })),
+      cloths: colliders.filter((c) => c.cloth),
+      cells: new Map(),
+    };
     known.set(colliders, things);
   }
   return things;
+}
+
+/**
+ * De voorwerpen die op deze plek binnen `room` meter kunnen staan, in de volgorde van de map. Ruim gekozen: wat er niet bij
+ * zit, raak je hier zeker niet, dus de uitkomst is precies die van de hele map.
+ */
+function thingsNear({ all, cells }: Things, x: number, z: number, room: number): readonly Thing[] {
+  const column = Math.floor(x / CELL);
+  const row = Math.floor(z / CELL);
+  if (!(room <= CELL_ROOM && Math.abs(column) < CELLS && Math.abs(row) < CELLS)) return all;
+  const cell = (column + CELLS) * CELLS * 2 + row + CELLS;
+  let near = cells.get(cell);
+  if (!near) {
+    // Vanaf het midden van het vakje is elke plek erin hooguit een halve diagonaal ver.
+    const reach = CELL_ROOM + CELL * Math.SQRT1_2 + 0.01;
+    near = all.filter(({ c }) => isOver(c, (column + 0.5) * CELL, (row + 0.5) * CELL, reach));
+    cells.set(cell, near);
+  }
+  return near;
 }
 
 /**
@@ -242,7 +280,7 @@ function isFar(thing: Thing, x: number, z: number, room: number): boolean {
 export function groundHeight(x: number, z: number, y: number, map: GameMap): number {
   const margin = PIGEON_RADIUS * 0.6;
   let ground = map.terrain(x, z);
-  for (const thing of thingsOf(map)) {
+  for (const thing of thingsNear(thingsOf(map), x, z, margin)) {
     if (isFar(thing, x, z, margin)) continue;
     const { c } = thing;
     if (c.height > y + stepUp(c) || c.height <= ground) continue;
@@ -254,7 +292,7 @@ export function groundHeight(x: number, z: number, y: number, map: GameMap): num
 /** Onderkant van wat er boven de duif hangt, zoals een tafelblad. */
 function ceilingHeight(x: number, z: number, y: number, map: GameMap): number {
   let ceiling = Infinity;
-  for (const thing of thingsOf(map)) {
+  for (const thing of thingsNear(thingsOf(map), x, z, PIGEON_RADIUS)) {
     if (isFar(thing, x, z, PIGEON_RADIUS)) continue;
     const { c } = thing;
     if (c.base === undefined || c.base >= ceiling || c.base + STEP_UP < y + PIGEON_HEIGHT || pastEnd(c, x, z)) continue;
@@ -272,17 +310,28 @@ function ceilingHeight(x: number, z: number, y: number, map: GameMap): number {
 export function resolveCollisions(
   x: number, z: number, radius: number, map: GameMap, y = 0, from?: { x: number; z: number },
 ): { x: number; z: number } {
-  const jumpsBeside = from !== undefined && y > map.terrain(from.x, from.z) + STEP_UP
-    && !map.colliders.some((c) => c.cloth && isOver(c, from.x, from.z, 0));
   const things = thingsOf(map);
+  // Zonder doek maakt het niet uit.
+  const jumpsBeside = from !== undefined && things.cloths.length > 0 && y > map.terrain(from.x, from.z) + STEP_UP
+    && !things.cloths.some((c) => isOver(c, from.x, from.z, 0));
   // Twee rondes, zodat je niet van het ene voorwerp in het andere geduwd wordt.
   for (let round = 0; round < 2; round++) {
-    for (const thing of things) {
+    let near = thingsNear(things, x, z, radius);
+    for (let k = 0; k < near.length; k++) {
+      const thing = near[k]!;
       if (isFar(thing, x, z, radius)) continue;
       const collider = thing.c;
       const above = y + stepUp(collider) >= collider.height;
       const below = y + PIGEON_HEIGHT <= (collider.base ?? 0) + STEP_UP && !(collider.cloth && jumpsBeside);
-      if (!above && !below && !pastEnd(collider, x, z)) ({ x, z } = pushOut(x, z, radius, collider));
+      if (above || below || pastEnd(collider, x, z)) continue;
+      const free = pushOut(x, z, radius, collider);
+      const stays = free.x === x && free.z === z;
+      ({ x, z } = free);
+      if (stays) continue;
+      // Misschien sta je nu in een ander vakje. Verder met wat daar na dit voorwerp aan de beurt is.
+      near = thingsNear(things, x, z, radius);
+      k = near.findIndex(({ i }) => i > thing.i) - 1;
+      if (k < -1) break;
     }
     const { minX, maxX, minZ, maxZ } = map.bounds;
     x = Math.min(maxX - radius, Math.max(minX + radius, x));

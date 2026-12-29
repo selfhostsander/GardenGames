@@ -3,13 +3,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { race } from '../src/maps/race';
 import { raceLayout } from '../src/maps/raceLayout';
 import { raceThings } from '../src/maps/raceThings';
-import { placeOn, spotAt, type TrackPoint } from '../src/maps/track';
+import { nearestOn, placeOn, spotAt, type TrackPoint } from '../src/maps/track';
 import type { GameMap } from '../src/maps/types';
 import { NO_INPUT, PIGEON_RADIUS, STEP, resolveCollisions, spawnPigeon, stepPigeon, type PigeonState } from '../src/sim/pigeon';
 import { CROWD, Ceremony, DEPTH, WIDEST, placeAt, shootPodium } from '../src/sim/podium';
 import { isOver } from '../src/sim/shape';
 import { fakeCanvas } from './fakeCanvas';
 import { findGaps } from './gaps';
+import { seeded } from './seeded';
 
 const { track, bounds } = race;
 const { pool } = raceLayout;
@@ -72,6 +73,22 @@ describe('de racebaan', () => {
     }
     expect(placeOn(track, -10, 11).isOn).toBe(false);
     expect(placeOn(track, -10, 11).room).toBeLessThan(-1);
+  });
+
+  it.each(lines)('vindt op %s het dichtstbijzijnde punt van de hele lijn, waar je ook staat', (_, line) => {
+    const random = seeded(4);
+    for (let i = 0; i < 4000; i++) {
+      const [x, z] = [bounds.minX - 2 + random() * (bounds.maxX - bounds.minX + 4), bounds.minZ - 2 + random() * (bounds.maxZ - bounds.minZ + 4)];
+      let [away, at] = [Infinity, 0];
+      for (let k = 1; k < line.length; k++) {
+        const [a, b] = [line[k - 1]!, line[k]!];
+        const share = Math.min(1, Math.max(0, ((x - a.x) * (b.x - a.x) + (z - a.z) * (b.z - a.z)) / (b.at - a.at) ** 2));
+        const far = Math.hypot(x - a.x - (b.x - a.x) * share, z - a.z - (b.z - a.z) * share);
+        if (far < away) [away, at] = [far, a.at + (b.at - a.at) * share];
+      }
+      const found = nearestOn(line, x, z);
+      if (found.away !== away || found.at !== at) expect.fail(`op ${x}, ${z}: ${found.at} in plaats van ${at}`);
+    }
   });
 
   it('gaat door zand en over hout', () => {

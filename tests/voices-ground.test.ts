@@ -53,7 +53,7 @@ describe.each(SOUNDS)('$name', ({ render, longest }) => {
   });
 
   it('is snel berekend', () => {
-    expect(effort((seed) => render(48000, seeded(seed)), SEEDS)).toBeLessThan(10);
+    expect(effort((seed) => render(48000, seeded(seed)), SEEDS, 10)).toBeLessThan(10);
   });
 });
 

@@ -74,7 +74,8 @@ describe.each(sounds)('$name', ({ kind, render }) => {
   });
 
   it('is snel berekend', () => {
-    expect(effort((seed) => render(48000, seeded(seed)), SEEDS)).toBeLessThan(render === crow ? 20 : 10);
+    const limit = render === crow ? 20 : 10;
+    expect(effort((seed) => render(48000, seeded(seed)), SEEDS, limit)).toBeLessThan(limit);
   });
 });
 

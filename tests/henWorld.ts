@@ -1,5 +1,5 @@
 import type { HenSound } from '../src/audio/henSounds';
-import { garden } from '../src/maps/garden';
+import { garden, layout } from '../src/maps/garden';
 import type { GameMap } from '../src/maps/types';
 import { allHens } from '../src/render/animals/chicken';
 import { Coop, HENS, type CoopState } from '../src/render/hens/coop';
@@ -7,6 +7,7 @@ import type { GameHen } from '../src/render/hens/hen';
 import type { CageDoor, HenWorld } from '../src/render/hens/world';
 import { CHOICES, type GameChoice } from '../src/sim/modes';
 import { groundHeight } from '../src/sim/pigeon';
+import { isOver } from '../src/sim/shape';
 import { vi } from 'vitest';
 import { fakeCanvas } from './fakeCanvas';
 
@@ -50,6 +51,15 @@ export class HenTest {
     }
     return this;
   }
+}
+
+/** Waar ze doorheen gaat, of undefined als dat nergens is. Over een lage rand springen mag, haar eigen kooi in en uit ook. */
+export function hits(hen: GameHen): string | undefined {
+  const own = layout.cages[hen.id];
+  const { x, z } = hen.walker;
+  const height = hen.rig.floor + hen.rig.air;
+  const hit = garden.colliders.find((c) => !(Math.hypot(c.x - own.x, c.z - own.z) < 0.05) && height < c.height - 0.02 && (c.base ?? 0) < height + 0.35 && isOver(c, x, z, 0.06));
+  return hit && `${hen.where} op ${x.toFixed(2)}, ${z.toFixed(2)} in ${hit.x.toFixed(2)}, ${hit.z.toFixed(2)}`;
 }
 
 /** Alle negen kippen zoals het spel ze aanstuurt, met nagemaakte deurtjes en zonder beeld. */

@@ -89,12 +89,17 @@ export class Kit {
     for (let i = 0; i < count; i++) {
       const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
       tint.toArray(colors, i * 3);
-      gloss.set([rough, metal, 0.03, 0], i * 4);
+      // Getal voor getal: voor elk punt een lijstje maken is hier merkbaar trager.
+      gloss[i * 4] = rough;
+      gloss[i * 4 + 1] = metal;
+      gloss[i * 4 + 2] = 0.03;
       // Wat laag zit wordt het vuilst. Een wiel draait, dus dat is rondom even vuil.
       dirt[i] = wear * (isWheel ? 0.62 : 0.12 + 0.88 * (1 - THREE.MathUtils.smoothstep(y, 0.08, 0.27)));
       const [bone, other, share] = typeof pull === 'number' ? [pull, pull, 0] : pull(x, y, z);
-      index.set([bone, other, 0, 0], i * 4);
-      weight.set([1 - share, share, 0, 0], i * 4);
+      index[i * 4] = bone;
+      index[i * 4 + 1] = other;
+      weight[i * 4] = 1 - share;
+      weight[i * 4 + 1] = share;
     }
     const piece = new THREE.BufferGeometry();
     piece.setAttribute('position', at);
