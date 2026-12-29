@@ -79,14 +79,14 @@ const horn = (start: number, seconds: number, hz: number, loud: number, more: Pa
 // --- De recepten ---
 
 const creak = (long: number) => mix((random) => {
-  // Een scharnier plakt en schiet los: een piepje dat trilt en zijn eigen gang gaat. De tik is het deurtje dat bovenaan stopt.
+  // Een scharnier plakt en schiet los: een piepje dat trilt en zijn eigen gang gaat. De tik is het deurtje dat op het dak valt, zie `Cage` in render/cages.ts.
   const [low, top] = [between(random, 430, 480), between(random, 640, 720)];
   return {
     songs: [
       { start: 0.09, seconds: 0.2 * long, pitch: [[0, low], [0.6, top], [1, top * 0.9]], loud: [[0, 0], [0.3, 0.5], [1, 0]], throat: [[900, 900, 2, 1], [1700, 1700, 3, 0.4]], bright: 3, roll: [between(random, 30, 38), 0.6, 0.1], breath: 0.15 },
-      { start: 0.12 + 0.2 * long, seconds: 0.26 * long, pitch: [[0, top * 0.8], [0.3, top * 1.12], [1, low * 1.1]], loud: [[0, 0], [0.25, 0.7], [1, 0]], throat: [[900, 900, 2, 1], [1700, 1700, 3, 0.4]], bright: 3, roll: [between(random, 24, 30), 0.6, 0.1], breath: 0.15 },
+      { start: 0.14 + 0.2 * long, seconds: 0.42 * long, pitch: [[0, top * 0.8], [0.3, top * 1.12], [1, low * 1.1]], loud: [[0, 0], [0.25, 0.7], [1, 0]], throat: [[900, 900, 2, 1], [1700, 1700, 3, 0.4]], bright: 3, roll: [between(random, 24, 30), 0.6, 0.1], breath: 0.15 },
     ],
-    tones: [clink(0.68, 900, 0.5, 0.05), thud(0.68, 260, 0.6).tone],
+    tones: [clink(0.9, 900, 0.5, 0.05), thud(0.9, 260, 0.6).tone],
   };
 });
 
