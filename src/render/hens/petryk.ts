@@ -5,7 +5,7 @@ import { JOINT } from '../animals/bird';
 import { clamp, smooth } from '../animals/flesh';
 import { PLAN } from '../animals/chicken';
 import { Spring } from './fitting';
-import { GameHen, type Where } from './hen';
+import { DISH, GameHen, type Where } from './hen';
 import { gapTo, headingTo, type Spot } from './mover';
 import { Chase, FEEDS, FEEDS_LOW, type Lead } from './petrykChase';
 import { dropTail, growTufts } from './petrykGear';
@@ -50,6 +50,8 @@ export class PetrykHen extends GameHen {
 
   constructor(door: CageDoor) {
     super('petryk', 'white', door);
+    // Ze pikt graantjes uit het stro: boven haar bakje in de hoek steekt er een pluim door de tralies.
+    Object.assign(this.dish, this.local(0.03, DISH.front - 0.02));
     dropTail(this.rig);
     this.props.add(this.child.baby.herald);
     this.rig.root.traverse((part) => {
@@ -340,15 +342,13 @@ export class PetrykHen extends GameHen {
     const step = Math.sin(this.rig.gait.phase * Math.PI * 4) * clamp(walker.speed);
     // Door het deurtje gaan ze plat, anders komen ze tegen de lat.
     const flat = this.where !== 'kooi' && this.inLane ? 0.45 : 0;
-    // Boven haar voerbakje vouwt ze ze naar achteren, vrij van de tralies.
-    const back = this.where === 'kooi' ? clamp(now.nod) * 1.1 : 0;
     this.flaps.forEach(({ up, tip, sweep }, i) => {
       const side = i ? 1 : -1;
       const { short, long } = this.tufts[i]!;
       const goal = 0.3 * clamp(fright * 1.5) - flat + step * 0.1 - drop * 0.06 + now.cock * side * 0.2;
       up.update(goal, dt);
       tip.update(up.now * 1.5, dt);
-      sweep.update(clamp(walker.speed * 0.3, 0, 0.45) - walker.turning * side * 0.05 + now.look * side * 0.08 + back, dt);
+      sweep.update(clamp(walker.speed * 0.3, 0, 0.45) - walker.turning * side * 0.05 + now.look * side * 0.08, dt);
       short.rotation.set(0, -side * sweep.now * 0.6, side * up.now * 0.7);
       long.rotation.set(0, -side * sweep.now, side * clamp(tip.now, -0.7, 0.6));
     });
