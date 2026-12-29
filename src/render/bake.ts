@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { keepLights } from './lights';
+import { asOne } from './patchwork';
 import { familyOf, together } from './surface';
 import { unstick } from './unstick';
 import { weld } from './weld';
@@ -53,30 +54,26 @@ function merge(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometr
 export function bake(root: THREE.Object3D): THREE.Group {
   root.updateMatrixWorld(true);
   const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
-  const members = new Map<string, Set<THREE.Material>>();
   root.traverse((object) => {
-    if (!(object instanceof THREE.Mesh) || Array.isArray(object.material)) return;
-    meshes.push(object);
-    const family = familyOf(object.material);
-    if (family) members.set(family, (members.get(family) ?? new Set()).add(object.material));
+    if (object instanceof THREE.Mesh && !Array.isArray(object.material)) meshes.push(object);
   });
   const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
   for (const object of meshes) {
     const geometry = weld(object.geometry).clone().applyMatrix4(object.matrixWorld);
     // Een gespiegelde vorm staat binnenstebuiten.
     if (object.matrixWorld.determinant() < 0) flip(geometry);
-    const family = familyOf(object.material);
-    const isAlone = !family || members.get(family)!.size === 1;
-    const material = isAlone ? object.material : together(object.material as THREE.MeshStandardMaterial, geometry);
+    // Ook wie de enige van zijn familie is, neemt haar materiaal: dat scheelt een shader.
+    const material = familyOf(object.material) ? together(object.material as THREE.MeshStandardMaterial, geometry) : object.material;
     byMaterial.set(material, [...(byMaterial.get(material) ?? []), geometry]);
   }
   const baked = new THREE.Group();
   baked.name = root.name;
   for (const [material, geometries] of byMaterial) {
-    const mesh = new THREE.Mesh(merge(geometries), material);
-    mesh.receiveShadow = true;
     // Blad geeft schaduw met gaten erin en heeft daar een eigen materiaal voor.
-    mesh.customDepthMaterial = (material.userData as { depth?: THREE.Material }).depth;
+    const { depth } = material.userData as { depth?: THREE.Material };
+    const mesh = depth ? asOne(merge(geometries), material) : new THREE.Mesh(merge(geometries), material);
+    mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depth;
     baked.add(mesh);
   }
   return baked;

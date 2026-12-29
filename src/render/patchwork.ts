@@ -11,6 +11,14 @@ interface Batch { material: THREE.Material; depth: THREE.Material | undefined; c
 
 const SIZES = { position: 3, normal: 3, uv: 2, color: 3, leaf: 4 } as const;
 
+/** Een samengevoegde vorm als het enige stuk van een InstancedMesh. Dan deelt hij zijn shader met planten die per stuk getekend worden. */
+export function asOne(shape: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(shape, material, 1);
+  mesh.setMatrixAt(0, new THREE.Matrix4());
+  mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  return mesh;
+}
+
 /** Voegt alle InstancedMeshes onder `root` samen. `cell` geeft een naam aan de plek waar een plant staat. */
 export function patchwork(root: THREE.Object3D, cell: Cell): THREE.Group {
   root.updateMatrixWorld(true);
@@ -41,7 +49,7 @@ export function patchwork(root: THREE.Object3D, cell: Cell): THREE.Group {
   // Anders voegt `bakeGarden` alle plekken weer samen.
   whole.userData.apart = true;
   for (const { material, depth, castShadow, loose, pieces } of batches.values()) {
-    const mesh = new THREE.Mesh(join(pieces, home), material);
+    const mesh = asOne(join(pieces, home), material);
     Object.assign(mesh, { castShadow, receiveShadow: true, customDepthMaterial: depth });
     if (loose !== undefined) mesh.userData.loose = loose;
     whole.add(mesh);

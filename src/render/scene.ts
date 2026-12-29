@@ -49,9 +49,9 @@ import { fadeRooms, isLighting, lightRooms, relightRooms, setOutside, setRooms, 
 import { buildSail } from './sail';
 import { SandSpray } from './sandSpray';
 import { drawsFloats, SUN } from './sky';
-import { translateShadow } from './shadowShaders';
+import { shareCasters, translateShadow } from './shadowShaders';
 import { Sharpness } from './sharpness';
-import { MOST_FEET, WORLD } from './surface';
+import { MOST_FEET, WORLD, joinFamilies } from './surface';
 import { WashView } from './wash/washView';
 import { buildWheat } from './wheat';
 import { LOOKS } from './weather';
@@ -159,6 +159,12 @@ function newcomersIn(root: THREE.Object3D): Newcomer[] {
   return [...all.values()];
 }
 
+/** Laat iets nieuws zo veel mogelijk shaders delen met wat er al staat. */
+function fewShaders(object: THREE.Object3D): void {
+  joinFamilies(object);
+  shareCasters(object);
+}
+
 export class SceneView {
   readonly garden: GardenView;
   private readonly renderer: THREE.WebGLRenderer;
@@ -256,12 +262,13 @@ export class SceneView {
     this.spray = new SandSpray(tier === 'laag');
     this.motes.cover(map);
     this.adrift.add(this.motes.root, this.weather.root);
+    this.scene.addEventListener('childadded', ({ child }) => fewShaders(child));
     this.scene.add(this.spray.root, this.adrift, this.stage.root, this.football.root, warmFeather());
     this.garden = buildGarden();
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
-    this.coop = new Coop(this.garden.cages, undefined, (hen) => this.translateWhole(hen));
+    this.coop = new Coop(this.garden.cages, undefined, (hen) => { fewShaders(hen); return this.translateWhole(hen); });
     this.hose = new HoseView(this.garden.bowlGlow);
     this.wash = new WashView(this.garden.bowlGlow);
     this.garden.root.add(this.hose.root, this.wash.root);

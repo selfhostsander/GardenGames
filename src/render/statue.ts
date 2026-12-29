@@ -155,7 +155,9 @@ export function falconStatue({ head: turn, lean }: FalconPose, rough = quality()
 /** Het snijwerk: hoogte in meters, donker in de groeven, en de donkere tekening van een valk. */
 const CARVING_GLSL = /* glsl */`
 struct Cut { float height; float deep; float mark; };
-float fine( vec3 p ) { return placeNoise( p ) * 0.55 + placeNoise( p * 2.3 + 4.0 ) * 0.3 + placeNoise( p * 5.1 + 9.0 ) * 0.15; }
+// Alle ruis uitrekenen kost van dichtbij een kwart van het hele beeld. Dat doen we alleen voor de vlekken. De korrel zoeken we op.
+float blotches( vec3 p ) { return placeNoise( p ) * 0.55 + placeNoise( p * 2.3 + 4.0 ) * 0.3 + speckle( p * 5.1 + 9.0 ) * 0.15; }
+float grain( vec3 p ) { return speckle( p ) * 0.55 + speckle( p * 2.3 + 4.0 ) * 0.3 + speckle( p * 5.1 + 9.0 ) * 0.15; }
 float chanceAt( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 /** Veren als dakpannen: x telt de veren naast elkaar, y de rijen omlaag. Geeft de hoogte van 0 tot 1 en de schaduw onder een rand. */
 vec2 feathers( vec2 p, float pointed ) {
@@ -251,8 +253,8 @@ Cut carve( vec3 r, vec2 plume, vec4 zone ) {
   return Cut( cut.x, cut.y, mark );
 }`;
 
-/** Een materiaal dat het snijwerk uitvoert. `paint` zet `h` (hoogte in meters), `diffuseColor` en `rough`. */
-function carved(key: string, helpers: string, height: string, paint: string): THREE.MeshStandardMaterial {
+/** Een materiaal dat het snijwerk uitvoert. `first` rekent één keer uit wat bij de buurpunten hetzelfde is. `paint` zet `h` (hoogte in meters), `diffuseColor` en `rough`. */
+function carved(key: string, helpers: string, first: string, height: string, paint: string): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), {
     patches: 0.06, key,
     extend: (shader) => {
@@ -274,6 +276,7 @@ function carved(key: string, helpers: string, height: string, paint: string): TH
           Cut cut = carve( vRest, vPlume, vZone );
           vec3 facing = inverseTransformDirection( normalize( vNormal ), viewMatrix );
           float roughHere = 0.9;
+          ${first}
           bend0 = heightAt( vRest, vPlume, vZone, cut );
           vec3 restX = dFdx( vRest ), restY = dFdy( vRest );
           float pixel = sqrt( dot( restX, restX ) + dot( restY, restY ) );
@@ -300,35 +303,38 @@ let stone: THREE.MeshStandardMaterial | null = null;
 let oak: THREE.MeshStandardMaterial | null = null;
 
 /** Kalksteen die al jaren buiten staat: afgesleten randen, zwarte strepen van het regenwater, en korstmos. */
-export const falconStone = () => (stone ??= carved('stenen valk', '', /* glsl */`
-    // Regen heeft de ene plek veel verder afgesleten dan de andere.
-    float worn = clamp( 1.5 * fine( r * 7.0 + 3.0 ) + 0.12, 0.25, 1.0 );
-    float pits = smoothstep( 0.6, 0.8, placeNoise( r * 88.0 ) ) * smoothstep( 0.35, 0.6, placeNoise( r * 11.0 + 5.0 ) );
+export const falconStone = () => (stone ??= carved('stenen valk', `
+  // Regen heeft de ene plek veel verder afgesleten dan de andere.
+  float worn, pitted;`, `
+    worn = clamp( 1.5 * blotches( vRest * 7.0 + 3.0 ) + 0.12, 0.25, 1.0 );
+    pitted = smoothstep( 0.35, 0.6, placeNoise( vRest * 11.0 + 5.0 ) );`, /* glsl */`
+    float pits = smoothstep( 0.6, 0.8, speckle( r * 88.0 ) ) * pitted;
     float pupil = cut.mark * ( 1.0 - smoothstep( 0.026, 0.028, length( vec3( abs( r.x ), r.yz ) - vec3( ${EYE.join(', ')} ) ) ) );
-    return cut.height * worn + 0.003 * fine( r * 30.0 ) + 0.0014 * placeNoise( r * 190.0 ) + 0.0007 * placeNoise( r * 480.0 ) - 0.0032 * pits - 0.004 * pupil;`, /* glsl */`
-    float cloudy = fine( vRest * 5.0 ), rough_ = fine( vRest * 26.0 + 5.0 );
-    float grit = smoothstep( 0.2, 0.8, placeNoise( vRest * 330.0 ) * 0.5 + placeNoise( vRest * 790.0 + 3.0 ) * 0.5 );
+    return cut.height * worn + 0.003 * grain( r * 30.0 ) + 0.0014 * speckle( r * 190.0 ) + 0.0007 * speckle( r * 480.0 ) - 0.0032 * pits - 0.004 * pupil;`, /* glsl */`
+    float cloudy = blotches( vRest * 5.0 ), rough_ = grain( vRest * 26.0 + 5.0 );
+    float grit = smoothstep( 0.2, 0.8, speckle( vRest * 330.0 ) * 0.5 + speckle( vRest * 790.0 + 3.0 ) * 0.5 );
     vec3 c = mix( vec3( 0.2, 0.185, 0.155 ), vec3( 0.36, 0.335, 0.28 ), cloudy * 0.6 + rough_ * 0.5 ) * ( 0.7 + 0.5 * grit );
-    c = mix( c, vec3( 0.24, 0.18, 0.115 ), 0.5 * smoothstep( 0.52, 0.75, fine( vRest * 3.1 + 8.0 ) ) );
+    c = mix( c, vec3( 0.24, 0.18, 0.115 ), 0.5 * smoothstep( 0.52, 0.75, blotches( vRest * 3.1 + 8.0 ) ) );
     // De hoogste randen zijn schoon gewaaid.
     c *= 1.0 + 0.35 * smoothstep( 0.6, 1.0, cut.height * 110.0 ) * ( 1.0 - vZone.w );
     // Water loopt van de kruin en de schouders naar beneden en laat zwarte aanslag achter.
     float run = placeNoise( vec3( vPlace.x * 26.0, vPlace.y * 1.6, vPlace.z * 26.0 ) ) * 0.6 + placeNoise( vec3( vPlace.x * 71.0, vPlace.y * 3.4, vPlace.z * 71.0 ) ) * 0.4;
-    float wet = smoothstep( 0.44, 0.66, run + 0.1 * facing.y ) * smoothstep( -0.8, -0.1, facing.y ) * smoothstep( 0.3, 0.6, fine( vRest * 3.4 + 20.0 ) );
+    float wet = smoothstep( 0.44, 0.66, run + 0.1 * facing.y ) * smoothstep( -0.8, -0.1, facing.y ) * smoothstep( 0.3, 0.6, blotches( vRest * 3.4 + 20.0 ) );
     float crown = smoothstep( 0.3, 0.85, facing.y + 0.35 * ( rough_ - 0.5 ) );
     c = mix( c, c * vec3( 0.24, 0.25, 0.23 ), clamp( max( wet * 0.85, crown * 0.8 ), 0.0, 1.0 ) );
     c *= 1.0 - 0.72 * cut.deep;
     c *= 1.0 - 0.45 * cut.mark * step( 0.7, vRest.y );
     // Korstmos: grijsgroene en oranjegele plakkaten met een lichte rand.
-    float pale = placeNoise( vRest * 19.0 + 31.0 ) * 0.45 + placeNoise( vRest * 58.0 ) * 0.27 + placeNoise( vRest * 210.0 ) * 0.28;
-    float crust = smoothstep( 0.55, 0.6, pale ) * smoothstep( 0.42, 0.6, fine( vRest * 3.7 + 14.0 ) );
+    // De verschuiving van 7 houdt het neusgat vrij.
+    float pale = placeNoise( vRest * 19.0 + 31.0 ) * 0.45 + speckle( vRest * 58.0 + 7.0 ) * 0.27 + speckle( vRest * 210.0 + 7.0 ) * 0.28;
+    float crust = smoothstep( 0.55, 0.6, pale ) * smoothstep( 0.42, 0.6, blotches( vRest * 3.7 + 14.0 ) );
     c = mix( c, mix( vec3( 0.3, 0.32, 0.24 ), vec3( 0.13, 0.155, 0.1 ), grit ), crust * 0.75 );
-    float gold = placeNoise( vRest * 27.0 + 71.0 ) * 0.5 + placeNoise( vRest * 83.0 ) * 0.27 + placeNoise( vRest * 260.0 ) * 0.23;
-    float spot = smoothstep( 0.62, 0.67, gold + 0.04 * facing.y ) * smoothstep( 0.48, 0.62, fine( vRest * 3.0 + 40.0 ) );
+    float gold = placeNoise( vRest * 27.0 + 71.0 ) * 0.5 + speckle( vRest * 83.0 ) * 0.27 + speckle( vRest * 260.0 ) * 0.23;
+    float spot = smoothstep( 0.62, 0.67, gold + 0.04 * facing.y ) * smoothstep( 0.48, 0.62, blotches( vRest * 3.0 + 40.0 ) );
     c = mix( c, mix( vec3( 0.36, 0.2, 0.035 ), vec3( 0.22, 0.115, 0.018 ), grit ), spot * 0.85 );
     // Mos in de hoekjes onderaan.
     float low = 1.0 - smoothstep( 0.04, 0.3, vRest.y + 0.16 * cloudy );
-    c = mix( c, vec3( 0.045, 0.066, 0.014 ), low * smoothstep( 0.3, 0.65, cut.deep * 0.7 + 0.6 * placeNoise( vRest * 60.0 ) ) * 0.85 );
+    c = mix( c, vec3( 0.045, 0.066, 0.014 ), low * smoothstep( 0.3, 0.65, cut.deep * 0.7 + 0.6 * speckle( vRest * 60.0 ) ) * 0.85 );
     diffuseColor.rgb = c;
     roughHere = 0.86 + 0.1 * grit;`));
 
@@ -355,16 +361,16 @@ export const falconOak = () => (oak ??= carved('houten valk', /* glsl */`
     cell.y += 1.7 * placeNoise( vec3( floor( cell.xz ), 2.0 ) * 3.7 );
     vec2 f = fract( cell.xz + 0.3 * placeNoise( r * 20.0 ) ) - 0.5;
     return dot( f, f ) + 0.5 * pow( abs( fract( cell.y ) - 0.5 ), 2.0 );
-  }`, /* glsl */`
-    float fibre = placeNoise( vec3( r.x * 420.0, r.y * 12.0, r.z * 420.0 ) );
+  }`, '', /* glsl */`
+    float fibre = speckle( vec3( r.x * 420.0, r.y * 12.0, r.z * 420.0 ) );
     float ring = ringAt( r ) * 120.0;
     float smooth_ = 1.0 - 0.75 * smoothstep( 0.3, 0.7, zone.z );
     return cut.height * 1.12 + 0.0034 * gouge( r ) * smooth_ + 0.0007 * fibre + 0.0003 * sin( ring * 6.2831853 ) - 0.007 * cracks( r );`, /* glsl */`
     float ring = ringAt( vRest ) * 120.0;
     float wide = fwidth( ring );
     float late = mix( smoothstep( 0.25, 0.85, fract( ring ) ) * ( 1.0 - smoothstep( 0.9, 1.0, fract( ring ) ) ), 0.35, smoothstep( 0.35, 0.8, wide ) );
-    float fibre = placeNoise( vec3( vRest.x * 420.0, vRest.y * 12.0, vRest.z * 420.0 ) );
-    float cloudy = fine( vRest * 6.0 );
+    float fibre = speckle( vec3( vRest.x * 420.0, vRest.y * 12.0, vRest.z * 420.0 ) );
+    float cloudy = blotches( vRest * 6.0 );
     vec3 c = mix( vec3( 0.46, 0.27, 0.115 ), vec3( 0.25, 0.125, 0.045 ), late * 0.8 );
     c = mix( c, vec3( 0.5, 0.34, 0.18 ), 0.4 * cloudy ) * ( 0.62 + 0.7 * fibre );
     // Regen en zon maken het hout van boven grijs.

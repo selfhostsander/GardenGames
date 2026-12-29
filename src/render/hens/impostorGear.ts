@@ -237,7 +237,7 @@ export function magnifier(): Magnifier {
   const lid = (up: number) => add(big, colored(new THREE.CircleGeometry(LENS - 0.0005, 28, up > 0 ? 0 : Math.PI, Math.PI), '#7f2a20'), eyeball, false);
   const [upper, lower] = [lid(1), lid(-1)];
 
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#dcedf5', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#dcedf5', roughness: 0.03, metalness: 0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1 });
   const bulge = new THREE.SphereGeometry(0.075, 28, 6, 0, Math.PI * 2, 0, Math.asin(LENS / 0.075)).rotateX(Math.PI / 2).translate(0, 0, -0.075 * Math.cos(Math.asin(LENS / 0.075)));
   const pane = add(root, bulge, glass, false);
   pane.renderOrder = 5;

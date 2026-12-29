@@ -7,6 +7,7 @@ import { ELBOW, SHOULDER, WRIST, clothFabrics, clothParts, sleeveClothes, type G
 import { ABOVE_SHADOW } from './groundShadow';
 import { createLeaf } from './leaf';
 import { quality } from './quality';
+import { shareCasters } from './shadowShaders';
 
 const NECK = { y: 0.782, z: 0 };
 /** Een kindje heeft een groot hoofd voor zijn lijf. */
@@ -42,6 +43,7 @@ export const hang: Hang = (parent, make, skeleton) => {
   const lod = new THREE.LOD();
   if (quality().tier === 'laag') lod.addLevel(level(false));
   else lod.addLevel(level(true)).addLevel(level(false), FAR, 0.08);
+  shareCasters(lod);
   parent.add(lod);
   return meshes;
 };

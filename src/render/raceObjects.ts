@@ -147,7 +147,7 @@ function netting(): THREE.Material {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(90, 14);
   map.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9 });
+  return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.9 });
 }
 
 function buildTrampoline(root: THREE.Object3D): void {

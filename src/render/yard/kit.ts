@@ -112,7 +112,12 @@ function sliceShape(whole: THREE.Mesh<THREE.BufferGeometry>, count: number): THR
     for (const i of list) box.expandByPoint(at.fromBufferAttribute(position, i));
     shape.boundingBox = box;
     shape.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    return new THREE.Mesh(shape, whole.material);
+    if (!(whole instanceof THREE.InstancedMesh)) return new THREE.Mesh(shape, whole.material);
+    // Samengevoegd blad is het enige stuk van een groep, zie `asOne`. Dat blijft zo.
+    const part = new THREE.InstancedMesh(shape, whole.material, 1);
+    part.instanceMatrix.copy(whole.instanceMatrix);
+    if (whole.instanceColor) part.setColorAt(0, whole.getColorAt(0, new THREE.Color()) ?? new THREE.Color());
+    return part;
   });
 }
 
@@ -127,7 +132,7 @@ export function slice(root: THREE.Object3D): void {
   const least = SLICE.triangles[isRich() ? 'rich' : 'plain'];
   for (const whole of all) {
     const { geometry } = whole;
-    const isCopies = whole instanceof THREE.InstancedMesh;
+    const isCopies = whole instanceof THREE.InstancedMesh && whole.count > 1;
     const triangles = ((geometry.index ?? geometry.attributes.position!).count / 3) * (isCopies ? whole.count : 1);
     if (triangles < least) continue;
     if (isCopies) whole.computeBoundingSphere();

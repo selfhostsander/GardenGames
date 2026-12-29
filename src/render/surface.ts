@@ -40,7 +40,10 @@ const DAPPLE_MAP = { value: dapples() };
 /** Zoals `placeNoise`, maar opgezocht: voor vlekken over grote stukken beeld. Herhaalt zich na 32 vakjes. */
 const DAPPLE_GLSL = /* glsl */`
 uniform mediump sampler3D dappleMap;
-float dapple( vec3 x ) { vec3 i = floor( x ), f = x - i; return texture( dappleMap, ( i + f * f * ( 3.0 - 2.0 * f ) + 0.5 ) / ${DAPPLES}.0 ).r; }`;
+vec3 dappleSpot( vec3 x ) { vec3 i = floor( x ), f = x - i; return ( i + f * f * ( 3.0 - 2.0 * f ) + 0.5 ) / ${DAPPLES}.0; }
+float dapple( vec3 x ) { return texture( dappleMap, dappleSpot( x ) ).r; }
+/** Hetzelfde, maar ook van ver even scherp. Mag in een \`if\`. */
+float speckle( vec3 x ) { return textureLod( dappleMap, dappleSpot( x ), 0.0 ).r; }`;
 
 const NOISE_GLSL = /* glsl */`
 float placeHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -269,6 +272,8 @@ interface Family {
   key: string;
   patches: number;
   grime: number;
+  /** Lost op als de camera er tegenaan zit. De familie kan dat niet. */
+  fades: boolean;
   /** Maakt het ene materiaal waar de hele familie mee getekend kan worden. */
   build: () => THREE.MeshStandardMaterial;
 }
@@ -298,6 +303,37 @@ export function together(material: THREE.MeshStandardMaterial, geometry: THREE.B
   return known;
 }
 
+const dressed = new WeakMap<THREE.BufferGeometry, Map<THREE.Material, THREE.BufferGeometry>>();
+
+/**
+ * Geeft losse dingen het materiaal van hun familie, zoals `bake` dat voor vaste dingen doet. Dat scheelt shaders: met te veel
+ * verschillende in één beeld maakt een Mac of iPhone ze elk beeld allemaal opnieuw. Zie "Zo min mogelijk shaders" in PLAN.md.
+ */
+export function joinFamilies(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+    const { geometry, material } = object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    if (object instanceof THREE.InstancedMesh) {
+      // Een groep met en een zonder kleur per stuk zijn twee shaders.
+      if (!object.instanceColor) object.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(object.instanceMatrix.count * 3).fill(1), 3);
+      return;
+    }
+    if (object instanceof THREE.SkinnedMesh || geometry.morphAttributes.position || !familyOf(material) || families.get(material)!.fades) return;
+    const known = dressed.get(geometry) ?? new Map<THREE.Material, THREE.BufferGeometry>();
+    dressed.set(geometry, known);
+    let own = known.get(material);
+    if (!own) {
+      // De punten zelf blijven gedeeld, dus wie die verplaatst, verplaatst ze hier ook.
+      own = new THREE.BufferGeometry().setIndex(geometry.index);
+      for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
+      Object.assign(own, { groups: geometry.groups, drawRange: geometry.drawRange, boundingBox: geometry.boundingBox, boundingSphere: geometry.boundingSphere, userData: geometry.userData });
+      known.set(material, own);
+    }
+    object.geometry = own;
+    object.material = together(material, own);
+  });
+}
+
 /**
  * Een echt oppervlak, zoals `surface('baksteen')`. De vorm heeft een uv in meters nodig: zie src/render/metric.ts.
  * Twee keer hetzelfde vragen geeft hetzelfde materiaal, dan kan het samen getekend worden.
@@ -318,7 +354,7 @@ export function surface(name: SurfaceName, options: SurfaceOptions = {}): THREE.
   // Bij verf met een kleur per hoekpunt gaat die kleur ook over de kale plekken. Dat kan een familie niet.
   if (key && !rest.through && !rest.pooled && !(recipe.painted && vertexColors)) {
     const build = () => surface(name, { relief, side, vertexColors: true, pooled: true });
-    families.set(material, { key: `familie ${name} ${relief} ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, build });
+    families.set(material, { key: `familie ${name} ${relief} ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, fades: Boolean(rest.alive), build });
   }
   if (key) shared.set(key, material);
   return material;
@@ -333,7 +369,7 @@ export function plain(color: THREE.ColorRepresentation, rough = 0.7, metal = 0, 
   const material = finish(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side, vertexColors }), rest);
   if (key && !rest.through && !rest.pooled) {
     const build = () => plain('#ffffff', 1, 0, { side, vertexColors: true, pooled: true });
-    families.set(material, { key: `familie effen ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, build });
+    families.set(material, { key: `familie effen ${side}`, patches: rest.patches ?? PATCHES, grime: rest.grime ?? 0, fades: Boolean(rest.alive), build });
   }
   if (key) shared.set(key, material);
   return material;
