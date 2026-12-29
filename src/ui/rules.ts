@@ -12,7 +12,7 @@ import { CARRY_RUN_TIME, CALL_TIME, CHILD_POINTS, POINTS_PER_SECOND, ROUND_TIME 
 import { ROUND_ANIMALS } from '../sim/round';
 import { HEAD_START, TAGGER_RUN_TIME, TAG_BACK_WAIT, TAG_TIME, TAG_WAIT } from '../sim/tag';
 
-/** De uitleg van elke gamemode, voor het paneel bij de voerbak. */
+/** De uitleg van elke gamemode, voor het paneel bij de kooi. */
 export const rules: Record<GameMode, readonly string[]> = {
   impostor: [
     `In een grote tuin lopen ${ROUND_ANIMALS} dieren. Sommige zijn spelers, de rest is AI.`,

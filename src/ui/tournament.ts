@@ -10,7 +10,7 @@ import { together } from './messages';
 import { arrow, clock } from './petrykHud';
 import type { Panel, UiActions, UiState } from './ui';
 
-/** Het menu bij de voerbak en de tussenstand. De eindstand staat in src/ui/podium.ts. */
+/** Het menu bij de kooi en de tussenstand. De eindstand staat in src/ui/podium.ts. */
 
 const [FIRST, SECOND, THIRD] = PLACE_POINTS;
 

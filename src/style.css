@@ -60,6 +60,9 @@ ul { list-style: none; }
   background: var(--paper); border: 3px solid var(--wood); border-radius: var(--round); white-space: nowrap;
 }
 .prompt { bottom: 17%; display: flex; gap: 10px; align-items: center; font-weight: bold; box-shadow: var(--shadow); }
+.prompt .what { display: grid; line-height: 1.25; }
+/* Bij een kooi staat de naam van het spel boven wat er gebeurt. */
+.prompt b:not([hidden]) + span { font-size: 0.88em; font-weight: 500; }
 .hint { bottom: 20px; }
 kbd {
   display: inline-block; min-width: 1.7em; padding: 1px 6px; text-align: center; font: inherit; font-weight: bold;
