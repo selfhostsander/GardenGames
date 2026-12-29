@@ -96,7 +96,7 @@ Overal **Fredoka**, op de borden en in beeld. Het lettertype zit in het spel zel
 - Fps en versie: Medium, met een zachte donkere schaduw
 
 ### Vlakken en knoppen
-- Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond
+- Vlakken hebben ronde hoeken en een vaste bruine rand; de actieknoppen op een telefoon zijn helemaal rond, en de twee pedalen in de RC-race hoekiger, zodat je ze voelt als pedalen
 - Knoppen hebben een dikkere, donkere onderrand en zakken in als je erop drukt
 
 ### Op een telefoon
@@ -105,6 +105,7 @@ Op een aanraakscherm staat er zo weinig mogelijk tekst over de tuin heen. Een co
 - **Bovenaan op één rij:** links een knopje met het aantal spelers, in de tuin met hoeveel er klaar zijn en in een ronde hoeveel er nog over zijn. Bij Petryk staat daar je plaats, zoals "2e". Tik je erop, dan klapt de lijst uit met de spelers, hun punten of harten en de kamercode met een knop om iemand uit te nodigen. Staat je tuin open voor iedereen, dan staat er een wereldbol bij
 - **Het balkje in het midden** is voor elke gamemode hetzelfde: de tijd, en één teken dat zegt hoe het ervoor staat (wie het blaadje heeft, wie de tikker is, hoeveel er nog verstopt zijn, jouw harten). De renbalk zit erin zolang hij niet vol is. Wat dringend is, staat er in het rood bij. Kijk je mee, dan zie je een oog
 - **Knoppen** hebben een teken: Pik, Spring, Emote en Menu. De eerste drie keer staat het woord eronder. Het menu legt de andere tekens uit
+- **In de RC-race** is er geen joystick. Links zit de rem, rechts het gas, en onderaan in het midden een stuurtje dat met je telefoon meedraait. Een ingetrapt pedaal kantelt en wordt geel
 - **Meldingen:** hooguit één tegelijk, in een paar woorden. Alleen een fout staat er helemaal, en langer
 - **In de tuin:** boven AI-dieren in Free for All staan alleen hartjes. De tekstballon van het kindje komt naast zijn hoofd als er boven geen plek is
 - **Vensters:** de belangrijkste knop staat naast de titel, dus altijd in beeld
@@ -124,7 +125,7 @@ Het spel draait in de webbrowser. Spelers hoeven niets te installeren.
 | Invulvelden, zoals de kamercode | HTML en CSS |
 | Draaien en testen | Vite en Vitest |
 
-Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon loop je met een joystick onder je linkerduim, stuur je door rechts te vegen en zitten pikken en springen onder knoppen. Dat stuurt precies dezelfde invoer naar het spel, dus iedereen speelt met dezelfde regels.
+Het spel werkt met muis en toetsenbord en op een touchscherm. Op een telefoon loop je met een joystick onder je linkerduim, stuur je door rechts te vegen en zitten pikken en springen onder knoppen. In de RC-race zijn er pedalen, en stuur je door te kantelen. Dat stuurt precies dezelfde invoer naar het spel, dus iedereen speelt met dezelfde regels.
 
 Alle dieren, voorwerpen en oppervlakken worden in code gemaakt. De videokaart schildert de oppervlakken zelf als het spel laadt, dus er hoeven geen plaatjes of modellen gedownload te worden. Eigen modellen, bijvoorbeeld uit Blender, kunnen later.
 
@@ -317,6 +318,9 @@ De menigte bestaat niet alleen uit duiven. Spelers kunnen ook een van deze diere
 - **De auto's:** Zandhaas (buggy), Stamper (monstertruck), Opoe (oldtimer), Flits (raceauto), Sjouwer (pick-up) en Knol (tractor). Ze zijn even groot en rijden even goed, dus je kiest alleen hoe je eruitziet. Iedereen krijgt vanzelf een andere auto. Elke auto heeft een eigen kleur en een startnummer.
 - **Het begin:** wie waar in het startvak staat, wordt geloot. Tijdens het aftellen van 10 seconden wissel je met de itemknop van auto.
 - **Rijden:** de topsnelheid is 7 meter per seconde, en daar ben je in 0,8 seconde. Op gras haal je 60% en in zand 78%. In een scherpe bocht glijd je een klein beetje, maar omslaan kan niet. De camera rijdt vanzelf achter je aan. Je stopt tegen alles wat hard is, en andere auto's duw je zacht opzij.
+- **Sturen op een telefoon:** door hem te kantelen als een stuur, liggend en staand. Tot 2 graden gebeurt er niets, rond het midden stuur je heel precies, en bij 25 graden stuur je helemaal in. Dat is ruim voor de hoek waarbij een telefoon zijn beeld omdraait. Android zet het beeld tijdens de race ook vast; een iPhone kan dat niet. Zoals je je telefoon bij de start houdt, is rechtdoor (hooguit 12 graden scheef), en met een tik op het stuurtje zet je dat opnieuw. De sensor staat alleen tijdens een race aan, en de metingen gaan nergens heen.
+- **Toestemming:** een iPhone laat kantelen pas toe na een tik. Die knop staat in het startvak, met één zin uitleg.
+- **Kantelen kan niet:** zonder sensor, zonder toestemming, of als de sensor halverwege stopt, komt er een stuurbalk onder je linkerduim, met in een paar woorden waarom. Wie dat fijner vindt, kiest hem bij Instellingen.
 - **Rondes:** 5 rondes. De baan heeft controlepunten die je op volgorde langs moet, dus een stuk overslaan over het gras levert geen ronde op. De korte weg tussen de bomen mag wel.
 - **Vast of verdwaald:** ook als je een stuk oversloeg of de verkeerde kant op rijdt. Na 3 seconden sta je vanzelf terug bij je laatste controlepunt, met een teller in beeld. Met Spatie of de knop Terug gaat het meteen.
 - **In beeld:** je plaats, je ronde en je item, en een waarschuwing als er van achteren een mol aankomt.

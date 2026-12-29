@@ -17,7 +17,14 @@ Je hoeft niets te installeren, en je hebt geen account en geen uitnodiging nodig
 | Springen | Spatie | **Spring** |
 | Menu | **Esc** | **Menu** rechtsboven |
 
-In de RC-race rijd je: **W** is gas, **S** remmen en achteruit, **A** en **D** sturen. Met **E** of een klik gebruik je je item, en met **Spatie** sta je terug op de baan als je vastzit. Op een telefoon geef je gas en stuur je met de joystick; je item staat op de grote knop, en **Terug** ernaast.
+In de RC-race rijd je: **W** is gas, **S** remmen en achteruit, **A** en **D** sturen. Met **E** of een klik gebruik je je item, en met **Spatie** sta je terug op de baan als je vastzit.
+
+Op een telefoon rijd je de RC-race met pedalen, en stuur je door te kantelen:
+
+- **Gas** zit onder je rechterduim, **Rem** onder je linker. Houd je de rem vast als je stilstaat, dan rijd je achteruit. Je item staat op de ronde knop naast of boven de rem, en **Terug** boven het gas.
+- **Sturen:** houd je telefoon als een stuur vast en draai hem naar links of rechts. Een klein beetje is genoeg. Zoals je hem bij de start houdt, is rechtdoor. Zit je anders gaan zitten? Tik op het **stuurtje** onderaan, dan is het weer recht.
+- **Op een iPhone** tik je in het startvak eerst op **Stuur door te kantelen** en daarna op **Sta toe**. Zonder die tik mag het spel niet weten hoe je je telefoon houdt. Koos je per ongeluk iets anders? Sluit het spel dan helemaal af en open het opnieuw.
+- **Lukt kantelen niet**, of wil je het niet? Dan stuur je met de **stuurbalk** onder je linkerduim. Zelf kiezen kan in het menu bij **Instellingen**, **Sturen in de RC-race**. Hoe je je telefoon houdt, blijft op je telefoon; het spel stuurt alleen door hoe ver je stuur gedraaid is.
 
 Sta je stil, dan draait je dier eerst alleen zijn kop. Kijk je verder opzij, dan draait zijn lijf mee. Pikken en aanvallen gaan altijd de kant op die je kijkt.
 
