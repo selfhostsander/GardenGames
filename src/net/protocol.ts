@@ -21,7 +21,7 @@ import { IMPOSTOR_LIMIT, LONG, PLACE_POINTS, PODIUM_TIME, SHORT, isSelection, ty
 import { HEAD_START, TAG_BACK_WAIT, TAG_TIME, type TagInfo } from '../sim/tag';
 
 /** Verhoog dit getal als berichten, spelregels of botsingen veranderen. Verschillende versies kunnen niet samen spelen. */
-export const PROTOCOL_VERSION = 36;
+export const PROTOCOL_VERSION = 37;
 
 /**
  * Redenen die de host kan geven om je niet (meer) toe te laten. Bij `host-gone` sluit of ververst hij de

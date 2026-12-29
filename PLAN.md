@@ -175,34 +175,41 @@ Gebaseerd op een echte tuin, met gras in plaats van tegels.
 ```
   [groen buurhuis]             [poort]
  +--------- schuur, raam ------+-----+
- |   plant    HANGMAT    plant       |
- S  rieten                  statafel |
- C  stoel                   lantaarns| HUIS
- H    [1 2 3 4 5 6 7 8 9]            | raam
- U                                   |
- T                  kip             o Dier
- T  BORDJE              o START      |
- I  met code               ZANDBAK   |
- N o Instell.                     pot|
- G              [ blauw-wit ]        |
+ | plant  [1 2 3 4 5 6 7 8 9]  plant |
+ S                         rieten    |
+ C  H                      stoel     |
+ H  A                       statafel | HUIS
+ U  N                       lantaarns| raam
+ T  G         open gazon             |
+ T  M                               o Dier
+ I  A               kip              |
+ N  T                                |
+ G  BORDJE              o START      |
+ |  met code               ZANDBAK   |
+ | o Instell.                     pot|
+ |              [ blauw-wit ]        |
  |  bankje      [   kleed   ]        |
  +-----------------------------------+
 ```
 
 De kooien, van links naar rechts: 1 Impostor Finder, 2 Petryk, 3 Hide & seek, 4 Free for All, 5 Tikkertje, 6 Red light, green light, 7 RC-race, 8 Parkour en 9 Toernooi. Bij `kip` staat de kip van het gekozen spel. Alle plekken staan in `src/maps/layout.ts`.
 
+Alles staat langs de rand, zodat het midden één open gazon is: je loopt van het kleed zo naar elke kooi, de hangmat en de stoel. Achter de middelste kooi blijft ruim een halve meter vrij, en ook tussen de hangmat en de schutting kun je langs.
+
 - Een hoge schutting van houten planken met een snoer lampjes
 - Een grijsblauwe stenen schuur met een deur waar de dieren door kunnen, een donker raam, een rek aan de muur en een houten poort ernaast
-- Een gestreepte hangmat met planten ernaast
+- Een gestreepte hangmat, in de lengte langs de schutting. Je kunt er van beide kanten in
+- Twee planten in een bak, aan elk eind van de rij kooien één
 - Het huis van grijze steen, met twee verdiepingen, een puntdak en een keukendeur die openstaat
 - De keuken achter die deur, met aanrecht, koelkast en een eettafel waar je onderdoor loopt. De binnendeur naar de rest van het huis is in de lobby dicht en gaat alleen bij Hide & seek open
-- Een rieten stoel, een bankje, een statafel met lantaarns en een bloempot met roze bloemen
+- Een rieten stoel naast een statafel met lantaarns, met de zitting naar het kleed
+- Een bankje, en een bloempot met roze bloemen
 - Een blauw-wit kleed op het gras, waar spelers binnenkomen
 - Een lage houten zandbak, met de open kant naar het kleed. Een kip of haan die daar even stilstaat, neemt een zandbad: ze zakt door haar poten, schudt en gooit zand op. Een konijn dat er stilstaat, gaat graven: neus omlaag, krabben met de voorpoten, en het zand vliegt naar achteren. Dat is alleen beeld en geluid, en elke computer leidt het zelf af (`src/sim/sandBath.ts`)
 - Zonnig weer met een blauwe lucht
 
 ### De rij kooien
-Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de hangmat. In elke kooi woont een kip die bij dat spel hoort, zodat je het spel al van ver herkent. De naam staat op het bordje boven haar deurtje. Een kooi is gezellig: stro, voer en een voerbakje in de kleur van het spel.
+Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de schuur. In elke kooi woont een kip die bij dat spel hoort, zodat je het spel al van ver herkent. De naam staat op een bord achter op het dak, met een lijst in de kleur van het spel. Vanaf het kleed is het ruim acht meter, dus de letters zijn zo groot als het bord toelaat: een lange naam staat op twee regels. Geen bord staat achter het bordje van Start of voor een kip. Een kooi is gezellig: stro, voer en een voerbakje in de kleur van het spel.
 
 | Kooi | De kip | Wat ze bij Start doet |
 |---|---|---|
@@ -216,7 +223,7 @@ Een spel kies je bij een rij van negen kooien, in een flauwe bocht voor de hangm
 | **Parkour** | Gespikkelde kip die op haar kop staat | Maakt salto's en landt soms op haar kop |
 | **Toernooi** | Gouden kip met kroon, cape en beker | Zwaait en strooit confetti |
 
-- **Kiezen:** alleen de host kiest. Hij pikt het slotje open, het deurtje klapt omhoog en de kip gaat naar haar plek naast Start. Bij Toernooi komt eerst een menuutje: kort of lang, en welke 3 of 5 spellen.
+- **Kiezen:** alleen de host kiest. Hij pikt het slotje open, het deurtje klapt omhoog en de kip loopt over het gazon naar haar plek naast Start. Ook van de verste kooi is ze er binnen vijf tellen, zo lang als het aftellen duurt. Bij Toernooi komt eerst een menuutje: kort of lang, en welke 3 of 5 spellen.
 - **Wisselen:** kies je een ander spel, dan rent de vorige kip zelf terug naar haar voer en valt het deurtje achter haar dicht. De keuze geldt meteen, ook als een kip nog onderweg is. Iedereen moet dan opnieuw klaar zijn, en een aftelling stopt. Pik je nog eens bij het gekozen spel, dan verandert er niets en zie je de regels.
 - **Bij een kooi** staat de naam van het spel in beeld, met eronder wat er gebeurt. De host leest dat hij het slotje openpikt, of dat dit spel al gekozen is. Een gast leest dat de host kiest, en ziet na een pik de regels.
 - **De losse kip** loopt niemand in de weg: je loopt door haar heen. Pik je haar, dan schrikt ze en gaat ze daarna verder. Is er iemand klaar, dan wappert ze naar de rest. Bij het aftellen telt ze mee, met één tok per seconde.

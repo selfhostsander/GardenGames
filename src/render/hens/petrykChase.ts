@@ -1,5 +1,6 @@
 import type { Vector3 } from 'three';
 import { CAGE, beforeCage, layout } from '../../maps/layout';
+import { CHOICES } from '../../sim/modes';
 import type { GameMap } from '../../maps/types';
 import { wrapAngle } from '../../sim/pigeon';
 import { clamp, lerp, smooth } from '../animals/flesh';
@@ -7,7 +8,7 @@ import { seededRandom } from '../textures';
 import { TODDLER } from '../../sim/petrykWalk';
 import { Walker, gapTo, headingTo, type Spot } from '../../sim/walker';
 import { Baby } from '../baby';
-import { isClear, isFree, route } from './route';
+import { OUTSIDE, isClear, isFree, route } from './route';
 import type { HenWorld } from './world';
 
 /** Zo ver staat hij van haar af als hij haar voert: dan hangt het blad precies onder haar snavel. */
@@ -26,11 +27,17 @@ const HOARSE = 0.5;
 
 /** Zover zit hij naar rechts, gezien van voren: dan kijkt zijn gezicht langs haar heen, en hangt het drinkflesje niet in de weg. */
 const BESIDE = 0.13;
-/** Achter haar kooi, met zijn laarsjes tegen de tralies. En de weg om de rij heen: achter de eerste kooi en de stoel langs. */
+/** Achter haar kooi, met zijn laarsjes tegen de tralies. */
 const cage = layout.cages.petryk;
 const behind = beforeCage(cage, -(CAGE.depth / 2 + 0.125));
 export const NEST = { x: behind.x + Math.cos(cage.turn) * BESIDE, z: behind.z - Math.sin(cage.turn) * BESIDE, yaw: wrapAngle(cage.turn + Math.PI) } as const;
-const WAY: readonly Spot[] = [NEST, { x: -4.2, z: -1.86 }, { x: -4.56, z: -1.5 }, { x: -4.78, z: -0.98 }, { x: -4.62, z: -0.42 }, { x: -4.15, z: -0.12 }];
+/** Een plek gezien vanuit de eerste kooi: naar rechts en naar voren, voor iemand die ervoor staat. */
+const byFirst = (right: number, front: number): Spot => {
+  const { x, z, turn } = layout.cages[CHOICES[0]!];
+  return { x: x + Math.cos(turn) * right + Math.sin(turn) * front, z: z - Math.sin(turn) * right + Math.cos(turn) * front };
+};
+/** De weg om de rij heen: tussen de plant en de eerste kooi door, vrij van de hangmat, tot in het gras ervoor. */
+const WAY: readonly Spot[] = [NEST, byFirst(0.42, -0.72), byFirst(0, -0.68), byFirst(-0.52, -0.52), byFirst(-0.56, 0.1), byFirst(-0.44, 0.62), byFirst(0.05, OUTSIDE)];
 
 /** Van hier naar daar, ook als er de rij kooien tussen zit. */
 export function wayTo(from: Spot, to: Spot, map: GameMap): Spot[] {
@@ -40,7 +47,7 @@ export function wayTo(from: Spot, to: Spot, map: GameMap): Spot[] {
     return seen.length > 0 ? seen.reduce((a, b) => (a.gap < b.gap ? a : b)).i : WAY.length - 1;
   };
   // Achter de kooien is maar één weg. Ervoor kent `route` de weg.
-  const isBehind = (at: Spot) => WAY.slice(0, 5).some((spot) => gapTo(spot, at) < 0.75 && isClear(at, spot, map, 0.12));
+  const isBehind = (at: Spot) => WAY.slice(0, -1).some((spot) => gapTo(spot, at) < 0.75 && isClear(at, spot, map, 0.12));
   const [start, end] = [isBehind(from), isBehind(to)];
   if (!start && !end) return route(from, to, map);
   const last = WAY.length - 1;

@@ -28,7 +28,7 @@ const EDGES = [[0, 0.25, 0], [0, 0.55, 0], [0, 0, 0], [0.36, 0.25, 0], [-0.36, 0
 /** De kip van verstoppertje. Ze zit in een doos en denkt dat niemand dat weet. Kijk je weg, dan is ze net ergens anders. */
 export class HideHen extends GameHen {
   private readonly box = wearBox(this.rig);
-  protected override readonly pace = { out: 1.2, home: 1.5, ahead: 2.1 };
+  protected override readonly pace = { out: 1.6, home: 1.9, ahead: 2.1 };
   private act: Act = 'stil';
   private since = 0;
   private lasts = 2;
@@ -173,7 +173,8 @@ export class HideHen extends GameHen {
   private waddle(w: HenWorld, path: Spot[], pace: number): boolean {
     const { rig } = this;
     const isThere = this.walker.go(path, w.dt, pace);
-    const share = clamp(this.walker.speed / 0.5);
+    // Door haar deurtje past de doos maar net, dus daar waggelt ze bijna niet.
+    const share = clamp(this.walker.speed / 0.5) * (this.where !== 'kooi' && this.inLane ? 0.35 : 1);
     const step = Math.sin(rig.gait.phase * Math.PI * 2);
     Object.assign(rig.pose, { lift: isThere ? SIT : 0.014, lean: step * 0.085 * share, twist: Math.sin(rig.gait.phase * Math.PI * 2 + 0.8) * 0.07 * share, bow: 0.04 * share });
     return isThere;

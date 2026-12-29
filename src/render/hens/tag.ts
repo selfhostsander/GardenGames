@@ -93,7 +93,7 @@ export class TagHen extends GameHen {
     rig.hold('R', this.hand.root);
   }
 
-  protected override readonly pace = { out: 1.5, home: 1.75, ahead: 2.4 };
+  protected override readonly pace = { out: 1.85, home: 2.1, ahead: 2.4 };
 
   override settle(w: HenWorld, chosen: boolean): void {
     Object.assign(this, { mode: 'ren', planned: false, t: 0, tags: 0, stamina: 3, panting: 0, lastSpeed: 0, gaining: 0, leaning: 0, busy: 0, poking: 0 });

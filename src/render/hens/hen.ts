@@ -26,6 +26,8 @@ const LEDGE = 0.035;
 /** Zo hoog springt ze boven een randje uit, en uit haar kooi. */
 const HOP = 0.05;
 const LEAP = 0.16;
+/** Zo hard loopt ze hooguit op haar deurtje af, anders neemt ze de bocht te ruim en komt ze scheef binnen. */
+const CAREFUL = 1.4;
 /** Zo lang duurt juichen en schrikken. */
 const CHEER = 1.5;
 const FRIGHT = 0.9;
@@ -131,8 +133,11 @@ export class GameHen {
     return this.walker.go(path, w.dt, pace);
   }
 
-  /** Zoveel meter per seconde gaat ze naar Start, terug naar haar voer, en vooruit als het spel begint. */
-  protected readonly pace = { out: 1.35, home: 1.75, ahead: 2.3 };
+  /**
+   * Zoveel meter per seconde gaat ze naar Start, terug naar haar voer, en vooruit als het spel begint. Van de verste kooi is het
+   * ruim zes meter: ze is er ruim binnen de vijf tellen van het aftellen.
+   */
+  protected readonly pace = { out: 1.75, home: 2.1, ahead: 2.3 };
 
   /** Iemand heeft zich klaar gemeld: ze wappert en kakelt naar de rest. `left` loopt van 1 naar 0. */
   protected cheer(w: HenWorld, left: number): void {
@@ -318,6 +323,12 @@ export class GameHen {
     return this.where === 'weg' && this.path.length === 0 && !this.airborne;
   }
 
+  /** Zoveel meter per seconde gaat ze opzij en naar voren door de tuin. */
+  get motion(): Spot {
+    const { yaw, speed } = this.walker;
+    return { x: -Math.sin(yaw) * speed, z: -Math.cos(yaw) * speed };
+  }
+
   /**
    * Er loopt nog een kip los. Wie naar huis gaat heeft voorrang, en om wie stilstaat loop je altijd heen. Komen ze elkaar te na,
    * dan gaat ze er met een boogje omheen: rechts, tenzij de ander daar al loopt. Kan dat niet zonder scherpe draai, dan wacht ze.
@@ -340,7 +351,7 @@ export class GameHen {
     // De auto kan niet zomaar opzij: die gaat altijd voor.
     const goesFirst = other.id === 'race' ? false : this.where === other.where ? CHOICES.indexOf(this.id) < CHOICES.indexOf(other.id) : this.where === 'terug';
     if (goesFirst && you.speed > 0.1) return;
-    const [ux, uz] = [-Math.sin(you.yaw) * you.speed, -Math.cos(you.yaw) * you.speed];
+    const { x: ux, z: uz } = other.motion;
     const pace = Math.max(0.7, me.speed);
     const [dx, dz] = [you.x - me.x, you.z - me.z];
     const [vx, vz] = [ux - fx * pace, uz - fz * pace];
@@ -437,7 +448,7 @@ export class GameHen {
     this.calmness = this.holds > 0 ? this.calmness - w.dt : Math.min(2.5, this.calmness + w.dt * 0.5);
     if (this.holds > 0 && !this.airborne && (this.where === 'heen' || this.where === 'terug')) walker.stop(w.dt);
     else if (this.where === 'heen' && this.travel(w, this.path, this.pace.out)) this.become('start');
-    else if (this.where === 'terug' && this.travel(w, this.path, this.pace.home)) {
+    else if (this.where === 'terug' && this.travel(w, this.path, gapTo(walker, this.outside) < 0.45 ? Math.min(CAREFUL, this.pace.home) : this.pace.home)) {
       this.become('kooi');
       this.say(w, 'tok', 0.7);
     } else if (this.where === 'start') {

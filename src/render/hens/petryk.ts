@@ -384,7 +384,10 @@ export class PetrykHen extends GameHen {
   override update(w: HenWorld, chosen: boolean): void {
     this.bites = false;
     this.shut = 0;
+    const { where } = this;
     super.update(w, chosen);
+    // Hij staat vaak pal naast haar als ze naar huis gaat: eerst om hem heen.
+    if (this.where === 'terug' && where !== 'terug' && !this.inLane) this.path = [...(this.around(this.path[0]!, w) ?? [this.path[0]!]), ...this.path.slice(1)];
     this.ruffle(w.dt);
     const shut = clamp(this.shutting.update(this.shut, w.dt));
     // Knipperen doet ze zelf al. Dit komt er alleen bovenop.

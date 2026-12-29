@@ -1,4 +1,4 @@
-import { CAGE, layout } from './layout';
+import { CAGE, NAME_BOARD, beforeCage, layout } from './layout';
 import { block, bush, round, shell, type Part, type Thing } from './thing';
 
 /** Namen van de materialen. In src/render/garden.ts staat hoe ze eruitzien. */
@@ -62,7 +62,6 @@ const plants = layout.plants.map(({ x, z }): Thing<GardenLook> => ({
 const chair: Thing<GardenLook> = {
   name: 'rieten stoel',
   ...layout.chair,
-  turn: 0.9,
   shadow: [1.5, 1.5],
   parts: [
     round('wicker', [0.46, 0.38, 0.4], [0, 0, 0], { sides: 8 }),
@@ -180,6 +179,15 @@ const cages = Object.values(layout.cages).map((at): Thing<GardenLook> => ({
   parts: [block('wood', [CAGE.width, CAGE.height, CAGE.depth], [0, 0, 0], { hidden: true })],
 }));
 
+/** Het bord met de naam van het spel, achter op het dak van elke kooi. Ook dit tekent src/render/cages.ts. */
+const nameBoards = Object.values(layout.cages).map((at): Thing<GardenLook> => ({
+  name: 'naambord op een kippenhok',
+  ...beforeCage(at, -NAME_BOARD.back),
+  turn: at.turn,
+  raise: NAME_BOARD.base,
+  parts: [block('wood', [NAME_BOARD.width, NAME_BOARD.height, NAME_BOARD.thick], [0, 0, 0], { hidden: true })],
+}));
+
 /** Een paal van de schutting staat op elke vijfde van de lengte. */
 const fencePosts = Array.from({ length: 6 }, (_, i): Thing<GardenLook> => ({
   name: 'paal van de schutting',
@@ -250,6 +258,7 @@ export const gardenThings: readonly Thing<GardenLook>[] = [
   sandbox,
   ...bowls,
   ...cages,
+  ...nameBoards,
   ...fencePosts,
   sign,
   shedWindow,

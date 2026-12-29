@@ -24,7 +24,7 @@ const SHOW: readonly Act[] = ['zwaai', 'kijk', 'beker', 'ronde', 'buig', 'kijk',
 const swell = (t: number, whole: number, rise = 0.35, fall = 0.45) => smooth(0, rise, t) * smooth(whole, whole - fall, t);
 
 export class TournamentHen extends GameHen {
-  protected override readonly pace = { out: 1.05, home: 1.3, ahead: 2.2 };
+  protected override readonly pace = { out: 1.4, home: 1.7, ahead: 2.2 };
   private readonly crown: Crown;
   private readonly cape: Cape;
   private readonly cup: Cup;

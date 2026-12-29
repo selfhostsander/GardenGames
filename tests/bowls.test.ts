@@ -4,7 +4,10 @@ import { toWorld, isOver } from '../src/sim/shape';
 import { CameraRig } from '../src/sim/cameraRig';
 import { MAX_PLAYERS } from '../src/sim/lobby';
 import { NO_INPUT, PIGEON_RADIUS, resolveCollisions, spawnPigeon, stepPigeon } from '../src/sim/pigeon';
-import { bowlBoard } from '../src/maps/gardenThings';
+import { bowlBoard, cloth } from '../src/maps/gardenThings';
+import { NAME_BOARD, beforeCage } from '../src/maps/layout';
+import { CHOICES } from '../src/sim/modes';
+import { walkTo } from './walk';
 
 const { bowls, sign } = layout;
 type Bowl = { x: number; z: number; turn: number; reach: number; size?: number; lift?: number };
@@ -109,6 +112,63 @@ describe('plekken van de voerbakken', () => {
         const askew = Math.atan2(position.x - bowl.x, position.z - bowl.z) - bowl.turn;
         expect(Math.abs(askew), name).toBeLessThan(0.7);
       }
+    }
+  });
+});
+
+describe('de naamborden boven de kooien', () => {
+  /** Hoeken en midden van de voorkant van een bord. */
+  const cornersOf = (id: (typeof CHOICES)[number]) => {
+    const { turn } = layout.cages[id];
+    const { x, z } = beforeCage(layout.cages[id], NAME_BOARD.thick - NAME_BOARD.back);
+    return [-1, 0, 1].flatMap((side) => [0.1, 0.9].map((up) => ({
+      side, x: x + Math.cos(turn) * side * NAME_BOARD.width * 0.47, z: z - Math.sin(turn) * side * NAME_BOARD.width * 0.47, y: NAME_BOARD.base + NAME_BOARD.height * up,
+    })));
+  };
+
+  it.each([['rechter', 1], ['linker', -1]])('staan vanaf het kleed nergens achter en niet voor elkaar, over de %s schouder', (_, side) => {
+    for (let player = 0; player < MAX_PLAYERS; player++) {
+      const { position, yaw } = cameraAt(player, side);
+      let before = -Infinity;
+      for (const id of CHOICES) {
+        const angles: number[] = [];
+        for (const point of cornersOf(id)) {
+          for (let i = 1; i < 400; i++) {
+            const at = (from: number, to: number) => from + ((to - from) * i) / 400;
+            const [x, y, z] = [at(position.x, point.x), at(position.y, point.y), at(position.z, point.z)];
+            const blocker = garden.colliders.find((c) => y < c.height && y > (c.base ?? 0) && isOver(c, x, z, 0));
+            expect(blocker, `${id} vanaf startplek ${player}`).toBeUndefined();
+          }
+          const angle = Math.atan2(point.x - position.x, position.z - point.z) + yaw;
+          angles.push(angle);
+          expect(Math.abs(angle), `${id} vanaf startplek ${player}`).toBeLessThan(0.93);
+        }
+        expect(Math.min(...angles), `${id} vanaf startplek ${player}`).toBeGreaterThan(before);
+        before = Math.max(...angles);
+      }
+    }
+  });
+});
+
+describe('de open tuin', () => {
+  const walks = (from: { x: number; z: number }, to: { x: number; z: number }) => walkTo(garden, { ...spawnPigeon(garden, 0), ...from }, to, (at) => gap(at, to) < 0.12);
+
+  it('heeft een vrij gazon in het midden', () => {
+    for (let x = -3.8; x <= 1; x += 0.2) for (let z = -2.6; z <= 1.8; z += 0.2) {
+      expect(resolveCollisions(x, z, PIGEON_RADIUS, garden, garden.terrain(x, z)), `${x}, ${z}`).toEqual({ x, z });
+    }
+  });
+
+  it('laat je achter de kooien langs, en tussen de hangmat en de schutting door', () => {
+    const { cages, hammock } = layout;
+    const [left, right] = [beforeCage(cages[CHOICES[0]!], -0.7), beforeCage(cages[CHOICES.at(-1)!], -0.7)];
+    expect(walks(left, right)?.metres).toBeLessThan(gap(left, right) * 1.3);
+    expect(walks(right, left)?.metres).toBeLessThan(gap(left, right) * 1.3);
+    const beside = { x: hammock.x - 0.7, z: hammock.z };
+    for (const end of [-1, 1]) {
+      const beyond = { x: hammock.x - 0.4, z: hammock.z + end * (cloth.length / 2 + 0.75) };
+      expect(walks(beside, beyond), `kant ${end}`).not.toBeNull();
+      expect(walks(beyond, beside), `kant ${end}`).not.toBeNull();
     }
   });
 });

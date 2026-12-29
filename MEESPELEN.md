@@ -41,7 +41,7 @@ Tips voor op je telefoon:
 
 ## Een spel kiezen
 
-In de tuin staat een rij kooien met kippen. Elke kip hoort bij een spel, en de naam staat boven haar deurtje.
+In de tuin staat een rij kooien met kippen. Elke kip hoort bij een spel, en de naam staat op het bord boven haar kooi.
 
 1. **De host** loopt naar een kooi en pikt het slotje open. De kip komt eruit en gaat bij **Start** staan. Bij **Toernooi** kies je eerst welke spellen jullie spelen.
 2. Op het bord van Start staat welk spel gekozen is. Iedereen loopt erheen en pikt in de voerbak: dan ben je klaar.

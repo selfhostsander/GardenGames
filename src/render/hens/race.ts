@@ -33,7 +33,7 @@ const ORDER: readonly Trick[] = ['rondje', 'heen-en-weer', 'acht', 'slip'];
  * op de plek. Haar plek volgt uit `drive`; de `walker` van een gewone kip krijgt alleen door waar ze is.
  */
 export class RaceHen extends GameHen {
-  protected override readonly pace = { out: 1.45, home: 1.55, ahead: 2.3 };
+  protected override readonly pace = { out: 1.85, home: 2, ahead: 2.3 };
   readonly drive = new Drive();
   readonly ride = new Ride();
   private readonly planner = new Planner();
@@ -318,6 +318,12 @@ export class RaceHen extends GameHen {
     this.ride.nose.speed += w.calm ? 0.3 : 1 + (5 - Math.min(5, count)) * 0.12;
     this.rig.kick('nod', 6);
     this.say(w, 'tel');
+  }
+
+  /** De auto rijdt ook achteruit, en dan gaat hij de andere kant op dan zijn neus. */
+  override get motion(): Spot {
+    const { yaw, speed } = this.drive;
+    return { x: -Math.sin(yaw) * speed, z: -Math.cos(yaw) * speed };
   }
 
   override startle(w: HenWorld, from: Spot): void {

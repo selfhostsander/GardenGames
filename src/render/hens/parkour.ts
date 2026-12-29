@@ -35,7 +35,7 @@ const KEEP = 0.045;
 const ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 
 export class ParkourHen extends GameHen {
-  protected override readonly pace = { out: 1.6, home: 1.8, ahead: 2.3 };
+  protected override readonly pace = { out: 1.9, home: 2.1, ahead: 2.3 };
   private readonly band: Headband;
   private readonly touch: Touch;
   private act: Act | null = null;

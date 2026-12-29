@@ -4,8 +4,17 @@ import { house } from './house';
 /** Buitenmaat van een kooi: breed, diep en hoog, en hoe hoog de bak met stro is waar de kip op staat. */
 export const CAGE = { width: 0.68, depth: 0.8, height: 0.8, tray: 0.08 } as const;
 
-/** De kooien staan in een flauwe bocht om het kleed heen, vrij van de hangmat en de stoel, en links van het bordje van Start. */
-const ROW = { x: -1.2, z: -1.95, radius: 4.8, gap: 0.02 };
+/**
+ * Het naambord dat achter op het dak van een kooi staat: buitenmaat, hoogte van de onderkant, en hoever achter het midden.
+ * Zo hoog kijk je er vanaf het kleed ook langs het bordje van Start naartoe; de tests controleren dat.
+ */
+export const NAME_BOARD = { width: 0.74, height: 0.3, thick: 0.03, base: 0.95, back: 0.385 } as const;
+
+/**
+ * De kooien staan in een flauwe bocht voor de schuur, links van het bordje van Start. Achter de middelste blijft ruim een halve
+ * meter vrij: je kunt erlangs, en het kindje van Petryk zit er achter de kooi van zijn kip.
+ */
+const ROW = { x: -1.2, z: -4.05, radius: 9, gap: 0.02 };
 
 export interface CageSpot { x: number; z: number; turn: number }
 
@@ -24,12 +33,14 @@ export const LOCK = { away: CAGE.depth / 2 + 0.3, reach: 0.5 } as const;
 export const layout = {
   /** Alleen de tuin zelf, zonder het huis. */
   bounds: { minX: -6, maxX: 6, minZ: -5, maxZ: 5 },
-  hammock: { x: -1, z: -3.7, length: 3.2 },
+  /** Hangt langs de schutting. `turn` draait de lange kant van links-rechts naar voor-achter. */
+  hammock: { x: -5.1, z: -1.5, turn: Math.PI / 2, length: 3.2 },
   plants: [
-    { x: -3.7, z: -4.2 },
-    { x: 1.9, z: -4.3 },
+    { x: -5.35, z: -4.35 },
+    { x: 2.75, z: -4.3 },
   ],
-  chair: { x: -4.9, z: -2.2 },
+  /** Naast de statafel, met de zitting naar het kleed. */
+  chair: { x: 3, z: -2.7, turn: -0.48 },
   table: { x: 4.3, z: -2.4, radius: 0.46, top: 1.13 },
   /** Staat op de tafel en is een stuk kleiner dan die op het gras. */
   tableLantern: { x: 4.4, z: -2.4, size: 0.75 },

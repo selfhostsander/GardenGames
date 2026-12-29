@@ -212,14 +212,23 @@ const last = (states: PigeonState[]) => states.at(-1)!;
 
 describe('hangmat', () => {
   const low = cloth.height(0);
-  const inCloth = (s: PigeonState) => Math.abs(s.z - hammock.z) < 0.55 && s.y >= low - 0.01;
+  const [sin, cos] = [Math.sin(hammock.turn), Math.cos(hammock.turn)];
+  /** Een plek gezien vanuit de hangmat: in de lengte, en opzij. Opzij is positief aan de kant van het gras, en negatief bij de schutting. */
+  const spot = (along: number, across: number) => ({ x: hammock.x + along * cos + across * sin, z: hammock.z - along * sin + across * cos });
+  const start = (along: number, across: number) => at(spot(along, across).x, spot(along, across).z);
+  const seen = ({ x, z }: PigeonState) => ({ along: (x - hammock.x) * cos - (z - hammock.z) * sin, across: (x - hammock.x) * sin + (z - hammock.z) * cos });
+  const push = (along: number, across: number, more: Partial<PigeonInput> = {}) => go(along * cos + across * sin, across * cos - along * sin, more);
+  /** Verder dan dit van het midden sta je tegen de schutting aan. */
+  const ROOM = 0.72;
+  const from = (side: number, distance: number) => side * (side < 0 ? Math.min(ROOM, distance) : distance);
+  const inCloth = (s: PigeonState) => Math.abs(seen(s).across) < 0.55 && s.y >= low - 0.01;
 
   /** Springt vanaf de zijkant het doek in en laat de toetsen boven het doek los. */
   function hopIn(x: number, side: number, sprint = false): PigeonState {
-    let state = at(x, hammock.z + side);
+    let state = start(x, from(side, 1));
     for (let i = 0; i < 60; i++) {
-      const arrived = Math.abs(state.z - hammock.z) < 0.3;
-      state = stepPigeon(state, { ...go(0, arrived ? 0 : -side, { sprint }), jump: i === 0 }, garden);
+      const arrived = Math.abs(seen(state).across) < 0.3;
+      state = stepPigeon(state, { ...push(0, arrived ? 0 : -side, { sprint }), jump: i === 0 }, garden);
     }
     return state;
   }
@@ -228,7 +237,7 @@ describe('hangmat', () => {
     for (const side of [-1, 1]) {
       for (const x of [-0.6, -0.3, 0, 0.3, 0.6]) {
         for (const sprint of [false, true]) {
-          const state = hopIn(hammock.x + x, side, sprint);
+          const state = hopIn(x, side, sprint);
           expect(inCloth(state), `x ${x}, kant ${side}`).toBe(true);
           expect(last(steps(state, NO_INPUT, 60))).toMatchObject({ x: state.x, y: state.y, z: state.z });
         }
@@ -238,13 +247,13 @@ describe('hangmat', () => {
 
   it('schiet je er niet onderdoor als je er vlak naast springt, ook niet rennend', () => {
     for (const side of [-1, 1]) {
-      for (const x of [-0.7, -0.6, -0.3, 0, 0.3, 0.55, 0.7]) {
+      for (const x of [-0.7, -0.6, -0.3, 0, 0.3, 0.5, 0.7]) {
         for (const distance of [0.6, 0.65, 0.7, 0.8, 1]) {
           for (const speed of [0, 1.7, 2.8]) {
-            let state: PigeonState = { ...at(hammock.x + x, hammock.z + side * distance), vz: -side * speed };
+            let state: PigeonState = { ...start(x, from(side, distance)), vx: -side * speed * sin, vz: -side * speed * cos };
             for (let i = 0; i < 60; i++) {
-              const arrived = Math.abs(state.z - hammock.z) < 0.3;
-              state = stepPigeon(state, { ...go(0, arrived ? 0 : -side, { sprint: speed > 2 }), jump: i === 0 }, garden);
+              const arrived = Math.abs(seen(state).across) < 0.3;
+              state = stepPigeon(state, { ...push(0, arrived ? 0 : -side, { sprint: speed > 2 }), jump: i === 0 }, garden);
             }
             expect(inCloth(state), `x ${x}, kant ${side}, afstand ${distance}, snelheid ${speed}`).toBe(true);
           }
@@ -255,22 +264,22 @@ describe('hangmat', () => {
 
   it('volgt de ronding als je er in de lengte doorheen loopt, en springen kan daar ook', () => {
     for (const side of [-1, 1]) {
-      const states = [hopIn(hammock.x, 1)];
-      while ((last(states).x - hammock.x) * side < 0.9 && states.length < 60) states.push(stepPigeon(last(states), go(side, 0), garden));
+      const states = [hopIn(0, 1)];
+      while (seen(last(states)).along * side < 0.9 && states.length < 60) states.push(stepPigeon(last(states), push(side, 0), garden));
       const end = last(states);
       expect(end.y).toBeGreaterThan(low + 0.3);
       for (const [i, s] of states.entries()) if (i) expect(s.y - states[i - 1]!.y).toBeLessThanOrEqual(0.1);
       expect(Math.max(...steps(end, go(0, 0, { jump: true }), 12).map((s) => s.y))).toBeGreaterThan(end.y + 0.5);
       // En weer terug naar het laagste punt.
-      expect(Math.min(...steps(end, go(-side, 0), 30).map((s) => s.y))).toBeCloseTo(low, 1);
+      expect(Math.min(...steps(end, push(-side, 0), 30).map((s) => s.y))).toBeCloseTo(low, 1);
     }
   });
 
   it('kun je onderdoor lopen, en springend stoot je je kop', () => {
     for (const side of [-1, 1]) {
       for (const x of [-0.9, -0.4, 0, 0.4, 0.9]) {
-        const end = last(steps(at(hammock.x + x, hammock.z + side * 0.8), go(0, -side), 40));
-        expect((hammock.z - end.z) * side).toBeGreaterThan(0.6);
+        const end = last(steps(start(x, from(side, 0.8)), push(0, -side), 40));
+        expect(-seen(end).across * side).toBeGreaterThan(0.6);
         expect(end.y).toBe(garden.terrain(end.x, end.z));
       }
     }
@@ -283,7 +292,7 @@ describe('hangmat', () => {
   it('laat je er weer uit, naar alle kanten', () => {
     for (let i = 0; i < 16; i++) {
       const [x, z] = [Math.sin(i * 0.4), Math.cos(i * 0.4)];
-      let state = hopIn(hammock.x, 1);
+      let state = hopIn(0, 1);
       for (let n = 0; n < 120; n++) state = stepPigeon(state, go(x, z, { jump: n > 40 && n % 25 === 0 }), garden);
       expect(Math.hypot(state.x - hammock.x, state.z - hammock.z), `richting ${i}`).toBeGreaterThan(0.6);
     }
@@ -305,7 +314,7 @@ describe('hangmat', () => {
 describe('zitten en staan', () => {
   it('je springt op de zitting van de stoel, maar niet door de rugleuning', () => {
     const { chair } = layout;
-    const [x, z] = [Math.sin(0.9), Math.cos(0.9)];
+    const [x, z] = [Math.sin(chair.turn), Math.cos(chair.turn)];
     const front = at(chair.x + x * 0.95, chair.z + z * 0.95);
     const seated = last(steps(stepPigeon(front, go(-x, -z, { jump: true }), garden), go(-x, -z), 40));
     expect(seated.y).toBeCloseTo(0.5, 2);
@@ -320,7 +329,10 @@ describe('overal', () => {
 
   it.each([
     ['de tuin', () => spawnPigeon(garden, 0)],
-    ['de hoek bij de hangmat', () => at(hammock.x, hammock.z + 0.8)],
+    ['de strook tussen de hangmat en de schutting', () => at(hammock.x - 0.7, hammock.z)],
+    ['de hoek bij de hangmat', () => at(hammock.x + 0.8, hammock.z)],
+    ['de strook achter de kooien', () => at(layout.cages.tag.x, layout.cages.tag.z - 0.65)],
+    ['de hoek bij de stoel en de plant', () => at(layout.chair.x - 0.2, layout.chair.z - 0.8)],
     ['de keuken', () => at(8, 2.6)],
     ['het aanrecht', () => at(10.3, 3, layout.house.kitchen.counter.top)],
   ])('ren en spring je door %s zonder vast te komen zitten', (_, start) => {
