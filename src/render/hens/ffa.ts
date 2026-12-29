@@ -20,6 +20,7 @@ const arm = (open: number, flap: number, reach: number, stretch: number, pitch: 
 /** Hoog voor haar kop, los hangend langs haar lijf, en juichend in de lucht. */
 const GUARD = arm(0.45, 0.86, 1.08, 0, 0.8, 0.15);
 const LOOSE = arm(0.2, -0.05, 0.35, 0, -0.75);
+const NARROW = arm(0.3, 0.5, 1.25, 0, 0.6, 0.2);
 const HIGH = arm(0.7, 1.35, 0.35, 0.1, 1.45);
 const HIDING = arm(0.5, 1.12, 1.45, 0, 1.2, 0.3);
 
@@ -468,12 +469,22 @@ export class BoxerHen extends GameHen {
     const { pose } = this.rig;
     this.wanted[0] = this.wanted[1] = GUARD;
     pose.bow = 0.1;
+    if (this.inLane) {
+      // Door het deurtje: handschoenen voor haar borst, vleugels smal.
+      this.wanted[0] = this.wanted[1] = NARROW;
+      pose.bow = 0.16;
+    }
     if (w.calm || this.inLane) return there;
     const t = this.clock % 1.05;
     const hand: Hand = this.clock % 2.1 < 1.05 ? 0 : 1;
     this.beat = Math.floor(this.clock / 1.05);
     if (this.clock > 0.7 && t < 0.3) this.punch(w, 'jab', hand, t);
     return there;
+  }
+
+  /** Uit de kooi met een lage sprong, zodat haar kop en haar handschoenen onder de bovenkant van het deurtje door gaan. */
+  protected override jump(speed: number): void {
+    super.jump(this.where === 'heen' && this.inLane ? min(speed, 1.35) : speed);
   }
 
   protected override become(where: GameHen['where']): void {
@@ -630,6 +641,7 @@ export class BoxerHen extends GameHen {
     const { pose, now } = this.rig;
     const follow = dt === 0 ? 1 : 1 - exp(-dt * 38);
     const [left, right] = this.wanted;
+    if (this.where !== 'kooi' && this.inLane) Object.assign(pose, { open: min(pose.open, 0.35), flapL: 0, flapR: 0 });
     pose.open = max(pose.open, left.open, right.open);
     pose.flapL += left.flap;
     pose.flapR += right.flap;

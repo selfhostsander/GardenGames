@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { layout } from '../src/maps/garden';
+import { garden, layout } from '../src/maps/garden';
+import type { GameHen } from '../src/render/hens/hen';
 import { gapTo } from '../src/render/hens/mover';
+import { isOver } from '../src/sim/shape';
 import { HenTest } from './henWorld';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const count = (test: HenTest, name: string) => test.sounds.filter(({ sound }) => sound === name).length;
+
+/** Of haar lijf ergens in zit. Haar eigen kooi telt niet mee, en over een lage rand springen mag. */
+const isInside = ({ id, walker: { x, z }, rig }: GameHen): boolean => {
+  const own = layout.cages[id];
+  const height = rig.floor + rig.air;
+  return garden.colliders.some((c) => gapTo(c, own) > 0.05 && height < c.height - 0.02 && (c.base ?? 0) < height + 0.35 && isOver(c, x, z, 0.06));
+};
+const guest = (x: number, z: number) => ({ id: 1, x, y: 0, z, yaw: 0, pecks: 0, ready: false });
 
 describe('de bokskip', () => {
   it('bokst bij Start, valt af en toe om en staat daarna weer rechtop op haar plek', () => {
@@ -60,5 +70,44 @@ describe('de bokskip', () => {
   it('raakt in de kooi haar bokszak', () => {
     const test = new HenTest('ffa').run(40);
     expect(count(test, 'raak')).toBeGreaterThan(5);
+  });
+});
+
+describe('de tikkip', () => {
+  it('rent rondjes om Start, springt over de rand van de zandbak en gaat nergens doorheen', () => {
+    const test = new HenTest('tag', true);
+    const { start } = layout.bowls;
+    let [turned, last, sand] = [0, Math.atan2(layout.henSpot.x - start.x, layout.henSpot.z - start.z), 0];
+    test.run(90, (hen) => {
+      expect(isInside(hen), `${hen.walker.x.toFixed(2)}, ${hen.walker.z.toFixed(2)}`).toBe(false);
+      const angle = Math.atan2(hen.walker.x - start.x, hen.walker.z - start.z);
+      turned += Math.abs(Math.atan2(Math.sin(angle - last), Math.cos(angle - last)));
+      last = angle;
+      if (gapTo(hen.walker, layout.sandbox) < 0.4) sand++;
+    });
+    expect(turned / (Math.PI * 2)).toBeGreaterThan(8);
+    expect(sand).toBeGreaterThan(20);
+    expect(count(test, 'tik')).toBeGreaterThan(6);
+    expect(count(test, 'hijg')).toBeGreaterThan(4);
+  });
+
+  it('komt van elke plek op haar rondje weer thuis', () => {
+    for (let seconds = 1; seconds < 14; seconds += 0.7) {
+      const test = new HenTest('tag', true).run(seconds);
+      test.chosen = false;
+      test.run(11, (hen) => expect(isInside(hen), `na ${seconds.toFixed(1)}`).toBe(false));
+      expect(test.hen.where, `na ${seconds.toFixed(1)}`).toBe('kooi');
+    }
+  });
+
+  it('tikt een speler die in de buurt van Start staat', () => {
+    const test = new HenTest('tag', true, { guests: [guest(0.2, 1.3)] });
+    let close = Infinity;
+    let heard = 0;
+    test.run(60, ({ walker }) => {
+      if (count(test, 'tik') > heard) close = Math.min(close, gapTo(walker, { x: 0.2, z: 1.3 }));
+      heard = count(test, 'tik');
+    });
+    expect(close).toBeLessThan(0.6);
   });
 });
