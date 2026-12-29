@@ -6,7 +6,8 @@ import { lathe } from '../joinery';
 import { PALETTE } from '../palette';
 import { quality } from '../quality';
 import { merge } from '../shapes';
-import { finish, plain } from '../surface';
+import { finish, plain, together } from '../surface';
+import { pooled } from './pool';
 import type { HenRig } from './rig';
 import type { HenWorld } from './world';
 
@@ -164,13 +165,11 @@ export class Crown {
     };
     const hoop = (up: number, thick: number) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 20 }, (_, i) => at(i / 20, up, 0.0008)), true), 40, thick, 6, true).toNonIndexed();
     const ball = (u: number, up: number, size: number, off = 0) => new THREE.SphereGeometry(size, 10, 8).translate(...at(u, up, off).toArray()).toNonIndexed();
-    const metal = plain(GOLD, 0.24, 0.75);
-    metal.side = THREE.DoubleSide;
-    this.loose.add(
-      new THREE.Mesh(merge(...[wall(0.001, false), wall(-0.0006, true), hoop(0.0018, 0.0021), hoop(0.0118, 0.0011), ...Array.from({ length: POINTS }, (_, i) => ball(i / POINTS, rim(i / POINTS) + 0.0018, 0.0031))]), metal),
-      new THREE.Mesh(ball(0, 0.0125, 0.0056, 0.0022).scale(1, 1.05, 1), plain('#c3202b', 0.12)),
-      new THREE.Mesh(merge(...[1, 2, 3, 4, 5, 6].map((i) => ball(i / POINTS, 0.0068, 0.0023, 0.002))), plain('#f7f1e6', 0.2)),
-    );
+    this.loose.add(pooled([
+      [merge(...[wall(0.001, false), wall(-0.0006, true), hoop(0.0018, 0.0021), hoop(0.0118, 0.0011), ...Array.from({ length: POINTS }, (_, i) => ball(i / POINTS, rim(i / POINTS) + 0.0018, 0.0031))]), plain(GOLD, 0.24, 0.75, { side: THREE.DoubleSide })],
+      [ball(0, 0.0125, 0.0056, 0.0022).scale(1, 1.05, 1), plain('#c3202b', 0.12)],
+      [merge(...[1, 2, 3, 4, 5, 6].map((i) => ball(i / POINTS, 0.0068, 0.0023, 0.002))), plain('#f7f1e6', 0.2)],
+    ], false));
     const base = new THREE.Group();
     base.position.set(0, RING.y, RING.z);
     base.rotation.x = -0.05;
@@ -232,11 +231,8 @@ export class Cup {
     const ears = [-1, 1].map((way) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(
       ([[0.0275, 0.049], [0.039, 0.053], [0.0455, 0.043], [0.041, 0.03], [0.031, 0.0225], [0.0225, 0.02]] as const).map(([x, y]) => new THREE.Vector3(x * way, y, 0)),
     ), 16, 0.0026, 6));
-    const metal = plain('#fff0b8', 0.2, 0.8);
-    metal.side = THREE.DoubleSide;
     // Op het gras spiegelt goud groen. Een warme gloed houdt hem goud.
-    metal.emissive.set('#a06c10');
-    metal.emissiveIntensity = 0.3;
+    const metal = finish(new THREE.MeshStandardMaterial({ color: '#fff0b8', roughness: 0.2, metalness: 0.8, side: THREE.DoubleSide, emissive: '#a06c10', emissiveIntensity: 0.3 }));
     this.root.add(new THREE.Mesh(merge(...[cup, ...ears].map((part) => part.toNonIndexed())), metal));
     this.root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0215, 0.0245, 0.011, sides).translate(0, -0.038, 0), plain('#4b2c22', 0.45)));
     cast(this.root);
@@ -306,6 +302,9 @@ export class Cape {
   private readonly at: Float32Array;
   private readonly before: Float32Array;
   private readonly pins: V3[];
+  /** De stof zelf, om te weten hoe het licht erop valt. Wat je ziet heeft er op de naad met de rand punten bij: `twins`. */
+  private readonly cloth = new THREE.BufferGeometry();
+  private readonly twins: Uint16Array;
   /** Per draad: de plek van zijn twee punten in `at`, en daarna zijn lengte en hoe strak hij is. */
   private readonly ends: Uint16Array;
   private readonly pull: Float32Array;
@@ -324,7 +323,6 @@ export class Cape {
     const rich = quality().detail > 0.5;
     const [columns, rows] = [this.columns, this.rows] = rich ? [11, 14] : [7, 9];
     const count = columns * rows;
-    this.at = new Float32Array(count * 3);
     this.before = new Float32Array(count * 3);
     this.pins = Array.from({ length: columns }, (_, i) => collar((i / (columns - 1) - 0.5) * 0.3, 0.003));
     // Het knippatroon: een waaier, smal bij de kraag.
@@ -350,21 +348,33 @@ export class Cape {
       if (row + 2 < rows) tie(i, i + columns * 2, 0.3);
     }
     [this.ends, this.pull] = [new Uint16Array(ends), new Float32Array(pull)];
-    const shape = new THREE.BufferGeometry();
-    shape.setAttribute('position', new THREE.BufferAttribute(this.at, 3).setUsage(THREE.DynamicDrawUsage));
-    shape.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    shape.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(flat.flatMap(({ x, y }) => [x, y])), 2));
     const [inside, border]: [number[], number[]] = [[], []];
     for (let row = 0; row + 1 < rows; row++) for (let column = 0; column + 1 < columns; column++) {
       const i = row * columns + column;
       const isEdge = column === 0 || column + 2 === columns || row + 2 === rows;
       (isEdge ? border : inside).push(i, i + columns, i + 1, i + 1, i + columns, i + columns + 1);
     }
-    shape.setIndex([...inside, ...border]);
-    shape.addGroup(0, inside.length, 0);
-    shape.addGroup(inside.length, border.length, 1);
-    const cloth = (color: string, roughness: number) => finish(new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide }), { patches: 0.06 });
-    this.mesh = new THREE.Mesh(shape, [cloth(PALETTE.burgundy, 0.82), cloth(CREAM, 0.95)]);
+    // De lichte rand is dezelfde lap in een andere kleur. Op de naad heeft elke kleur zijn eigen punt: `twins` weet van welk punt van
+    // de stof. Zo is de grens scherp, en is het toch één tekenopdracht.
+    const own = new Set(inside);
+    const edge = [...new Set(border)].filter((i) => own.has(i));
+    this.twins = new Uint16Array(edge);
+    const whole = count + edge.length;
+    const [spots, normals] = [new Float32Array(whole * 3), new Float32Array(whole * 3)];
+    this.at = spots.subarray(0, count * 3);
+    this.cloth.setAttribute('position', new THREE.BufferAttribute(this.at, 3)).setAttribute('normal', new THREE.BufferAttribute(normals.subarray(0, count * 3), 3)).setIndex([...inside, ...border]);
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute('position', new THREE.BufferAttribute(spots, 3).setUsage(THREE.DynamicDrawUsage));
+    shape.setAttribute('normal', new THREE.BufferAttribute(normals, 3).setUsage(THREE.DynamicDrawUsage));
+    shape.setIndex([...inside, ...border.map((i) => (own.has(i) ? count + edge.indexOf(i) : i))]);
+    const cloth = (color: string, roughness: number) => plain(color, roughness, 0, { side: THREE.DoubleSide, patches: 0.06 });
+    const light = new THREE.BufferGeometry().setAttribute('position', shape.attributes.position!);
+    together(cloth(CREAM, 0.95), light);
+    this.mesh = new THREE.Mesh(shape, together(cloth(PALETTE.burgundy, 0.82), shape));
+    for (const name of ['color', 'gloss']) {
+      const [all, some] = [shape.attributes[name] as THREE.BufferAttribute, light.attributes[name] as THREE.BufferAttribute];
+      for (let i = 0; i < whole; i++) if (!own.has(i)) all.array.set(some.array.subarray(i * all.itemSize, (i + 1) * all.itemSize), i * all.itemSize);
+    }
     this.mesh.name = 'mantel';
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     // Hij beweegt elk beeld, dus een vaste maat om te kijken of hij in beeld is klopt nooit.
@@ -398,9 +408,12 @@ export class Cape {
       for (; this.spare > STEP / 2; this.spare -= STEP) this.step(w, cage);
     }
     const { position, normal } = this.mesh.geometry.attributes;
-    position!.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
-    normal!.needsUpdate = true;
+    this.cloth.computeVertexNormals();
+    this.twins.forEach((i, k) => {
+      const to = at.length + k * 3;
+      for (const { array } of [position!, normal!]) array.copyWithin(to, i * 3, i * 3 + 3);
+    });
+    position!.needsUpdate = normal!.needsUpdate = true;
   }
 
   /** Recht naar achteren vanaf de kraag, een stukje boven haar rug. */
@@ -530,9 +543,8 @@ export class Cape {
 }
 
 /** De lichte bontkraag met zwarte staartjes, en een gouden gesp onder haar kin. */
-function fur(): THREE.Group {
+function fur(): THREE.Mesh {
   const rich = quality().detail > 0.5;
-  const group = new THREE.Group();
   const line = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(...collar(i / 24, 0.002))), true);
   const tube = new THREE.TubeGeometry(line, rich ? 72 : 32, 0.0155, rich ? 10 : 6, true);
   const spots = tube.attributes.position as THREE.BufferAttribute;
@@ -547,10 +559,9 @@ function fur(): THREE.Group {
     const out = new THREE.Vector3(at.x, 0.006, at.z + 0.108).normalize();
     return new THREE.SphereGeometry(0.0034, 6, 5).scale(0.8, 1.7, 0.8).translate(at.x + out.x * 0.0145, at.y + 0.003, at.z + out.z * 0.0145);
   });
-  group.add(
-    new THREE.Mesh(tube, finish(new THREE.MeshStandardMaterial({ color: CREAM, roughness: 1 }), { patches: 0 })),
-    new THREE.Mesh(merge(...flecks), plain('#2a2422', 0.95)),
-    new THREE.Mesh(new THREE.SphereGeometry(0.0095, 14, 10).scale(1, 1, 0.55).translate(...([0, 0.296, -0.1865] as const)), plain(GOLD, 0.24, 0.75)),
-  );
-  return cast(group);
+  return pooled([
+    [tube, plain(CREAM, 1, 0, { patches: 0 })],
+    [merge(...flecks), plain('#2a2422', 0.95)],
+    [new THREE.SphereGeometry(0.0095, 14, 10).scale(1, 1, 0.55).translate(...([0, 0.296, -0.1865] as const)), plain(GOLD, 0.24, 0.75)],
+  ], false);
 }

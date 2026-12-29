@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clamp, type V3 } from '../animals/flesh';
 import { PALETTE } from '../palette';
 import { quality } from '../quality';
-import { finish } from '../surface';
+import { plain } from '../surface';
+import { pooled } from './pool';
 import type { Anchor, HenRig } from './rig';
 
 /** De band om haar kop: midden, halve breedte en halve lengte. De kam steekt er bovenuit. */
@@ -13,7 +14,11 @@ const KNOT: V3 = [0, 0.4445, -0.1035];
 /** Een donkerblauwe sportband met een knoop achterop. De slippen hangen altijd omlaag, ook als zij zelf op haar kop staat. */
 export class Headband {
   readonly root = new THREE.Group();
-  private readonly tails: { top: THREE.Group; low: THREE.Group; side: number }[] = [];
+  /** De twee stukken van elke slip. Je ziet ze niet zelf: ze zeggen waar de punten van de stof heen moeten. */
+  private readonly tails: { top: THREE.Object3D; low: THREE.Object3D; side: number }[] = [];
+  private readonly mesh: THREE.Mesh;
+  /** De slippen zoals ze geknipt zijn. In het geheel staan hun punten vooraan. */
+  private readonly strips: { shape: THREE.BufferGeometry; part: THREE.Object3D }[] = [];
   private readonly drift = new THREE.Vector3();
   private readonly last = new THREE.Vector3();
   private readonly here = new THREE.Vector3();
@@ -21,7 +26,7 @@ export class Headband {
   private readonly turn = new THREE.Quaternion();
 
   constructor(rig: HenRig) {
-    const cloth = finish(new THREE.MeshStandardMaterial({ color: PALETTE.navy, roughness: 0.92, side: THREE.DoubleSide }), { patches: 0.08 });
+    const cloth = plain(PALETTE.navy, 0.92, 0, { side: THREE.DoubleSide, patches: 0.08 });
     const around = quality().detail > 0.5 ? 36 : 18;
     // Een band van badstof: bol van buiten.
     const ring = (tall: number, out: number) => {
@@ -37,9 +42,6 @@ export class Headband {
       shape.computeVertexNormals();
       return shape;
     };
-    const band = new THREE.Mesh(ring(BAND.tall, 0.003), cloth);
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.0082, 10, 8).scale(1.05, 0.85, 0.75).translate(...KNOT), cloth);
-    this.root.add(band, knot);
     for (const side of [-1, 1]) {
       const strip = (long: number, wide: number, tip: number) => {
         const shape = new THREE.PlaneGeometry(1, 1, 1, 3);
@@ -51,15 +53,20 @@ export class Headband {
         shape.computeVertexNormals();
         return shape;
       };
-      const [top, low] = [new THREE.Group(), new THREE.Group()];
+      const [top, low] = [new THREE.Object3D(), new THREE.Object3D()];
       top.position.set(KNOT[0] + side * 0.004, KNOT[1], KNOT[2] + 0.004);
-      top.add(new THREE.Mesh(strip(0.032, 0.0085, 0.011), cloth), low);
+      top.add(low);
       low.position.y = -0.0315;
-      low.add(new THREE.Mesh(strip(0.034, 0.011, 0.0135), cloth));
       this.root.add(top);
+      this.strips.push({ shape: strip(0.032, 0.0085, 0.011), part: top }, { shape: strip(0.034, 0.011, 0.0135), part: low });
       this.tails.push({ top, low, side });
     }
-    this.root.traverse((part) => { if (part instanceof THREE.Mesh) part.castShadow = true; });
+    const knot = new THREE.SphereGeometry(0.0082, 10, 8).scale(1.05, 0.85, 0.75).translate(...KNOT);
+    this.mesh = pooled([...this.strips.map(({ shape }) => shape), ring(BAND.tall, 0.003), knot].map((shape) => [shape, cloth] as const), false);
+    // De slippen zwaaien, dus een bol om de band alleen is te klein.
+    this.mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(...KNOT), 0.14);
+    this.root.add(this.mesh);
+    this.drape();
     rig.wear('head', this.root);
   }
 
@@ -86,7 +93,33 @@ export class Headband {
       hang.set(side * 0.1 + drift.x * 0.05, -1, -0.12);
       this.aim(low, hang.normalize(), dt, 8);
     }
+    this.drape();
   }
+
+  /** Zet de punten van de slippen waar hun stuk hangt. */
+  private drape(): void {
+    const { position, normal } = this.mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    const { spot, place } = this;
+    let to = 0;
+    for (const { shape, part } of this.strips) {
+      part.updateMatrix();
+      if (part.parent === this.root) place.copy(part.matrix);
+      else place.multiplyMatrices(part.parent!.matrix, part.matrix);
+      const [from, sides] = [shape.attributes.position!, shape.attributes.normal!];
+      for (let i = 0; i < from.count; i++, to++) {
+        position!.setXYZ(to, ...spot.fromBufferAttribute(from as THREE.BufferAttribute, i).applyMatrix4(place).toArray());
+        normal!.setXYZ(to, ...spot.fromBufferAttribute(sides as THREE.BufferAttribute, i).transformDirection(place).toArray());
+      }
+    }
+    // Alleen dit begin hoeft opnieuw naar de videokaart.
+    for (const all of [position!, normal!]) {
+      all.clearUpdateRanges();
+      all.addUpdateRange(0, to * 3);
+      all.needsUpdate = true;
+    }
+  }
+  private readonly spot = new THREE.Vector3();
+  private readonly place = new THREE.Matrix4();
 
   private readonly goal = new THREE.Quaternion();
   private aim(part: THREE.Object3D, way: THREE.Vector3, dt: number, quick: number): void {
