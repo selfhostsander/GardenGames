@@ -20,6 +20,7 @@ import type { DollView } from './doll';
 import { buildFalcon } from './falcon';
 import { Fallen } from './fallen';
 import { FootballView } from './football';
+import { freeShapes } from './freeShapes';
 import { buildGarden, type GardenView } from './garden';
 import { bakeGarden } from './bake';
 import { forgetBones, withBones } from './bones';
@@ -320,7 +321,12 @@ export class SceneView {
     }
     this.roundGarden = this.roundGardens.get(id) ?? null;
     this.roundGarden?.setCourse?.(map.course !== undefined);
-    for (const other of this.roundGardens.values()) other.root.visible = other === this.roundGarden;
+    for (const { root } of this.roundGardens.values()) {
+      const isLeft = root.visible && root !== this.roundGarden?.root;
+      root.visible = root === this.roundGarden?.root;
+      // Na een toernooi stonden er op een telefoon anders zeven tuinen in het geheugen van de videokaart.
+      if (isLeft && quality().tier === 'laag') freeShapes(root);
+    }
     this.garden.root.visible = !this.roundGarden;
     const inHouse = map.hide !== undefined;
     if (inHouse && !this.hideHouse) {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { keepLights } from './lights';
 import { familyOf, together } from './surface';
 import { unstick } from './unstick';
+import { weld } from './weld';
 
 const DEFAULTS: Record<string, readonly number[]> = { color: [1, 1, 1], uv: [0, 0], normal: [0, 1, 0] };
 
@@ -13,23 +13,36 @@ function flip(geometry: THREE.BufferGeometry): void {
   geometry.setIndex(order);
 }
 
-/** Samenvoegen lukt alleen als alle vormen dezelfde gegevens hebben. Wat ergens ontbreekt, vullen we aan. */
-function alike(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometry[] {
-  const names = new Map<string, number>();
-  for (const { attributes } of geometries) for (const [name, { itemSize }] of Object.entries(attributes)) names.set(name, itemSize);
-  const indexed = geometries.some(({ index }) => index);
-  for (const geometry of geometries) {
-    const { count } = geometry.attributes.position!;
-    for (const [name, size] of names) {
-      const own = geometry.attributes[name];
-      if (own instanceof THREE.BufferAttribute && own.array instanceof Float32Array) continue;
-      const filled = new Float32Array(count * size);
-      for (let i = 0; i < count; i++) for (let j = 0; j < size; j++) filled[i * size + j] = own ? own.getComponent(i, j) : (DEFAULTS[name]?.[j] ?? 0);
-      geometry.setAttribute(name, new THREE.BufferAttribute(filled, size));
-    }
-    if (indexed && !geometry.index) geometry.setIndex(Array.from({ length: count }, (_, i) => i));
+/** Maakt van een rij vormen één vorm. Wat bij de ene ontbreekt en bij de andere niet, vullen we aan. */
+function merge(geometries: readonly THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const sizes = new Map<string, number>();
+  let [points, corners] = [0, 0];
+  for (const { attributes, index } of geometries) {
+    for (const [name, { itemSize }] of Object.entries(attributes)) sizes.set(name, itemSize);
+    points += attributes.position!.count;
+    corners += (index ?? attributes.position!).count;
   }
-  return [...geometries];
+  const whole = new THREE.BufferGeometry();
+  for (const [name, size] of sizes) {
+    const out = new Float32Array(points * size);
+    let at = 0;
+    for (const { attributes } of geometries) {
+      const own = attributes[name];
+      const end = at + attributes.position!.count * size;
+      if (own instanceof THREE.BufferAttribute && own.array instanceof Float32Array) out.set(own.array, at);
+      else for (let i = at; i < end; i++) out[i] = own ? own.getComponent(Math.floor((i - at) / size), (i - at) % size) : (DEFAULTS[name]?.[(i - at) % size] ?? 0);
+      at = end;
+    }
+    whole.setAttribute(name, new THREE.BufferAttribute(out, size));
+  }
+  const order = points < 65535 ? new Uint16Array(corners) : new Uint32Array(corners);
+  let [point, corner] = [0, 0];
+  for (const { attributes, index } of geometries) {
+    const { count } = index ?? attributes.position!;
+    for (let i = 0; i < count; i++) order[corner++] = point + (index ? index.array[i]! : i);
+    point += attributes.position!.count;
+  }
+  return whole.setIndex(new THREE.BufferAttribute(order, 1));
 }
 
 /**
@@ -49,7 +62,7 @@ export function bake(root: THREE.Object3D): THREE.Group {
   });
   const byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
   for (const object of meshes) {
-    const geometry = object.geometry.clone().applyMatrix4(object.matrixWorld);
+    const geometry = weld(object.geometry).clone().applyMatrix4(object.matrixWorld);
     // Een gespiegelde vorm staat binnenstebuiten.
     if (object.matrixWorld.determinant() < 0) flip(geometry);
     const family = familyOf(object.material);
@@ -60,7 +73,7 @@ export function bake(root: THREE.Object3D): THREE.Group {
   const baked = new THREE.Group();
   baked.name = root.name;
   for (const [material, geometries] of byMaterial) {
-    const mesh = new THREE.Mesh(mergeGeometries(alike(geometries)), material);
+    const mesh = new THREE.Mesh(merge(geometries), material);
     mesh.receiveShadow = true;
     // Blad geeft schaduw met gaten erin en heeft daar een eigen materiaal voor.
     mesh.customDepthMaterial = (material.userData as { depth?: THREE.Material }).depth;
@@ -112,9 +125,9 @@ const SMALL_GROUP = 6000;
 function spread(mesh: THREE.InstancedMesh): THREE.BufferGeometry {
   const [matrix, turn, tint, color, way] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Color(), new THREE.Color(), new THREE.Vector3()];
   const [at, size] = [new THREE.Vector3(), new THREE.Vector3()];
-  return mergeGeometries(Array.from({ length: mesh.count }, (_, i) => {
+  return merge(Array.from({ length: mesh.count }, (_, i) => {
     mesh.getMatrixAt(i, matrix);
-    const copy = (mesh.geometry as THREE.BufferGeometry).clone().applyMatrix4(matrix);
+    const copy = weld(mesh.geometry).clone().applyMatrix4(matrix);
     if (mesh.instanceColor) mesh.getColorAt(i, tint);
     else tint.setRGB(1, 1, 1);
     const { position, color: own, leaf } = copy.attributes as Record<string, THREE.BufferAttribute | undefined>;

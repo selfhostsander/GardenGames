@@ -59,7 +59,7 @@ function join(pieces: Batch['pieces'], home: THREE.Matrix4): THREE.BufferGeometr
   }
   const hasLeaf = pieces.some(({ mesh }) => mesh.geometry.attributes.leaf);
   const out = Object.fromEntries(Object.entries(SIZES).map(([name, size]) => [name, new Float32Array(name === 'leaf' && !hasLeaf ? 0 : points * size)])) as Record<keyof typeof SIZES, Float32Array>;
-  const index = new Uint32Array(corners);
+  const index = points < 65535 ? new Uint16Array(corners) : new Uint32Array(corners);
   const [matrix, tint] = [new THREE.Matrix4(), new THREE.Color()];
   let [point, corner] = [0, 0];
   for (const { mesh, which } of pieces) {
@@ -101,6 +101,5 @@ function join(pieces: Batch['pieces'], home: THREE.Matrix4): THREE.BufferGeometr
   }
   const geometry = new THREE.BufferGeometry();
   for (const [name, size] of Object.entries(SIZES) as [keyof typeof SIZES, number][]) if (out[name].length) geometry.setAttribute(name, new THREE.BufferAttribute(out[name], size));
-  geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  return geometry;
+  return geometry.setIndex(new THREE.BufferAttribute(index, 1));
 }

@@ -107,7 +107,7 @@ function sliceShape(whole: THREE.Mesh<THREE.BufferGeometry>, count: number): THR
   return lists.map((list) => {
     const shape = new THREE.BufferGeometry();
     for (const [name, attribute] of Object.entries(geometry.attributes)) shape.setAttribute(name, attribute);
-    shape.setIndex(new THREE.BufferAttribute(Uint32Array.from(list), 1));
+    shape.setIndex(new THREE.BufferAttribute(position.count < 65535 ? Uint16Array.from(list) : Uint32Array.from(list), 1));
     const box = new THREE.Box3();
     for (const i of list) box.expandByPoint(at.fromBufferAttribute(position, i));
     shape.boundingBox = box;
