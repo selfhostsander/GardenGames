@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Vector3 } from 'three';
+import type { Mesh, Vector3 } from 'three';
 import { garden, layout } from '../src/maps/garden';
+import { CAGE } from '../src/maps/layout';
 import type { GameHen } from '../src/render/hens/hen';
 import type { RaceHen } from '../src/render/hens/race';
 import { CAR } from '../src/render/hens/raceDrive';
@@ -210,5 +211,72 @@ describe('de parkourkip', () => {
       }
       expect(test.sounds.filter(({ sound }) => sound === 'tel')).toHaveLength(5);
     }
+  });
+});
+
+describe('de toernooikip', () => {
+  const cape = (hen: GameHen) => (hen.props.getObjectByName('mantel') as Mesh).geometry.attributes.position!;
+
+  it('houdt haar mantel heel, op haar rug en boven het gras, wat ze ook doet', () => {
+    const test = new HenTest('tournament', true, { guests: [guest(0.2, 1.4)] });
+    const check = (hen: GameHen) => {
+      const spots = cape(hen);
+      const back = { x: Math.sin(hen.walker.yaw), z: Math.cos(hen.walker.yaw) };
+      for (let i = 0; i < spots.count; i++) {
+        const [x, y, z] = [spots.getX(i), spots.getY(i), spots.getZ(i)];
+        expect(Math.hypot(x - hen.walker.x, z - hen.walker.z)).toBeLessThan(0.62);
+        expect(y).toBeGreaterThan(hen.rig.floor);
+        // Hij komt nooit voor haar borst te hangen.
+        expect((x - hen.walker.x) * back.x + (z - hen.walker.z) * back.z).toBeGreaterThan(-0.32);
+      }
+    };
+    test.run(25, check);
+    test.hen.startle({ ...test.world, time: test.time }, { x: 0.6, z: 0.6 });
+    test.run(5, check);
+    test.chosen = false;
+    test.run(8, check);
+  });
+
+  it('houdt haar mantel in de kooi binnen de tralies', () => {
+    const test = new HenTest('tournament', false);
+    const { x, z, turn } = layout.cages.tournament;
+    test.run(20, (hen) => {
+      const spots = cape(hen);
+      for (let i = 0; i < spots.count; i++) {
+        const [dx, dz] = [spots.getX(i) - x, spots.getZ(i) - z];
+        expect(Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn))).toBeLessThan(CAGE.width / 2);
+        expect(Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn))).toBeLessThan(CAGE.depth / 2);
+      }
+    });
+  });
+
+  it('gooit af en toe confetti, en ruimt die ook weer op', () => {
+    const test = new HenTest('tournament', true);
+    const flakes = test.hen.props.getObjectByName('snippers')!;
+    let [seen, gone] = [0, 0];
+    test.run(90, () => (flakes.visible ? seen++ : gone++));
+    expect(seen * DT).toBeGreaterThan(4);
+    expect(gone).toBeGreaterThan(seen);
+    const calm = new HenTest('tournament', true, { calm: true }).run(60);
+    expect(calm.sounds.some(({ sound }) => sound === 'confetti')).toBe(false);
+  });
+
+  it('loopt haar ronde alleen als er plaats is', () => {
+    const farthest = (guests: HenGuest[]) => {
+      let far = 0;
+      new HenTest('tournament', true, { guests }).run(30, ({ walker }) => (far = Math.max(far, Math.hypot(walker.x - layout.henSpot.x, walker.z - layout.henSpot.z))));
+      return far;
+    };
+    expect(farthest([])).toBeGreaterThan(0.7);
+    expect(farthest([guest(-0.25, 0.5)])).toBeLessThan(0.2);
+  });
+
+  it('proost precies één keer per seconde bij het aftellen', () => {
+    const test = new HenTest('tournament', true).run(6);
+    for (let count = 5; count > 0; count--) {
+      test.world.count = count;
+      test.run(1);
+    }
+    expect(test.sounds.filter(({ sound }) => sound === 'tel')).toHaveLength(5);
   });
 });

@@ -35,7 +35,7 @@ const ease = (t: number) => { const u = clamp(t); return u * u * (3 - 2 * u); };
 export class ParkourHen extends GameHen {
   protected override readonly pace = { out: 1.6, home: 1.8, ahead: 2.3 };
   private readonly band: Headband;
-  private readonly touch = new Touch();
+  private readonly touch: Touch;
   private act: Act | null = null;
   /** Zo lang is ze met dit kunstje bezig, en vanaf welke hoek ze eraan begon. */
   private beat = 0;
@@ -59,6 +59,7 @@ export class ParkourHen extends GameHen {
   constructor(door: CageDoor) {
     super('parkour', 'speckled', door);
     this.band = new Headband(this.rig);
+    this.touch = new Touch(this.rig);
   }
 
   /** Ligt, rolt of staat ze op haar kop? */
@@ -489,7 +490,7 @@ export class ParkourHen extends GameHen {
     super.update(w, chosen);
     if (this.isDown && w.dt > 0) {
       const { rig, walker } = this;
-      const { x, y, z } = this.touch.hold(rig, rig.floor, this.act === 'radslag');
+      const { x, y, z } = this.touch.hold(rig.floor, this.act === 'radslag');
       rig.stand.position.x += x;
       rig.stand.position.y += y;
       rig.stand.position.z += z;

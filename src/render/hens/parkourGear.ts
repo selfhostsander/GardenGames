@@ -114,18 +114,25 @@ export class Touch {
   private readonly pin = new THREE.Vector3();
   private readonly shift = new THREE.Vector3();
   private readonly spots = TOUCH.map(() => new THREE.Vector3());
+  /** Per lichaamsdeel een onzichtbaar punt dat meebeweegt. Daarmee is elke plek uit te rekenen zonder iets nieuws te maken. */
+  private readonly probes = new Map<Anchor, THREE.Object3D>();
+
+  constructor(private readonly rig: HenRig) {
+    for (const { anchor } of TOUCH) if (!this.probes.has(anchor)) this.probes.set(anchor, rig.wear(anchor, new THREE.Object3D()));
+  }
 
   release(): void {
     this.point = -1;
   }
 
   /** Hoeveel ze moet verschuiven. `wings` is of ze ook op haar vleugels steunt. */
-  hold(rig: HenRig, floor: number, wings: boolean): THREE.Vector3 {
+  hold(floor: number, wings: boolean): THREE.Vector3 {
+    this.rig.stand.updateMatrixWorld(true);
     const { spots, shift } = this;
     let low = -1;
     TOUCH.forEach(({ anchor, at, wing }, i) => {
       if (wing && !wings) return;
-      spots[i]!.copy(rig.worldOf(anchor, at));
+      spots[i]!.set(...at).applyMatrix4(this.probes.get(anchor)!.matrixWorld);
       if (low < 0 || spots[i]!.y < spots[low]!.y - (i === this.point ? 0.0015 : 0)) low = i;
     });
     shift.set(0, floor - spots[low]!.y, 0);
