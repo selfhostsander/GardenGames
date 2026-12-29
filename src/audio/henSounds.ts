@@ -2,6 +2,8 @@ import { COUNTDOWN_SECONDS } from '../sim/lobby';
 import { nextTake, type Heard } from './hearing';
 import { HenMotor } from './henMotor';
 import { PEAK } from './henSynth';
+import { RattleSounds, isRattle } from './rattleSounds';
+import type { RattleSound } from './rattleTakes';
 import type { Samples } from './voices/voice';
 
 /**
@@ -21,12 +23,15 @@ export const HEN_SOUNDS = [
 
 /** Wat de computer zelf maakt. */
 export type HenTake = (typeof HEN_SOUNDS)[number];
-/** `roep` is geen kip maar het kindje dat achter de Petryk-kip aan loopt, met de opname uit `petryk.mp3`. Zie `HenSounds.call`. */
-export type HenSound = HenTake | 'roep';
+/**
+ * `roep` is geen kip maar het kindje dat achter de Petryk-kip aan loopt, met de opname uit `petryk.mp3`. Zie `HenSounds.call`.
+ * Het geratel langs de tralies staat in rattleSounds.ts, en bij `stilte` houdt elke kip meteen haar snavel.
+ */
+export type HenSound = HenTake | 'roep' | RattleSound | 'stilte';
 
 /** Wat de worker terugstuurt: een of meer geluiden, elk in een paar uitvoeringen. */
 export interface HenRecording {
-  sounds: Readonly<Partial<Record<HenTake, Samples[]>>>;
+  sounds: Readonly<Partial<Record<HenTake | RattleSound, Samples[]>>>;
 }
 
 interface Rule {
@@ -130,6 +135,7 @@ export class HenSounds {
   private readonly memory = new Map<HenTake, Memory>();
   private playing: Playing[] = [];
   private engine: HenMotor | null = null;
+  private readonly rattle = new RattleSounds();
   /** De hoeveelste tel de laatste was. */
   private counted = 0;
   private recorded: Call | null = null;
@@ -142,6 +148,7 @@ export class HenSounds {
     this.context = context;
     this.output = output;
     this.engine = new HenMotor(context, output);
+    this.rattle.start(context, output);
     const worker = new Worker(new URL('./henWorker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<HenRecording>) => this.keep(data);
     worker.postMessage({ rate: context.sampleRate });
@@ -201,9 +208,11 @@ export class HenSounds {
     this.calling = null;
   }
 
-  /** `strength` van 0 tot 1: hoe hard ze het doet, bijvoorbeeld hoe hard ze valt. */
-  play(name: HenSound, heard: Heard, strength = 1): void {
+  /** `strength` van 0 tot 1: hoe hard ze het doet, bijvoorbeeld hoe hard ze valt. `later` geldt alleen voor het geratel. */
+  play(name: HenSound, heard: Heard, strength = 1, later = 0): void {
     if (name === 'roep') return this.call(heard, strength);
+    if (name === 'stilte') return this.silence();
+    if (isRattle(name)) return this.rattle.play(name, this.takes.get(name), heard, strength, later);
     const { context } = this;
     const buffers = this.takes.get(name);
     if (!context || !buffers?.length) return;
@@ -247,8 +256,15 @@ export class HenSounds {
     this.engine?.run(speed, heard);
   }
 
+  /** Na het kabaal is het ineens stil. Wat op een speler volgt, zoals een deurtje, gaat gewoon door. */
+  private silence(): void {
+    this.rattle.hush();
+    for (const playing of this.playing) if (!playing.always) this.stop(playing);
+  }
+
   /** Stil, bijvoorbeeld bij een andere tuin. */
   clear(): void {
+    this.rattle.clear();
     for (const playing of this.playing) this.stop(playing);
     this.engine?.stop();
     this.hush();

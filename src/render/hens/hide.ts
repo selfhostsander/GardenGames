@@ -5,6 +5,7 @@ import { GameHen, type Where } from './hen';
 import { BOX, onlyLegs, wearBox } from './hideGear';
 import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { isClear, isFree } from './route';
+import type { Heed } from './uproar';
 import type { CageDoor, HenWorld } from './world';
 
 /**
@@ -342,6 +343,14 @@ export class HideHen extends GameHen {
       this.shakeFlaps(1.1);
     }
     if (this.since > this.lasts) this.choose(['stil', 'gluur', 'kam']);
+  }
+
+  /** Er rammelt iemand. Dit is een doos. Maar er kijken wel twee ogen uit. */
+  protected override heed(w: HenWorld, { at, still }: Heed): void {
+    if (still) this.fright = 0;
+    this.walker.stop(w.dt);
+    this.rig.pose.lift = SIT;
+    [this.ducked, this.stare] = [0, at];
   }
 
   // --- De doos zelf ---

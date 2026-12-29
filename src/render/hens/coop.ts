@@ -17,6 +17,7 @@ import { RaceHen } from './race';
 import { RunAhead } from './runAhead';
 import { TagHen } from './tag';
 import { TournamentHen } from './tournament';
+import { Uproar } from './uproar';
 import type { CageDoor, HenGuest, HenWorld } from './world';
 
 /** Welke kip er bij welk spel hoort. */
@@ -46,7 +47,7 @@ export interface CoopView {
 }
 
 export interface CoopEars {
-  play(sound: HenSound, at: { x: number; y: number; z: number }, strength?: number): void;
+  play(sound: HenSound, at: { x: number; y: number; z: number }, strength?: number, later?: number): void;
   motor(speed: number | null, at: { x: number; y: number; z: number }): void;
 }
 
@@ -72,6 +73,8 @@ export const hasCages = ({ id }: GameMap): boolean => id === 'garden' || id === 
 export class Coop {
   readonly root = new THREE.Group();
   readonly hens = new Map<GameChoice, GameHen>();
+  /** Het kabaal als iemand langs de tralies rent. Een voetbal kan het ook: `uproar.wave('tag')`. */
+  readonly uproar = new Uproar();
   private readonly ahead = new RunAhead();
   /** Kippen waarvan de browser de shaders vertaald heeft. Eerder tekenen zou het beeld even stilzetten. */
   private readonly drawable = new Set<GameHen>();
@@ -93,6 +96,7 @@ export class Coop {
     private readonly prepare?: (hen: THREE.Object3D) => Promise<unknown>,
   ) {
     this.root.name = 'kippen';
+    this.root.add(this.uproar.straw.mesh);
   }
 
   /** De kippen die nu te zien zijn, voor hun schaduw, hun botten en het gras. */
@@ -139,6 +143,8 @@ export class Coop {
     }
     this.root.visible = atHome || shows;
     for (const hen of this.hens.values()) this.shade(hen, world.simple && hen.where === 'kooi');
+    if (!atHome || round) this.uproar.clear(this.hens);
+    else this.uproar.update({ ...world, dt }, this.hens, this.doors, ears);
     if (!atHome) return;
     const loose = [...this.hens.values()].filter(({ where }) => where !== 'kooi');
     for (const [id, hen] of this.hens) {
@@ -193,8 +199,12 @@ export class Coop {
       dt: 0, time: this.time, simple: quality().tier === 'laag', calm, map, camera, guests, ready, count, others: [],
       floor: (x, z) => groundHeight(x, z, map.terrain(x, z) + deck + 0.12, map),
       sees: (x, y, z) => sees(x, y, z),
-      play: (sound, at, strength) => ears.play(sound, at, strength),
-      motor: (speed, at) => ears.motor(speed, at),
+      play: (sound, at, strength) => {
+        // Het kindje roept in de stilte onhoorbaar door, zodat hij daarna niet opnieuw begint.
+        if (!this.uproar.hushes(sound, strength)) ears.play(sound, at, strength);
+        else if (sound === 'roep') ears.play(sound, at, 0);
+      },
+      motor: (speed, at) => ears.motor(this.uproar.isSilent ? null : speed, at),
     };
   }
 

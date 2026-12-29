@@ -98,6 +98,10 @@ export class Cage implements CageDoor {
     this.settle();
   }
 
+  rattle(strength: number): void {
+    this.swaySpeed = THREE.MathUtils.clamp(this.swaySpeed + strength * (this.swaySpeed < 0 ? -1.6 : 1.6), -5, 5);
+  }
+
   private get isStill(): boolean {
     return this.unlocked === this.wants && this.lock === Number(this.wants) && this.angle === (this.wants ? WIDE : 0) && this.speed === 0 && this.sway === 0 && this.swaySpeed === 0;
   }

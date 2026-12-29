@@ -1,6 +1,7 @@
 // Luisterpagina voor de geluiden van de kooien en hun kippen. Openen via /geluiden.html. Zit niet in de versie voor spelers.
 import { heardFrom } from '../audio/hearing';
 import { HEN_SOUNDS, RULES, type HenTake } from '../audio/henSounds';
+import { RATTLE_RECIPES, type RattleSound } from '../audio/rattleTakes';
 import { Sounds } from '../audio/sounds';
 import type { Moment } from '../audio/voices/recording';
 import { COUNTDOWN_SECONDS } from '../sim/lobby';
@@ -54,6 +55,20 @@ for (const [title, from, to] of GROUPS) {
   }));
   element('sounds').append(Object.assign(document.createElement('h2'), { textContent: title }), row);
 }
+
+/** Langs de tralies rennen: de hele rij in één keer, en elk geluid los. */
+const rattles = Object.keys(RATTLE_RECIPES) as RattleSound[];
+const run = () => rattles.filter((name) => name.startsWith('gil-')).forEach((name, i) => {
+  setTimeout(() => sounds.hens.play(name, heard()), 400 + i * 250);
+  for (let n = 0; n < 5; n++) setTimeout(() => sounds.hens.play(n ? 'spijl' : 'paal', heard()), 275 + i * 250 + n * 50);
+});
+const rattleRow = Object.assign(document.createElement('div'), { className: 'row' });
+rattleRow.append(...[['langsrennen', run] as const, ...rattles.map((name) => [name, () => sounds.hens.play(name, heard())] as const)].map(([textContent, listener]) => {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent });
+  button.addEventListener('click', listener);
+  return button;
+}));
+element('sounds').append(Object.assign(document.createElement('h2'), { textContent: 'Langs de tralies' }), rattleRow);
 
 element('all').addEventListener('click', ({ currentTarget }) => {
   let i = 0;

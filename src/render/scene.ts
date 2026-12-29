@@ -472,6 +472,7 @@ export class SceneView {
       animal.model.bathe(isBathing(animal.rest), shake);
       animal.model.calm = this.calm.matches;
       if (shake > 0) this.spray.throw(pose.x, floor, pose.z, shake, dt, digs(kind) ? pose.yaw : undefined);
+      animal.model.reach = this.coop.uproar.reachOf(pose.id);
       animal.model.update(pose, floor, dt, this.slope(pose.x, pose.z, floor));
       trampoline.carry(pose, animal.model.root);
       this.hose.soak(animal.model, pose, floor, dt, this.calm.matches);

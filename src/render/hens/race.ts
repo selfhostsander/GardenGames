@@ -8,6 +8,7 @@ import { CAR, Drive, Planner, Ride, along, atOnce, behind, hasCage, priceOf, typ
 import { Kart, Plank, helmet } from './raceGear';
 import { MIDDLE } from './rig';
 import { Flakes } from './tournamentGear';
+import type { Heed } from './uproar';
 import type { CageDoor, HenWorld } from './world';
 
 const SIZE = 0.84;
@@ -374,6 +375,21 @@ export class RaceHen extends GameHen {
     [this.flees, this.goal, this.search] = [{ x: from.x, z: from.z }, null, null];
   }
   private flees: Spot | null = null;
+
+  /** Ze veert op in haar stoel, en de auto deint mee. */
+  override rattled(w: HenWorld, strength: number): void {
+    super.rattled(w, strength);
+    [this.airborne, this.vy] = [false, 0];
+    if (w.calm || this.where !== 'kooi') return;
+    this.rig.kick('lift', 0.6 * strength);
+    this.ride.heave.speed += 0.25 * strength;
+  }
+
+  /** Kijken doet ze vanuit haar stoel: de auto blijft staan. */
+  protected override heed(w: HenWorld, heeds: Heed): void {
+    super.heed(w, heeds);
+    this.wish = 0;
+  }
 
   protected override scared(_w: HenWorld, left: number): void {
     const { pose } = this.rig;

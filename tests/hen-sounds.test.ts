@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CENTER, type Heard } from '../src/audio/hearing';
+import { CENTER, heardFrom, type Heard } from '../src/audio/hearing';
 import { HEN_SOUNDS, HenSounds, RULES, type HenRecording, type HenSound } from '../src/audio/henSounds';
 import { PEAK } from '../src/audio/henSynth';
 import { HEN_RECIPES, recordHens } from '../src/audio/henTakes';
+import { MOST } from '../src/audio/rattleSounds';
+import { beforeCage, layout } from '../src/maps/layout';
 import { COUNTDOWN_SECONDS } from '../src/sim/lobby';
+import { CHOICES, type GameChoice } from '../src/sim/modes';
 import { seeded } from './seeded';
 import { effort } from './speed';
 
@@ -452,4 +455,51 @@ it('clear maakt alles stil, ook de motor', () => {
   for (const source of sources()) expect(source.end).toBeLessThanOrEqual(clock + 0.1001);
   advance(1);
   expect(alive()).toEqual([]);
+});
+
+describe('het geratel langs de tralies', () => {
+  beforeEach(() => vi.stubGlobal('Worker', FakeWorker));
+
+  const cries = CHOICES.map((id) => `gil-${id}` as HenSound);
+  /** Zo klinkt het midden voor de rij, vlak voor een kooi: de ergste plek die er is. */
+  const body = { ...beforeCage(layout.cages.light, 0.65), y: 0 };
+  const from = (id: GameChoice) => heardFrom({ body, camera: { ...body, yaw: 0 }, reach: 9 }, { ...layout.cages[id], y: 0.35 });
+  /** Wat er klinkt. Wie plaats moest maken en al wegsterft, telt niet mee. */
+  const ringing = () => sources().filter((source) => source.to.length > 0 && source.end > clock && levelOf(source) > 0);
+
+  it('klinkt met een hele rij tegelijk nooit te hard', () => {
+    const hens = lobby();
+    let most = 0;
+    for (let i = 0; i < 40; i++) {
+      CHOICES.forEach((id, k) => hens.play(cries[k]!, from(id)));
+      for (let n = 0; n < 5; n++) hens.play('spijl', CENTER, 1, n * 0.05);
+      most = Math.max(most, ringing().length);
+      // Zelfs als alle toppen precies samenvallen, is dit nog onder de volle uitslag van 1.
+      expect(ringing().reduce((sum, source) => sum + levelOf(source), 0)).toBeLessThan(1);
+      advance(0.12);
+    }
+    expect(most).toBe(MOST.gil + MOST.tik);
+    advance(3);
+    expect(alive()).toEqual([]);
+  });
+
+  it('drukt de gewone kippengeluiden niet weg', () => {
+    const hens = lobby();
+    for (const cry of cries) hens.play(cry, CENTER);
+    const before = sources().length;
+    hens.play('kakel', CENTER);
+    expect(sources()).toHaveLength(before + 1);
+  });
+
+  it('valt bij de stilte meteen stil, en daarna hoor je alleen de tok', () => {
+    const hens = lobby();
+    for (const cry of cries) hens.play(cry, CENTER);
+    hens.play('stilte', CENTER);
+    advance(0.11);
+    expect(ringing()).toEqual([]);
+    // Ook van achter in de tuin mis je hem niet.
+    hens.play('natok', { gain: 0.1, pan: 0 });
+    expect(ringing()).toHaveLength(1);
+    expect(levelOf(ringing()[0]!)).toBeGreaterThan(0.06);
+  });
 });

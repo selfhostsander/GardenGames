@@ -4,6 +4,7 @@ import { GameHen } from './hen';
 import { gapTo, type Spot } from '../../sim/walker';
 import { Headband, Touch } from './parkourGear';
 import { isClear } from './route';
+import type { Heed } from './uproar';
 import type { CageDoor, HenWorld } from './world';
 
 /** Kunstjes op de grond. Haar laagste punt raakt daarbij altijd de grond, zie `Touch`. */
@@ -465,6 +466,19 @@ export class ParkourHen extends GameHen {
     if (this.flip) return void this.say(w, 'schrik');
     this.run = null;
     super.startle(w, from);
+  }
+
+  /** Op haar kop schrikt ze met haar poten. */
+  override rattled(w: HenWorld, strength: number): void {
+    if (!this.isDown) return super.rattled(w, strength);
+    [this.snip, this.side] = [1, -this.side];
+    this.rig.kick('squash', 3 * strength);
+  }
+
+  /** Op haar kop, of halverwege een salto, maakt ze eerst af waar ze mee bezig is. */
+  protected override heed(w: HenWorld, heeds: Heed): void {
+    if (this.isDown || this.airborne || this.sunk > 0) return this.inCage(w);
+    super.heed(w, heeds);
   }
 
   protected override scared(w: HenWorld, left: number): void {

@@ -267,6 +267,11 @@ export class TournamentHen extends GameHen {
     this.rest = 0.7;
   }
 
+  override rattled(w: HenWorld, strength: number): void {
+    super.rattled(w, strength);
+    if (!w.calm && this.where === 'kooi') this.crown.knock(0.3 * strength, 0.1);
+  }
+
   protected override land(w: HenWorld, speed: number): void {
     super.land(w, speed);
     if (speed > 0.6) this.crown.knock(speed * 0.35, this.crown.isCrooked ? 0.4 : 0.07);

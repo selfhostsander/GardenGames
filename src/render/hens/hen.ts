@@ -10,6 +10,7 @@ import { HEN_LEGS, Walker, gapTo, headingTo, type Legs, type Spot } from '../../
 import { HenRig } from './rig';
 import { HEN_RADIUS, OUTSIDE, isClear, route } from './route';
 import type { Stretch } from './runAhead';
+import type { Heed } from './uproar';
 import type { CageDoor, HenGuest, HenWorld } from './world';
 
 /**
@@ -71,6 +72,8 @@ export class GameHen {
   private isAbroad = false;
   protected cheering = 0;
   protected fright = 0;
+  /** Er is iets bij de tralies. Dan laat ze liggen waar ze mee bezig was, en kijkt ze. Zie `Uproar`. */
+  heeds: Heed | null = null;
   /** Zo hard rent ze weg als het spel begint, en de kant op waar ze toen heen keek. */
   private hurry = 0;
   protected outward = 0;
@@ -247,6 +250,25 @@ export class GameHen {
     const left = this.timers.get(name);
     if (left === undefined || left <= -lasts) this.timers.set(name, least + this.random() * (most - least));
     return (this.timers.get(name) ?? 1) <= 0;
+  }
+
+  // --- Kabaal bij de tralies ---
+
+  /** Iemand ratelt langs haar kooi: ze veert op en zet haar veren uit, elk op haar eigen manier (`scared`). */
+  rattled(w: HenWorld, strength: number): void {
+    if (this.where !== 'kooi' || this.door.wants) return;
+    if (w.calm) return this.rig.kick('nod', -3);
+    this.fright = FRIGHT * (0.5 + 0.4 * strength);
+    this.jump(0.7 + 0.35 * strength);
+  }
+
+  /** Ze kijkt naar wat er langs haar kooi gebeurt, en draait een stukje mee. */
+  protected heed(w: HenWorld, { at, puff, still }: Heed): void {
+    const { rig, walker, inside } = this;
+    if (still) this.fright = 0;
+    walker.face(inside.yaw + clamp(wrapAngle(headingTo(walker, at) - inside.yaw), -0.5, 0.5), w.dt);
+    this.gaze(at.x, at.y, at.z);
+    rig.pose.puff = puff;
   }
 
   // --- De loop der dingen ---
@@ -456,13 +478,16 @@ export class GameHen {
       else this.atStart(w);
     } else if (this.where === 'kooi' && !chosen) {
       door.wants = false;
-      this.inCage(w);
+      if (this.heeds) this.heed(w, this.heeds);
+      else this.inCage(w);
     }
     this.cheering = Math.max(0, this.cheering - w.dt);
     if (this.cheering > 0) this.cheer(w, this.cheering / CHEER);
     if (this.fright > 0) {
       this.fright = Math.max(0, this.fright - w.dt);
       this.scared(w, this.fright / FRIGHT);
+      // Tussen de tralies kan ze haar vleugels niet uitslaan.
+      if (this.where === 'kooi') rig.pose.open = Math.min(rig.pose.open, 0.4);
       if (this.fright === 0) this.path = this.where === 'start' ? [] : this.path;
     }
     this.place(w);

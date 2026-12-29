@@ -315,6 +315,11 @@ export class ImpostorHen extends GameHen {
     }
   }
 
+  override rattled(w: HenWorld, strength: number): void {
+    super.rattled(w, strength);
+    if (!w.calm && this.where === 'kooi') this.hatUp.speed += 0.5 * strength;
+  }
+
   // --- In de kooi ---
 
   protected override inCage(w: HenWorld): void {

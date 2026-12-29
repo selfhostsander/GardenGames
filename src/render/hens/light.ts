@@ -5,6 +5,7 @@ import { GameHen, type Where } from './hen';
 import { LAMPS, cap, trafficLight, type Lamp } from './lightGear';
 import { gapTo, headingTo, type Spot } from '../../sim/walker';
 import { STANDING, type HenPose, type PoseKey } from './rig';
+import type { Heed } from './uproar';
 import type { CageDoor, HenWorld } from './world';
 
 const { sin, cos, PI, abs, max, min, exp, floor } = Math;
@@ -592,6 +593,12 @@ export class LightHen extends GameHen {
       this.last = -1;
       this.dancing = false;
     }
+  }
+
+  /** Iedereen is ineens stil. Dat is haar vak: rood licht. */
+  protected override heed(w: HenWorld, heeds: Heed): void {
+    super.heed(w, heeds);
+    if (heeds.still) this.turn(null, 'rood');
   }
 
   // --- Elk beeld ---

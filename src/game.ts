@@ -884,9 +884,9 @@ export class Game {
     const { hens } = this.sounds;
     this.view.updateCoop({
       choice: choiceOf(lobby), ready: ready.size, count: lobby.phase === 'countdown' ? lobby.countdown : null, round,
-      guests: poses.map(({ id, x, y, z, yaw, pecks }) => ({ id, x, y, z, yaw, pecks, ready: ready.has(id) })),
+      guests: poses.map(({ id, x, y, z, yaw, speed, pecks, wet }) => ({ id, x, y, z, yaw, speed, pecks, wet, ready: ready.has(id) })),
     }, {
-      play: (sound, at, strength) => hens.play(sound, heardFrom(ear, at), strength),
+      play: (sound, at, strength, later) => hens.play(sound, heardFrom(ear, at), strength, later),
       motor: (speed, at) => hens.motor(speed, heardFrom(ear, at)),
     }, dt);
   }

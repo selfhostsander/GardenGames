@@ -140,6 +140,11 @@ export abstract class Bird extends AnimalModel {
     foot.rotation.set(-leg.rotation.x - shank.rotation.x - droop, 0, -roll);
   }
 
+  protected override stretch(reach: number): void {
+    const i = reach > 0 ? 1 : 0;
+    this.wings[i]!.rotation.z += SIDES[i]! * Math.abs(reach) * 1.15;
+  }
+
   /** Beide poten tijdens het lopen: de ene voet duwt de grond naar achteren, de andere zwaait er gebogen langs. */
   protected walk(phase: number, reach: number, height: number, walking: number): void {
     for (const i of [0, 1]) {

@@ -8,6 +8,10 @@ export interface HenGuest extends Spot {
   y: number;
   yaw: number;
   pecks: number;
+  /** Meter per seconde, zoals zijn eigen computer hem doorgeeft. Achteruit is negatief. */
+  speed?: number;
+  /** Zoveel seconden is hij nog nat van de tuinslang. */
+  wet?: number;
   /** Heeft zich klaar gemeld bij Start. */
   ready: boolean;
 }
@@ -47,4 +51,6 @@ export interface CageDoor {
   readonly open: number;
   /** Meteen in de goede stand, zonder geluid: de kip staat ook ineens ergens anders. */
   snap?(): void;
+  /** Er tikt iemand tegen de tralies: het slotje schommelt. */
+  rattle?(strength: number): void;
 }

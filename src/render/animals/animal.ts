@@ -80,6 +80,9 @@ export const runShare = (speed: number) => THREE.MathUtils.clamp((Math.abs(speed
 /** Hoe groot de passen zijn vergeleken met lopen. */
 export const strideScale = (speed: number) => 1 + (RUN_STRIDE - 1) * runShare(speed);
 
+/** Zo schuin, in radialen, hangt een dier opzij als het ergens langs strijkt. */
+const REACH_LEAN = 0.16;
+
 const LANDING_TIME = 1.3;
 const LANDING_HEIGHT = 3.2;
 const ATTACK_TIME = 0.34;
@@ -182,6 +185,8 @@ export abstract class AnimalModel {
   private lastAttacks: number | null = null;
   /** Rustiger bewegen, voor wie dat in zijn systeem heeft ingesteld. */
   calm = false;
+  /** Hoe ver het dier opzij reikt terwijl het loopt, van -1 (links) tot 1 (rechts). Langs de kooien strijkt het zo langs de tralies. */
+  reach = 0;
   private lastEmotes: number | null = null;
   private emote: Emote | 0 = 0;
   private emoteTime = 0;
@@ -345,7 +350,7 @@ export abstract class AnimalModel {
     const follow = Math.min(1, dt * 14);
     this.root.rotation.x += (Math.atan(-slope.x * sin - slope.z * cos) - this.root.rotation.x) * follow;
     const lean = this.root.rotation.z - this.twisted;
-    this.root.rotation.z = lean + (Math.atan(slope.x * cos - slope.z * sin) - lean) * follow + this.twist;
+    this.root.rotation.z = lean + (Math.atan(slope.x * cos - slope.z * sin) - this.reach * REACH_LEAN - lean) * follow + this.twist;
     this.twisted = this.twist;
     // De schaduw blijft op de grond en wordt kleiner als het dier hoog zit.
     const above = this.root.position.y - floor;
@@ -384,7 +389,11 @@ export abstract class AnimalModel {
     motion.bath += (Number(this.bathing) - motion.bath) * Math.min(1, dt * (this.bathing ? 4.5 : 20));
     motion.shake = this.bathing ? this.shaking * motion.bath : 0;
     this.animate(motion);
+    if (this.reach !== 0) this.stretch(this.reach);
   }
+
+  /** Steekt iets uit naar die kant. Wie geen vleugels heeft, hangt alleen opzij. */
+  protected stretch(_reach: number): void {}
 
   /** Valt opzij en blijft liggen. */
   private fall(pose: AnimalPose, floor: number, dt: number): void {

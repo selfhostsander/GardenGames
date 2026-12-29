@@ -1,6 +1,7 @@
 // De recepten: hoe elk geluid van de kooien en hun kippen in elkaar zit. Alles in seconden en hertz, zonder browser.
 import { flat, mix, scale, type Curve, type Puff, type Resonance, type Song, type Tone } from './henSynth';
 import type { HenRecording, HenTake } from './henSounds';
+import { RATTLE_RECIPES } from './rattleTakes';
 import { hen } from './voices/birds';
 import { between } from './voices/synth';
 import type { Random, Render } from './voices/voice';
@@ -367,5 +368,5 @@ export const HEN_RECIPES: Readonly<Record<HenTake, readonly Render[]>> = {
 
 /** Neemt alles op, en geeft elk geluid af zodra het klaar is. Zo is het slotje er al terwijl de beker nog moet. */
 export function recordHens(rate: number, random: Random, done: (sounds: HenRecording['sounds']) => void): void {
-  for (const [name, renders] of Object.entries(HEN_RECIPES)) done({ [name]: renders.map((render) => render(rate, random)) });
+  for (const [name, renders] of Object.entries({ ...HEN_RECIPES, ...RATTLE_RECIPES })) done({ [name]: renders.map((render) => render(rate, random)) });
 }

@@ -449,9 +449,9 @@ export class TagHen extends GameHen {
 
   // --- Elk beeld ---
 
-  /** Uit de kooi met een lage sprong, anders stoot ze haar vinger aan de bovenkant van het deurtje. */
+  /** Uit de kooi met een lage sprong, anders stoot ze haar vinger aan de bovenkant van het deurtje. En erin nog lager. */
   protected override jump(speed: number): void {
-    super.jump(this.where === 'heen' && this.inLane ? min(speed, 1.35) : speed);
+    super.jump(this.where === 'kooi' ? min(speed, 0.7) : this.where === 'heen' && this.inLane ? min(speed, 1.35) : speed);
   }
 
   protected override place(w: HenWorld): void {
