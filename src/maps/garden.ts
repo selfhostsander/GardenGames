@@ -1,9 +1,9 @@
 import { gardenThings } from './gardenThings';
 import { closedRooms, house, houseColliders } from './house';
 import { closedDoorThings, facadeThings, kitchenThings } from './houseThings';
-import { layout } from './layout';
+import { LOCK, beforeCage, layout } from './layout';
 import { createTerrain, type Hill } from './terrain';
-import { MODES } from '../sim/modes';
+import { CHOICES } from '../sim/modes';
 import { collidersOf } from './thing';
 import type { Collider, GameMap } from './types';
 
@@ -19,7 +19,7 @@ const hills: Hill[] = [
   { x: 3.85, z: 3.75, height: 0.22, radius: 1.25 },
 ];
 
-const { sign, bowls } = layout;
+const { sign, bowls, cages } = layout;
 const terrain = createTerrain(hills);
 
 const { minX, maxX, minZ, maxZ } = layout.bounds;
@@ -50,8 +50,7 @@ export const garden: GameMap = {
   colliders: [...openGarden, closedRooms, ...closedDoorThings.flatMap((thing) => collidersOf(thing))],
   interactables: [
     { id: 'sign', x: sign.x + 0.3, z: sign.z, reach: 0.7 },
-    ...MODES.map(({ mode }) => ({ id: mode, ...bowls[mode] })),
-    { id: 'tournament', ...bowls.tournament },
+    ...CHOICES.map((id) => ({ id, ...beforeCage(cages[id], LOCK.away), reach: LOCK.reach })),
     { id: 'animal', ...bowls.animal },
     { id: 'settings', ...bowls.settings },
     { id: 'start', ...bowls.start },

@@ -30,6 +30,17 @@ export const isGameMode = (value: unknown): value is GameMode => MODES.some(({ m
 
 export const modeName = (mode: GameMode): string => MODES.find((entry) => entry.mode === mode)!.name;
 
+/** Wat de host bij de rij kooien kan kiezen: één spel, of een toernooi. */
+export type GameChoice = GameMode | 'tournament';
+
+/** De kooien van links naar rechts, gezien vanaf het kleed. */
+export const CHOICES: readonly GameChoice[] = [...MODES.map(({ mode }) => mode), 'tournament'];
+
+/** Wat er nu gekozen is. */
+export const choiceOf = ({ mode, tournament }: { mode: GameMode; tournament: readonly GameMode[] | null }): GameChoice => (tournament ? 'tournament' : mode);
+
+export const choiceName = (choice: GameChoice): string => (choice === 'tournament' ? 'Toernooi' : modeName(choice));
+
 /** Met minder spelers begint deze gamemode niet. Tikkertje heeft geen AI-dieren, dus alleen oefenen kan daar niet. */
 export const minPlayers = (mode: GameMode): number => (mode === 'tag' ? 2 : 1);
 

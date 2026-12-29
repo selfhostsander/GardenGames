@@ -1,4 +1,5 @@
 import { GardenSounds } from './audio/gardenSounds';
+import { heardFrom, type Ear } from './audio/hearing';
 import { Sounds } from './audio/sounds';
 import { Controls } from './input/controls';
 import type { TiltState } from './input/motion';
@@ -39,7 +40,7 @@ import { respawnAt } from './maps/course';
 import { BestTimes } from './bestTimes';
 import { exactClock, ownClimber } from './ui/parkourHud';
 import { MAX_PLAYERS, cleanName, needsPlayers, participants, type LobbyState } from './sim/lobby';
-import { MODES, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
+import { choiceOf, isGameMode, modeName, type GameMode, type RoundInfo } from './sim/modes';
 import { CHILD_POINTS, type PetrykInfo } from './sim/petryk';
 import { STEP, wrapAngle } from './sim/pigeon';
 import { TAG_WAIT, type TagInfo } from './sim/tag';
@@ -850,6 +851,21 @@ export class Game {
     const ear = { body: self, camera: this.view.viewpoint, reach: !round ? HEARING.garden : round.mode === 'hide' ? HEARING.hide : HEARING.round };
     // Wie in een auto zit, loopt niet.
     this.gardenSounds.update(animals.filter(({ car }) => !car), self.id, ear, map, dt);
+    this.updateCoop(poses, ear, dt);
+  }
+
+  /** De kippen in de kooien en bij Start. Welke er los is volgt uit de lobby, en de rest rekent iedereen zelf uit. */
+  private updateCoop(poses: Pose[], ear: Ear, dt: number): void {
+    const { lobby, round } = this.room;
+    const ready = new Set(lobby.players.filter((player) => player.ready).map(({ id }) => id));
+    const { hens } = this.sounds;
+    this.view.updateCoop({
+      choice: choiceOf(lobby), ready: ready.size, count: lobby.phase === 'countdown' ? lobby.countdown : null, round,
+      guests: poses.map(({ id, x, y, z, yaw, pecks }) => ({ id, x, y, z, yaw, pecks, ready: ready.has(id) })),
+    }, {
+      play: (sound, at, strength) => hens.play(sound, heardFrom(ear, at), strength),
+      motor: (speed, at) => hens.motor(speed, heardFrom(ear, at)),
+    }, dt);
   }
 
   private drawFrame(now: number, dt: number): void {
@@ -1278,7 +1294,7 @@ export class Game {
   private refresh(): void {
     const state = this.uiState();
     this.ui.update(state);
-    const { sign, modeBowls, tournamentBowl, startBowl } = this.view.garden;
+    const { sign, startBowl } = this.view.garden;
     sign.write(
       [
         { text: 'KAMERCODE', size: 0.13 },
@@ -1286,13 +1302,6 @@ export class Game {
         ...(state.isHost ? [] : [{ text: `Tuin van ${hostName(state)}`, size: 0.11 }]),
       ],
     );
-    const { mode: chosen, tournament } = state.lobby;
-    for (const { mode, name } of MODES) {
-      const hint = chosen === mode && !tournament ? 'gekozen!' : state.isHost ? 'pik om te kiezen' : 'de host kiest';
-      modeBowls[mode].write([{ text: name, size: 0.3 }, { text: hint, size: 0.225 }]);
-    }
-    const cup = tournament ? `gekozen: ${tournament.length} spellen` : state.isHost ? 'pik om te kiezen' : 'de host kiest';
-    tournamentBowl.write([{ text: 'Toernooi', size: 0.33 }, { text: cup, size: 0.225 }]);
     startBowl.write([{ text: 'Start', size: 0.38 }, { text: startBowlText(state.lobby), size: 0.225 }]);
   }
 }

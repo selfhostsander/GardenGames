@@ -37,13 +37,13 @@ export abstract class Bird extends AnimalModel {
   protected readonly neck: THREE.Group;
   protected readonly head: THREE.Group;
   protected readonly tail: THREE.Group;
-  private readonly nape: THREE.Group;
-  private readonly wings: THREE.Group[] = [];
-  private readonly legs: THREE.Group[] = [];
-  private readonly shanks: THREE.Group[] = [];
-  private readonly feet: THREE.Group[] = [];
+  protected readonly nape: THREE.Group;
+  protected readonly wings: THREE.Group[] = [];
+  protected readonly legs: THREE.Group[] = [];
+  protected readonly shanks: THREE.Group[] = [];
+  protected readonly feet: THREE.Group[] = [];
   private readonly lids: THREE.Object3D[] = [];
-  private readonly mesh: THREE.SkinnedMesh;
+  protected readonly mesh: THREE.SkinnedMesh;
   /** Niet alle vogels knipperen tegelijk. */
   private readonly blinkAt = Math.random() * 5;
   private readonly hip = new THREE.Vector3();
@@ -110,14 +110,15 @@ export abstract class Bird extends AnimalModel {
 
   /**
    * Zet een poot neer: `forward` is hoe ver de voet voor zijn gewone plek staat, `lift` hoe hoog hij van de grond is en
-   * `droop` hoe ver de tenen omlaag hangen. De heup zit aan het lijf vast, de knik in de poot volgt vanzelf.
+   * `droop` hoe ver de tenen omlaag hangen. De heup zit aan het lijf vast, de knik in de poot volgt vanzelf. `aside` schuift
+   * de voet naar rechts.
    */
-  protected step(i: number, forward: number, lift: number, droop: number): void {
+  protected step(i: number, forward: number, lift: number, droop: number, aside = 0): void {
     const { plan: { hip, hock, ankle, body: pivot }, body } = this;
     const side = SIDES[i]!;
     const at = this.hip.set((hip[0] - pivot[0]) * side, hip[1] - pivot[1], hip[2] - pivot[2]).multiply(body.scale).applyEuler(body.rotation).add(body.position);
     const [upper, lower] = [Math.hypot(hock[1] - hip[1], hock[2] - hip[2]), Math.hypot(ankle[1] - hock[1], ankle[2] - hock[2])];
-    const across = ankle[0] * side - at.x;
+    const across = ankle[0] * side + aside - at.x;
     let down = ankle[1] + lift - at.y;
     const roll = Math.atan2(across, -down);
     down = -Math.hypot(across, down);

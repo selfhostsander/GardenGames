@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { garden, layout } from '../maps/garden';
 import { gardenThings } from '../maps/gardenThings';
 import type { Thing } from '../maps/thing';
-import { MODES, type GameMode } from '../sim/modes';
+import type { GameChoice } from '../sim/modes';
 import { backShed, gardenGate } from './backShed';
 import { bakeGarden } from './bake';
 import { BowlGlow } from './bowlGlow';
 import { codeBoard, feedingBowls } from './bowls';
+import { cageRow, type Cage } from './cages';
 import { lathe, shaded } from './joinery';
 import { fence } from './fences';
 import type { Spot } from './foliage';
@@ -37,13 +38,14 @@ const FEET: readonly Rect[] = [{ minX: LEFT, maxX: RIGHT, minZ: BACK, maxZ: BACK
 export interface GardenView {
   root: THREE.Group;
   sign: TextBoard;
-  /** Bij elke gamemode hoort een voerbak. */
-  modeBowls: Record<GameMode, TextBoard>;
-  tournamentBowl: TextBoard;
+  /** De kooien waar de host een spel kiest. De kippen erin horen bij src/render/hens. */
+  cages: Record<GameChoice, Cage>;
   settingsBowl: TextBoard;
   startBowl: TextBoard;
-  /** Laat zien bij welke voerbak je staat. */
+  /** Laat zien bij welke voerbak of kooi je staat. */
   bowlGlow: BowlGlow;
+  /** Alles wat beweegt, en dus niet samengevoegd mag worden. */
+  moving: THREE.Object3D[];
   /** De dichte deur en muur tussen de keuken en de rest van het huis. */
   innerDoor: THREE.Object3D;
 }
@@ -53,7 +55,7 @@ export function buildGarden(): GardenView {
   const view = buildGardenParts();
   if (!quality().post) dropSmallShadows(view.root);
   // De keuken wordt apart samengevoegd, zie src/render/scene.ts.
-  bakeGarden(view.root, [view.root.getObjectByName(KITCHEN)!, ...view.bowlGlow.moving]);
+  bakeGarden(view.root, [view.root.getObjectByName(KITCHEN)!, ...view.moving]);
   return view;
 }
 
@@ -105,7 +107,8 @@ export function buildGardenParts(): GardenView {
   const bowlGlow = new BowlGlow();
   const { root: dishes, texts } = feedingBowls(bowlGlow);
   const { root: code, text: sign } = codeBoard();
-  root.add(dishes, code);
+  const { root: row, cages, moving } = cageRow(bowlGlow);
+  root.add(dishes, code, row);
   layout.plants.forEach(({ x, z }, i) => {
     const { tub, leaves } = buildPlant(i);
     const plant = new THREE.Group().add(tub, leaves);
@@ -122,17 +125,14 @@ export function buildGardenParts(): GardenView {
     foldRoof(lantern);
     root.add(lantern);
   }
-  if (!quality().post) root.add(softShadows([...Object.values(bowls), ...lanterns, layout.chair, layout.table, layout.flowerPot, ...layout.plants]));
+  if (!quality().post) root.add(softShadows([...Object.values(bowls), ...Object.values(layout.cages), ...lanterns, layout.chair, layout.table, layout.flowerPot, ...layout.plants]));
 
   sign.write([{ text: 'KAMERCODE', size: 0.13 }, { text: '…', size: 0.36 }]);
-  const modeBowls = Object.fromEntries(MODES.map(({ mode }) => [mode, texts[mode]])) as Record<GameMode, TextBoard>;
-  for (const { mode, name } of MODES) modeBowls[mode].write([{ text: name, size: 0.3 }]);
-  texts.tournament.write([{ text: 'Toernooi', size: 0.33 }]);
   texts.animal.write([{ text: 'Dier', size: 0.38 }, { text: 'verander jezelf', size: 0.225 }]);
   texts.settings.write([{ text: 'Instellingen', size: 0.27 }]);
   texts.start.write([{ text: 'Start', size: 0.38 }]);
 
-  return { root, sign, modeBowls, tournamentBowl: texts.tournament, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, innerDoor: root.getObjectByName(CLOSED_DOOR)! };
+  return { root, sign, cages, settingsBowl: texts.settings, startBowl: texts.start, bowlGlow, moving: [...bowlGlow.moving, ...moving], innerDoor: root.getObjectByName(CLOSED_DOOR)! };
 }
 
 /** Onkruid in de naad tussen een muur en het gras, waar de maaier niet bij kan. */

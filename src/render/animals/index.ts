@@ -1,6 +1,6 @@
 import type { AnimalKind } from '../../sim/animals';
 import type { AnimalModel } from './animal';
-import { ChickenModel, henShapes, roosterShape } from './chicken';
+import { ChickenModel, allHens, roosterShape } from './chicken';
 import { FrogModel, frogParts } from './frog';
 import { hairBlock } from './fur';
 import { HedgehogModel, hedgehogParts } from './hedgehog';
@@ -26,10 +26,10 @@ export const createAnimal = (kind: AnimalKind): AnimalModel => MAKERS[kind]();
 
 /**
  * Een vogel heeft duizenden veren en een konijn een geboetseerd lijf, en dat uitrekenen duurt even. Vooraan staat wat je
- * het eerst ziet: iedereen begint als duif.
+ * het eerst ziet: iedereen begint als duif, en in de kooien staan kippen.
  */
 const SHAPES: readonly Gradual<unknown>[] = [
-  pigeonShape, henShapes, roosterShape, hairBlock, rabbitParts.brown, rabbitParts.white, rabbitParts.dutch, rabbitParts.lop, hedgehogParts, frogParts,
+  pigeonShape, ...allHens, roosterShape, hairBlock, rabbitParts.brown, rabbitParts.white, rabbitParts.dutch, rabbitParts.lop, hedgehogParts, frogParts,
 ];
 const waiting = [...SHAPES];
 

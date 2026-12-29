@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { layout } from '../maps/layout';
 import type { GameMap, RaceMap } from '../maps/types';
 import type { AnimalKind } from '../sim/animals';
 import type { LeafSpot } from '../sim/petryk';
@@ -22,6 +23,7 @@ import { withBones } from './bones';
 import { bakeAgain, bakeFirst, bakeSome, isBaking, isBakingFirst } from './baker';
 import { Daylight } from './daylight';
 import { EXPOSURE } from './film';
+import { Coop, type CoopEars, type CoopState } from './hens/coop';
 import { buildHideHouse } from './hideHouse';
 import { indoorsOf } from './houseRooms';
 import { buildOrchard } from './orchard';
@@ -149,6 +151,8 @@ export class SceneView {
   private leafSpot: LeafSpot | null = null;
   private time = 0;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** De kippen uit de kooien. */
+  readonly coop: Coop;
   private readonly spray: SandSpray;
   private readonly motes = new Motes();
   /** Het feest na een toernooi, en de tuin zoals die ervoor was. */
@@ -207,7 +211,8 @@ export class SceneView {
     const { root: garden, innerDoor } = this.garden;
     bakeGarden(garden.getObjectByName(KITCHEN) as THREE.Group, [innerDoor]);
     bakeGarden(innerDoor as THREE.Group, []);
-    this.scene.add(this.garden.root);
+    this.coop = new Coop(this.garden.cages);
+    this.scene.add(this.garden.root, this.coop.root);
     // Eén keer per beeld is genoeg, zie `render`. Anders gebeurt het voor elk spiegelbeeld opnieuw.
     this.scene.matrixWorldAutoUpdate = false;
     // Bestelt meteen de plaatjes voor de veren.
@@ -334,6 +339,20 @@ export class SceneView {
     this.garden.bowlGlow.update(id, dt, this.calm.matches);
   }
 
+  /** De kooien en hun kippen. Elk beeld aanroepen, ook tijdens een ronde: dan ruimen ze zichzelf op. */
+  updateCoop(state: CoopState, ears: CoopEars, dt: number): void {
+    const { camera, map, garden } = this;
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const point = new THREE.Vector3();
+    this.coop.update(state, { map, dt, calm: this.calm.matches, camera: camera.position, sees: (x, y, z) => frustum.containsPoint(point.set(x, y, z)) }, ears);
+    if (!garden.root.visible) return;
+    for (const [id, cage] of Object.entries(garden.cages) as [keyof typeof garden.cages, (typeof garden.cages)['tag']][]) {
+      const { x, z } = layout.cages[id];
+      cage.update(dt, this.calm.matches, (sound) => ears.play(sound, { x, y: 0.4, z }));
+    }
+  }
+
   /** De auto's, de nestkastjes en wat er op de baan ligt. Null ruimt alles op. */
   showRace(race: RaceInfo | null, map: RaceMap): void {
     this.stage.show(race, map);
@@ -452,8 +471,10 @@ export class SceneView {
   }
 
   /** Vertelt de shaders waar dieren staan, zodat het gras daar platgaat. De dichtstbijzijnde tellen het eerst. */
-  private pressGrass(poses: readonly AnimalView[]): void {
+  private pressGrass(animals: readonly AnimalView[]): void {
     const { x, z } = this.camera.position;
+    const hens = this.coop.visible.filter(({ where }) => where !== 'kooi').map(({ rig }) => ({ x: rig.x, y: rig.floor + rig.air, z: rig.z, dead: false }));
+    const poses = [...animals, ...hens];
     const near = poses.length > MOST_FEET ? [...poses].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)) : poses;
     WORLD.feet.value.forEach((spot, i) => {
       const pose = near[i];
@@ -589,7 +610,7 @@ export class SceneView {
 
   /** Een dier dichtbij krijgt meer haren en veren. Dieren die net geraakt zijn, knipperen. */
   private lookAtCrowd(dt: number): void {
-    crowdAt([...[...this.animals.values()].map(({ model: { root } }) => root), ...this.stage.roots].map(({ position }) => position.distanceTo(this.camera.position)), dt);
+    crowdAt([...[...this.animals.values()].map(({ model: { root } }) => root), ...this.stage.roots, ...this.coop.visible.map(({ rig }) => rig.stand)].map(({ position }) => position.distanceTo(this.camera.position)), dt);
     for (const id of [...this.blinking.keys()]) {
       const root = this.animals.get(id)?.model.root;
       // Is het knipperen klaar, dan staat het dier er weer.
@@ -729,7 +750,7 @@ export class SceneView {
     this.daylight.update();
     this.motes.update(this.time, this.canvas.height * (this.post?.share ?? 1), this.calm.matches);
     this.scene.updateMatrixWorld();
-    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...(this.child ? [this.child.root] : [])];
+    const moving = [...[...this.animals.values(), ...this.fallen].map(({ model }) => model.root), ...this.stage.roots, ...this.coop.visible.map(({ rig }) => rig.stand), ...(this.child ? [this.child.root] : [])];
     withBones(this.renderer, moving, () => {
       this.reflections.update(this.camera, dt, this.motes.root, isReady ? this.later.map(({ material }) => material) : null, mirrors);
       if (this.post) this.post.render(this.scene, this.camera);

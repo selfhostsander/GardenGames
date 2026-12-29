@@ -1,5 +1,6 @@
 import { AnimalSounds } from './animalSounds';
 import type { Heard } from './hearing';
+import { HenSounds } from './henSounds';
 import petrykUrl from './petryk.mp3?url';
 
 /** Boven deze sterkte in decibel drukt de begrenzer alles samen, zodat het bij drukte niet kraakt. Losse geluiden blijven eronder. */
@@ -33,6 +34,7 @@ export class Sounds {
   private master: GainNode | null = null;
   private volume = 0.6;
   readonly animals = new AnimalSounds();
+  readonly hens = new HenSounds();
   private readonly callFile: Promise<ArrayBuffer | null>;
   private callSound: AudioBuffer | null = null;
   private humming: GainNode | null = null;
@@ -50,6 +52,7 @@ export class Sounds {
         this.master = new GainNode(this.context, { gain: this.volume * LIMIT_REPAIR });
         this.output.connect(this.master).connect(this.context.destination);
         this.animals.start(this.context, this.output);
+        this.hens.start(this.context, this.output);
         void this.loadCall(this.context);
       }
       // Een iPhone zet het geluid ook stil na bijvoorbeeld een telefoontje, en noemt dat anders.

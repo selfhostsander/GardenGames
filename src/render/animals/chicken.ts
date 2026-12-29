@@ -10,7 +10,7 @@ import { Flesh, clamp, lerp, mix, smooth, unit, type V3 } from './flesh';
 import { Gradual, type Steps } from './steps';
 import { Wing, growWings, type WingPlan } from './wing';
 
-const PLAN: BirdPlan = {
+export const PLAN: BirdPlan = {
   body: [0, 0.23, 0],
   neck: [0, 0.29, -0.095],
   nape: [0, 0.35, -0.122],
@@ -71,6 +71,33 @@ const PLUMAGES = {
     head: tint('tiny', '#7d4a28'), hackle: { ...tint('streaked', '#8f5626', '#20150f'), low: ink('#a97f3c') }, breast: tint('laced', '#16171a', '#1d1f22', -0.4), back: tint('streaked', '#5d2c1a', '#1d1210'),
     fluff: tint('downy', '#1f1e20'), bow: tint('laced', '#4f2518', '#5c2e1e'), coverts: tint('plain', '#14171a', '#14171a', -1), secondary: tint('secondary', '#5e3a24', '#1f1613'), primary: ink('#241b17'), tail: tint('sickle', '#101315', '#101315', -1),
     leg: YELLOW, beak: ink('#80602c'), lobe: ink('#93493f'), rooster: true,
+  },
+  // De kippen uit de kooien, zie src/render/hens.
+  grey: {
+    head: tint('tiny', '#7d868e'), hackle: { ...tint('streaked', '#8a939b', '#4d545b'), low: ink('#8f989f') }, breast: tint('laced', '#858e96', '#656d75'), back: tint('pencilled', '#6b737b', '#4a5057'),
+    fluff: tint('downy', '#8d959b'), bow: tint('laced', '#727a82', '#565d64'), coverts: tint('pencilled', '#6a727a', '#4a5057'), secondary: tint('secondary', '#5f676e', '#42484e'), primary: ink('#444a50'), tail: tint('tail', '#4a5157', '#5d656c'),
+    leg: YELLOW, beak: ink('#80602c'), lobe: ink('#7a2420'),
+  },
+  orange: {
+    head: tint('tiny', '#b4632a'), hackle: { ...tint('streaked', '#c47a34', '#8a4519'), low: ink('#cf8a40') }, breast: tint('laced', '#bd6d2f', '#d08a48'), back: tint('laced', '#a85a25', '#bf7434'),
+    fluff: tint('downy', '#c98449'), bow: tint('laced', '#ae5f27', '#c67c3b'), coverts: tint('plain', '#a55823'), secondary: tint('secondary', '#96501f', '#7a3e17'), primary: ink('#6d3815'), tail: tint('tail', '#7d4119', '#a15a26'),
+    leg: YELLOW, beak: ink('#94753a'), lobe: ink('#8a3530'),
+  },
+  copper: {
+    head: tint('tiny', '#8a4422'), hackle: { ...tint('streaked', '#9c5128', '#4a2210'), low: ink('#ab6233') }, breast: tint('laced', '#8f4824', '#6c3318'), back: tint('laced', '#7c3c1d', '#5b2a13'),
+    fluff: tint('downy', '#96583a'), bow: tint('laced', '#82401f', '#5f2c14'), coverts: tint('plain', '#77391c'), secondary: tint('secondary', '#6b3319', '#46200f'), primary: ink('#3f1e10'), tail: tint('tail', '#2f1a12', '#5a2c17'),
+    leg: YELLOW, beak: ink('#80602c'), lobe: ink('#7a2420'),
+  },
+  // Lichte veren met een donkere punt: van een afstandje zijn dat spikkels.
+  speckled: {
+    head: tint('tiny', '#b3ac9c'), hackle: { ...tint('streaked', '#b9b1a0', '#3f3a34'), low: ink('#beb6a5') }, breast: tint('tipped', '#bcb4a3', '#38332e'), back: tint('tipped', '#b2aa99', '#322e2a'),
+    fluff: tint('downy', '#aca493'), bow: tint('tipped', '#b2aa99', '#322e2a'), coverts: tint('tipped', '#aea695', '#332f2a'), secondary: tint('secondary', '#8e8778', '#3b3731'), primary: ink('#4a453e'), tail: tint('tail', '#5a544b', '#3a352f'),
+    leg: YELLOW, beak: ink('#94753a'), lobe: ink('#8a3530'),
+  },
+  gold: {
+    head: tint('tiny', '#c08a2c', '#c08a2c', 0.25), hackle: { ...tint('streaked', '#d09c38', '#94641a', 0.3), low: ink('#dbaa48') }, breast: tint('laced', '#c69233', '#e0b557', 0.3), back: tint('laced', '#b58027', '#d3a141', 0.35),
+    fluff: tint('downy', '#cda050'), bow: tint('laced', '#bb872a', '#d8a746', 0.35), coverts: tint('plain', '#b27d25', '#b27d25', 0.4), secondary: tint('secondary', '#a57321', '#835817', 0.3), primary: ink('#80571a'), tail: tint('tail', '#97691f', '#bd8a30', 0.3),
+    leg: YELLOW, beak: ink('#94753a'), lobe: ink('#8a3530'),
   },
 } satisfies Record<string, Plumage>;
 
@@ -325,6 +352,15 @@ function* createShapes<Name extends ChickenPlumage>(names: readonly Name[]): Ste
 
 /** De hennen in één keer, en de haan met zijn eigen vorm. */
 export const henShapes = new Gradual(() => createShapes(['brown', 'white', 'black']));
+/** De extra kleuren voor de kippen uit de kooien. */
+const cageHenShapes = new Gradual(() => createShapes(['grey', 'orange', 'copper', 'speckled', 'gold']));
+/** Alles wat klaar moet zijn voordat de kippen in de kooien kunnen staan. */
+export const allHens: readonly Gradual<unknown>[] = [henShapes, cageHenShapes];
+export type HenPlumage = Exclude<ChickenPlumage, 'rooster'>;
+export function henShape(plumage: HenPlumage): BirdShape {
+  if (plumage === 'brown' || plumage === 'white' || plumage === 'black') return henShapes.get()[plumage];
+  return cageHenShapes.get()[plumage];
+}
 export const roosterShape = new Gradual(() => createShapes(['rooster']));
 
 /** Zo ver zakt ze in het zand: haar buik ligt er net in. Haar tenen gaan er helemaal onder. */
@@ -337,7 +373,7 @@ const PECK_TWIST = 0.8;
 
 export class ChickenModel extends Bird {
   constructor(plumage: ChickenPlumage) {
-    super(0.4, 0.55, PLAN, plumage === 'rooster' ? roosterShape.get().rooster : henShapes.get()[plumage]);
+    super(0.4, 0.55, PLAN, plumage === 'rooster' ? roosterShape.get().rooster : henShape(plumage));
   }
 
   protected animate(motion: Readonly<Motion>): void {
